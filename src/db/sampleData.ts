@@ -9,6 +9,7 @@ import {
 import {
   charactersTable,
   itemsTable,
+  ledgerTable,
   storageLocationsTable,
   tagsTable,
 } from "@/db/schema";
@@ -32,6 +33,7 @@ type SampleItem = {
   value_currency?: CoinDenomination;
   container: SampleContainerKey;
   tags: readonly string[];
+  deletedDaysAgo?: number;
 };
 
 const CONTAINER_NAME_BY_KEY: Record<SampleContainerKey, string> = {
@@ -237,7 +239,7 @@ const SAMPLE_ITEMS: SampleItem[] = [
     tags: ["Tool"],
   },
 
-  // Camp Chest (6 — stowed)
+  // Camp Chest (7 — stowed)
   {
     name: "Two-Person Tent",
     weight: 20,
@@ -292,6 +294,17 @@ const SAMPLE_ITEMS: SampleItem[] = [
     container: "chest",
     tags: ["Ammunition"],
   },
+  {
+    name: "Worn Lantern",
+    weight: 2,
+    quantity: 1,
+    rarity: "Common",
+    value: 5,
+    value_currency: "gp",
+    container: "chest",
+    tags: ["Misc"],
+    deletedDaysAgo: 1,
+  },
 ];
 
 export type SampleDataResult = {
@@ -300,15 +313,34 @@ export type SampleDataResult = {
   status: "created" | "reloaded";
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+// Anchoring to local midnight keeps seeded entries inside their intended day
+// groups (Today, Yesterday, ...) regardless of the clock time on reload.
+const timestampOffset = (
+  nowMs: number,
+  daysAgo: number,
+  hoursAgo: number,
+): string => {
+  const dayStart = new Date(nowMs);
+  dayStart.setHours(0, 0, 0, 0);
+  dayStart.setDate(dayStart.getDate() - daysAgo);
+  return new Date(
+    Math.min(nowMs, dayStart.getTime() + hoursAgo * HOUR_MS),
+  ).toISOString();
+};
+
 /**
- * Ensures exactly one live sample character with its containers and items.
- * Reloading reuses the character row and replaces its contents, so repeated
- * runs do not pile up fixtures.
+ * Ensures exactly one live sample character with its containers, items, and
+ * ledger history. Reloading reuses the character row and replaces its contents,
+ * so repeated runs do not pile up fixtures.
  */
 export const loadSampleData = async (
   db: AppDatabase,
 ): Promise<SampleDataResult> =>
   db.transaction((tx) => {
+    const nowMs = Date.now();
     const existing = tx
       .select()
       .from(charactersTable)
@@ -331,6 +363,9 @@ export const loadSampleData = async (
         return created.character_id;
       }
 
+      tx.delete(ledgerTable)
+        .where(eq(ledgerTable.character_id, existing.character_id))
+        .run();
       tx.update(itemsTable)
         .set({ deleted_at: new Date() })
         .where(eq(itemsTable.character_id, existing.character_id))
@@ -418,6 +453,9 @@ export const loadSampleData = async (
 
     const tagIdByName = seedDefaultTagsInTransaction(tx, characterId);
 
+    const itemIdByName = new Map<string, number>();
+    const itemStorageIdByName = new Map<string, number>();
+
     for (const item of SAMPLE_ITEMS) {
       const createdItem = tx
         .insert(itemsTable)
@@ -433,9 +471,19 @@ export const loadSampleData = async (
           rarity: item.rarity ?? "Common",
           value: item.value ?? null,
           value_currency: item.value_currency ?? null,
+          deleted_at:
+            item.deletedDaysAgo === undefined
+              ? null
+              : new Date(nowMs - item.deletedDaysAgo * DAY_MS),
         })
         .returning()
         .get();
+
+      itemIdByName.set(createdItem.name, createdItem.item_id);
+      itemStorageIdByName.set(
+        createdItem.name,
+        createdItem.storage_location_id,
+      );
 
       const tagIds = item.tags.flatMap((name) => {
         const id = tagIdByName.get(name);
@@ -445,6 +493,201 @@ export const loadSampleData = async (
         setItemTagsInTransaction(tx, createdItem.item_id, tagIds);
       }
     }
+
+    const ledgerItemRef = (
+      name: string,
+    ): { item_id: number; storage_location_id: number } => {
+      const itemId = itemIdByName.get(name);
+      const storageId = itemStorageIdByName.get(name);
+      if (itemId === undefined || storageId === undefined) {
+        throw new Error(`Sample ledger item lookup failed: ${name}`);
+      }
+      return { item_id: itemId, storage_location_id: storageId };
+    };
+
+    // Inserted oldest to newest so ledger_id order matches chronological order.
+    tx.insert(ledgerTable)
+      .values([
+        // Six days ago — outfitting for the expedition.
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 6, 9),
+          kind: "container",
+          event_type: "container_created",
+          storage_location_id: containerId(SAMPLE_BAG_NAME),
+          message: "Created container Bag of Holding",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 6, 9.5),
+          kind: "item",
+          event_type: "item_bought",
+          ...ledgerItemRef("Breastplate"),
+          quantity_delta: 1,
+          copper_delta: -40000,
+          note: "Guild armorer",
+          message: "Bought Breastplate x1 for 400 gp — Guild armorer",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 6, 10),
+          kind: "item",
+          event_type: "item_bought",
+          ...ledgerItemRef("Rations (1 day)"),
+          quantity_delta: 10,
+          copper_delta: -500,
+          note: "Market stalls",
+          message: "Bought Rations (1 day) x10 for 5 gp — Market stalls",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 6, 11),
+          kind: "currency",
+          event_type: "currency_spent",
+          copper_delta: -200,
+          note: "Inn rooms and stabling",
+          message: "Spent 2 gp — Inn rooms and stabling",
+        },
+
+        // Three days ago — the crypt delve.
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 8),
+          kind: "container",
+          event_type: "container_created",
+          storage_location_id: containerId(SAMPLE_CHEST_NAME),
+          message: "Created container Camp Chest",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 9),
+          kind: "item",
+          event_type: "item_acquired",
+          ...ledgerItemRef("Ruby Gemstone"),
+          quantity_delta: 3,
+          note: "Sunken crypt vault",
+          message: "Looted Ruby Gemstone x3 — Sunken crypt vault",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 9.5),
+          kind: "item",
+          event_type: "item_acquired",
+          ...ledgerItemRef("Cloak of Protection"),
+          quantity_delta: 1,
+          note: "Hidden alcove",
+          message: "Found Cloak of Protection x1 — Hidden alcove",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 13),
+          kind: "item",
+          event_type: "item_used",
+          ...ledgerItemRef("Potion of Cure Light Wounds"),
+          quantity_delta: -1,
+          message: "Used Potion of Cure Light Wounds",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 18),
+          kind: "item",
+          event_type: "item_used",
+          ...ledgerItemRef("Torch"),
+          quantity_delta: -1,
+          message: "Used Torch",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 3, 19),
+          kind: "currency",
+          event_type: "currency_received",
+          copper_delta: 7500,
+          note: "Crypt bounty split",
+          message: "Received 75 gp — Crypt bounty split",
+        },
+
+        // Yesterday — back in town.
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 1, 9),
+          kind: "item",
+          event_type: "item_sold",
+          ...ledgerItemRef("Silver Trade Bar"),
+          quantity_delta: -2,
+          copper_delta: 1000,
+          note: "Harbor broker",
+          message: "Sold Silver Trade Bar x2 for 10 gp — Harbor broker",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 1, 10),
+          kind: "item",
+          event_type: "item_bought",
+          ...ledgerItemRef("Potion of Greater Healing"),
+          quantity_delta: 2,
+          copper_delta: -30000,
+          note: "Apothecary",
+          message:
+            "Bought Potion of Greater Healing x2 for 300 gp — Apothecary",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 1, 14),
+          kind: "currency",
+          event_type: "currency_spent",
+          copper_delta: -1500,
+          note: "Identify spell service",
+          message: "Spent 15 gp — Identify spell service",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 1, 16),
+          kind: "item",
+          event_type: "item_deleted",
+          ...ledgerItemRef("Worn Lantern"),
+          quantity_delta: -1,
+          message: "Deleted Worn Lantern",
+        },
+
+        // Today — still in town.
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 0, 0.25),
+          kind: "currency",
+          event_type: "currency_spent",
+          copper_delta: -150,
+          note: "Tavern rounds",
+          message: "Spent 15 sp — Tavern rounds",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 0, 0.5),
+          kind: "item",
+          event_type: "item_used",
+          ...ledgerItemRef("Arrows"),
+          quantity_delta: -1,
+          message: "Used Arrows",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 0, 0.75),
+          kind: "item",
+          event_type: "item_adjusted",
+          ...ledgerItemRef("Potion of Cure Light Wounds"),
+          quantity_delta: 2,
+          message: "Adjusted Potion of Cure Light Wounds (+2)",
+        },
+        {
+          character_id: characterId,
+          timestamp: timestampOffset(nowMs, 0, 1),
+          kind: "currency",
+          event_type: "currency_received",
+          copper_delta: 2500,
+          note: "Escort contract",
+          message: "Received 25 gp — Escort contract",
+        },
+      ])
+      .run();
 
     return {
       id: characterId,

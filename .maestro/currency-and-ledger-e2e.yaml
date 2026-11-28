@@ -80,8 +80,9 @@ name: Currency transactions and ledger end to end
 - tapOn:
     id: ledger-filter-item
 - extendedWaitUntil:
-    visible: "No matching entries"
+    visible: "Used Arrows"
     timeout: 30000
+- assertNotVisible: "Spent 5 gp — Inn room"
 - tapOn:
     id: ledger-filter-all
 - assertVisible: "Received 10 gp — Bounty"
@@ -129,13 +130,16 @@ name: Currency transactions and ledger end to end
     notVisible: "Greatsword"
     timeout: 30000
 
-# Restore Greatsword from the latest ledger entry.
+# Restore Greatsword from the latest ledger entry. The seeded Worn Lantern also
+# offers Restore (Yesterday group), so target the top row explicitly.
 - tapOn:
     id: tab-ledger
 - extendedWaitUntil:
     visible: "Deleted Greatsword"
     timeout: 30000
-- tapOn: "Restore"
+- tapOn:
+    text: "Restore"
+    index: 0
 - extendedWaitUntil:
     visible: "Restored Greatsword"
     timeout: 30000
