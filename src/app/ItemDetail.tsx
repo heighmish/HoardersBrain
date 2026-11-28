@@ -32,7 +32,6 @@ import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItem } from "@/hooks/useItem";
-import { useItemLedger } from "@/hooks/useItemLedger";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
@@ -43,12 +42,6 @@ import {
   formatCoinAmount,
 } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
-import {
-  formatLedgerDayHeading,
-  formatLedgerTime,
-  formatSignedCopper,
-  parseLedgerTimestamp,
-} from "@/utils/ledger";
 import {
   formatDecimal,
   parseClampedPositiveInt,
@@ -73,7 +66,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type ExpandedSection =
-  "container" | "tags" | "value" | "rarity" | "remove" | "history" | null;
+  "container" | "tags" | "value" | "rarity" | "remove" | null;
 
 type MoveMode = "all" | "split";
 
@@ -452,7 +445,6 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
-  const itemLedger = useItemLedger(item.item_id, item.character_id);
 
   const saveAction = useAsyncAction();
   const moveAction = useAsyncAction();
@@ -1534,107 +1526,6 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                       />
                     </View>
                   ) : null}
-                </View>
-              ) : null}
-              <CardDivider />
-              <DisclosureRow
-                label="History"
-                summary={
-                  itemLedger.error !== undefined
-                    ? "Error"
-                    : !itemLedger.isReady
-                      ? "Loading"
-                      : itemLedger.data.length === 0
-                        ? "None"
-                        : itemLedger.data.length === 1
-                          ? "1 entry"
-                          : `${itemLedger.data.length} entries`
-                }
-                isOpen={draft.expanded === "history"}
-                onPress={() => toggleSection("history")}
-                testID="item-history-row"
-              />
-              {draft.expanded === "history" ? (
-                <View>
-                  {itemLedger.error !== undefined ? (
-                    <View style={expandedBody}>
-                      <ThemedText
-                        variant="caption"
-                        style={{ color: theme.colors.error }}
-                      >
-                        Failed to load history
-                      </ThemedText>
-                    </View>
-                  ) : !itemLedger.isReady ? (
-                    <View style={expandedBody}>
-                      <ThemedText variant="subhead">Loading...</ThemedText>
-                    </View>
-                  ) : itemLedger.data.length === 0 ? (
-                    <View style={expandedBody}>
-                      <ThemedText variant="subhead">No history</ThemedText>
-                    </View>
-                  ) : (
-                    itemLedger.data.map((entry, index) => {
-                      const parsedTimestamp = parseLedgerTimestamp(
-                        entry.timestamp,
-                      );
-                      const hasDelta =
-                        entry.copper_delta !== null &&
-                        entry.copper_delta !== 0;
-                      return (
-                        <View key={entry.ledger_id}>
-                          {index > 0 ? <CardDivider /> : null}
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: theme.spacing.sm,
-                              paddingHorizontal: theme.spacing.md,
-                              paddingVertical: theme.spacing.sm,
-                            }}
-                          >
-                            <View
-                              style={{
-                                flex: 1,
-                                gap: theme.spacing.xs,
-                              }}
-                            >
-                              <ThemedText
-                                variant="subhead"
-                                style={{ color: theme.colors.text }}
-                              >
-                                {entry.message}
-                              </ThemedText>
-                              {parsedTimestamp !== null ? (
-                                <ThemedText
-                                  variant="caption"
-                                  style={{ fontVariant: ["tabular-nums"] }}
-                                >
-                                  {formatLedgerDayHeading(parsedTimestamp)} ·{" "}
-                                  {formatLedgerTime(parsedTimestamp)}
-                                </ThemedText>
-                              ) : null}
-                            </View>
-                            {hasDelta && entry.copper_delta !== null ? (
-                              <ThemedText
-                                variant="caption"
-                                style={{
-                                  color:
-                                    entry.copper_delta > 0
-                                      ? theme.colors.success
-                                      : theme.colors.error,
-                                  fontWeight: "600",
-                                  fontVariant: ["tabular-nums"],
-                                }}
-                              >
-                                {formatSignedCopper(entry.copper_delta)}
-                              </ThemedText>
-                            ) : null}
-                          </View>
-                        </View>
-                      );
-                    })
-                  )}
                 </View>
               ) : null}
             </DisclosureCard>

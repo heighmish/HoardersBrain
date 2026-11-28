@@ -112,15 +112,8 @@ name: Currency transactions and ledger end to end
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: item-history-row
-    direction: DOWN
-    timeout: 30000
-- assertVisible:
-    id: item-history-row
-- scrollUntilVisible:
-    element:
       id: item-remove-row
-    direction: UP
+    direction: DOWN
     timeout: 30000
 - tapOn:
     id: item-remove-row

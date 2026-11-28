@@ -20,7 +20,7 @@ const startOfLocalDay = (date: Date): number =>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const formatLedgerDayHeading = (date: Date, now?: Date): string => {
+const formatLedgerDayHeading = (date: Date, now?: Date): string => {
   const reference = now ?? new Date();
   const today = startOfLocalDay(reference);
   const difference = Math.round((today - startOfLocalDay(date)) / DAY_MS);
