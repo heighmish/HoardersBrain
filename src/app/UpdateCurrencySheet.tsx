@@ -275,21 +275,19 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     });
   };
 
-  return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "android" ? "height" : undefined}
+  // On iOS, ScrollView must be the direct root of a fitToContents formSheet so
+  // native detent sizing doesn't collapse behind a KeyboardAvoidingView wrapper.
+  const sheetContent = (
+    <ScrollView
       style={{ backgroundColor: theme.colors.surface }}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        padding: theme.spacing.md,
+        paddingBottom: insets.bottom + theme.spacing.lg,
+        gap: theme.spacing.md,
+      }}
     >
-      <ScrollView
-        style={{ backgroundColor: theme.colors.surface }}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.spacing.md,
-          paddingBottom: insets.bottom + theme.spacing.lg,
-          gap: theme.spacing.md,
-        }}
-      >
         <View style={{ gap: theme.spacing.xs }}>
           <ThemedText variant="headline">Currency</ThemedText>
           <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
@@ -462,8 +460,20 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
           </ThemedText>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
   );
+
+  if (Platform.OS === "android") {
+    return (
+      <KeyboardAvoidingView
+        behavior="height"
+        style={{ backgroundColor: theme.colors.surface }}
+      >
+        {sheetContent}
+      </KeyboardAvoidingView>
+    );
+  }
+
+  return sheetContent;
 };
 
 export default UpdateCurrencySheet;

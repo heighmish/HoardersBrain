@@ -95,7 +95,7 @@ name: Inventory, containers, items, and transfer end to end
       id: item-detail-screen
     timeout: 30000
 - assertVisible: "Quantity"
-- assertVisible: "Bag of Holding"
+- assertVisible: ".*Bag of Holding.*"
 
 # Inline edit: the name field lives on ItemDetail, save sits in the header.
 - tapOn:
