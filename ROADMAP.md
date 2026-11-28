@@ -12,12 +12,13 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 - Items: create (with Looted / Found / Bought acquisition + purse deduction), unified `ItemDetail` inline editing, move/split stacks, transfer between characters, quick use (`-1` on rows, `Use 1` in detail), item value, Sell (50%/100% quick picks + purse credit), Drop, and instant soft-delete.
 - Hierarchical tags (global or character-scoped, one-level nesting, `is_usable` flag) managed in Settings → Tags.
 - Virtualized inventory list, floating search pill + `Usable` / tag filter chips, display column/row toggles (`InventoryDisplaySheet`), and side-by-side Currency & Encumbrance summary tiles.
+- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with shared `CoinAmountField` purse previews and ledger logging.
+- Ledger tab (second tab): reverse-chronological day-grouped activity history, All / Items / Currency / Containers filter chips, signed coin deltas, per-item history in `ItemDetail`, and one-tap Restore for soft-deleted items and containers.
 - Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, and Maestro E2E coverage.
 
 **Next up / missing:**
-- Currency Spend/Receive flow for immediately resolved in-game transactions (services, tavern, bribes, rewards) reusing the Buy/Sell purse-preview pattern.
-- Ledger tab (second tab) + structured deltas — `ledger` already records Buy, Sell, Drop, Use, and Transfer rows, but has no UI yet and doesn't log currency/container changes.
-- Inventory sorting (name, weight, value, rarity).
+- Inventory sorting (name, weight, value, rarity) and polish (Phase 4).
+- Item library / reusable templates (Phase 5).
 - Deep homebrew customization (data-driven currencies, rarities, custom attributes, configurable encumbrance, campaigns, creation presets) — intentionally sequenced later.
 
 ---
@@ -70,25 +71,25 @@ Core tabletop inventory ergonomics, hierarchical tags replacing `item_type`, ite
 
 ---
 
-## Phase 2 — Currency Transactions & Services *(M)*
+## Phase 2 — Currency Transactions & Services *(M)* — Done
 
 Make spending and receiving coins at the table fast, especially for things that resolve immediately in play without creating an inventory item (inn rooms, tavern rounds, bribes, spellcasting services, quest rewards, looted coin piles).
 
-- [ ] Re-use the Buy/Sell purse-preview pattern inside the currency flow for **Spend** (services/expenses) and **Receive** (loot/rewards) with optional reason/source notes
-- [ ] Keep direct exact-balance editing available alongside quick Spend / Receive
-- [ ] Write ledger entries for all currency transactions and balance edits
+- [x] Re-use the Buy/Sell purse-preview pattern (`CoinAmountField`) inside `UpdateCurrencySheet` for **Spend** (services/expenses) and **Receive** (loot/rewards) with optional reason/source notes
+- [x] Keep direct exact-balance editing available alongside quick Spend / Receive
+- [x] Write ledger entries for all currency transactions and balance edits
 
-## Phase 3 — Ledger *(M)*
+## Phase 3 — Ledger *(M)* — Done
 
-Surface the character's activity history — Buy, Sell, Drop, Use, and Transfer are already writing rows to `ledger`.
+Surface the character's activity history with structured deltas and soft-delete recovery.
 
-- [ ] Finalize ledger schema: message, character, timestamp + structured deltas (kind, item id, quantity change, coin delta)
-- [ ] Ensure all key mutations write entries: item bought/looted/found/used/sold/dropped/transferred, services & currency changes, container created/deleted
-- [ ] Ledger screen (second tab): reverse-chronological, grouped by day, human-readable messages
-- [ ] Filter by kind (items / currency / containers)
-- [ ] Per-item history view: view everything that happened to an item from `ItemDetail`
-- [ ] Soft-delete restore / undo flow (recover deleted items or containers)
-- [ ] Group-by-session as a follow-up (day grouping first)
+- [x] Finalize ledger schema: message, character, timestamp + structured deltas (`kind`, `event_type`, `item_id`, `storage_location_id`, `quantity_delta`, `copper_delta`, `note`)
+- [x] Ensure all key mutations write entries: item added/bought/looted/found/adjusted/used/sold/dropped/deleted/restored/transferred, services & currency changes, container created/deleted/restored
+- [x] Ledger screen (second tab): reverse-chronological, grouped by day, human-readable messages
+- [x] Filter by kind (All / Items / Currency / Containers)
+- [x] Per-item history view: collapsible History section in `ItemDetail`
+- [x] Soft-delete restore / undo flow (one-tap Restore in Ledger for deleted items and containers)
+- [ ] Group-by-session as a follow-up (day grouping shipped first)
 
 ## Phase 4 — Sorting & Inventory Polish *(S–M)*
 

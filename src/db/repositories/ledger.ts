@@ -13,9 +13,8 @@ import {
   deductFromPurse,
   formatCoinAmount,
 } from "@/utils/currency";
-import { parseLedgerTimestamp } from "@/utils/ledger";
 import { NonNegativeNumber } from "@/utils/numbers";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 export type RepositoryTransaction = Parameters<
   Parameters<AppDatabase["transaction"]>[0]
@@ -144,33 +143,3 @@ export const receiveCharacterCurrency = async (
   });
 };
 
-export interface CharacterLedgerEntry {
-  ledger_id: number;
-  message: string;
-  kind: LedgerKind;
-  event_type: LedgerEventType | null;
-  item_id: number | null;
-  storage_location_id: number | null;
-  quantity_delta: number | null;
-  copper_delta: number | null;
-  note: string | null;
-  timestamp: string | null;
-  at: Date | null;
-}
-
-export const listCharacterLedger = async (
-  db: AppDatabase,
-  characterId: number,
-  limit = 200,
-): Promise<CharacterLedgerEntry[]> => {
-  const rows = await db
-    .select()
-    .from(ledgerTable)
-    .where(eq(ledgerTable.character_id, characterId))
-    .orderBy(desc(ledgerTable.ledger_id))
-    .limit(limit);
-  return rows.map((row) => ({
-    ...row,
-    at: parseLedgerTimestamp(row.timestamp),
-  }));
-};

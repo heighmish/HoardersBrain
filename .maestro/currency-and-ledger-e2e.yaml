@@ -1,0 +1,148 @@
+appId: com.heighmish.HoardersBrain
+tags:
+  - e2e
+  - currency-and-ledger
+name: Currency transactions and ledger end to end
+---
+# Ledger journey on the auto-seeded Sample Character:
+# 1. Spend and receive gold through the currency sheet and write ledger entries.
+# 2. Verify both entries, day grouping, and filter chips on the Ledger tab.
+# 3. Delete Greatsword from Inventory, then restore it from its latest ledger row.
+- launchApp:
+    appId: com.heighmish.HoardersBrain
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 60000
+
+# Spend 5 gp with a note.
+- tapOn:
+    id: currency-card
+- extendedWaitUntil:
+    visible:
+      id: currency-spend-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-spend-amount-input
+- inputText: "5"
+- tapOn:
+    id: currency-spend-note-input
+- inputText: "Inn room"
+- tapOn:
+    id: currency-spend-submit
+- extendedWaitUntil:
+    notVisible:
+      id: currency-spend-submit
+    timeout: 30000
+- assertVisible:
+    id: currency-card
+
+# Receive 10 gp with a note.
+- tapOn:
+    id: currency-card
+- extendedWaitUntil:
+    visible:
+      id: currency-spend-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-mode-receive
+- extendedWaitUntil:
+    visible:
+      id: currency-receive-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-receive-amount-input
+- inputText: "10"
+- tapOn:
+    id: currency-receive-note-input
+- inputText: "Bounty"
+- tapOn:
+    id: currency-receive-submit
+- extendedWaitUntil:
+    notVisible:
+      id: currency-receive-submit
+    timeout: 30000
+
+# Ledger entries are visible.
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible: "Spent 5 gp — Inn room"
+    timeout: 30000
+- assertVisible: "Received 10 gp — Bounty"
+
+# Filter chips narrow and widen the list.
+- tapOn:
+    id: ledger-filter-currency
+- assertVisible: "Spent 5 gp — Inn room"
+- tapOn:
+    id: ledger-filter-item
+- extendedWaitUntil:
+    visible: "No matching entries"
+    timeout: 30000
+- tapOn:
+    id: ledger-filter-all
+- assertVisible: "Received 10 gp — Bounty"
+
+# Delete Greatsword from Inventory.
+- tapOn:
+    id: tab-inventory
+- extendedWaitUntil:
+    visible: "Greatsword"
+    timeout: 30000
+- tapOn: "Greatsword"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: item-history-row
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    id: item-history-row
+- scrollUntilVisible:
+    element:
+      id: item-remove-row
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: item-remove-row
+- scrollUntilVisible:
+    element:
+      id: item-remove-delete
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-remove-delete
+- scrollUntilVisible:
+    element:
+      id: delete-item-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: delete-item-button
+- extendedWaitUntil:
+    notVisible: "Greatsword"
+    timeout: 30000
+
+# Restore Greatsword from the latest ledger entry.
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible: "Deleted Greatsword"
+    timeout: 30000
+- tapOn: "Restore"
+- extendedWaitUntil:
+    visible: "Restored Greatsword"
+    timeout: 30000
+
+# Greatsword is back in Inventory.
+- tapOn:
+    id: tab-inventory
+- extendedWaitUntil:
+    visible: "Greatsword"
+    timeout: 30000
