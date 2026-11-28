@@ -77,6 +77,7 @@ name: Currency transactions and ledger end to end
 - tapOn:
     id: ledger-search-input
 - inputText: "Inn room"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Spent 5 gp — Inn room"
     timeout: 30000
@@ -91,7 +92,7 @@ name: Currency transactions and ledger end to end
 - tapOn:
     id: ledger-sort-toggle
 - extendedWaitUntil:
-    visible: "Added Greatsword"
+    visible: ".*Added Greatsword.*"
     timeout: 30000
 - tapOn:
     id: ledger-sort-toggle
@@ -146,7 +147,7 @@ name: Currency transactions and ledger end to end
     text: "Restore"
     index: 0
 - extendedWaitUntil:
-    visible: "Restored Greatsword"
+    visible: ".*Restored Greatsword.*"
     timeout: 30000
 
 # Greatsword is back in Inventory.
