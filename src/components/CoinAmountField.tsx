@@ -4,6 +4,7 @@ import ThemedText from "@/components/Basic/ThemedText";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import {
+  amountToCopper,
   COIN_DENOMINATIONS,
   CoinDenomination,
   CoinPurse,
@@ -66,12 +67,14 @@ const CoinAmountField: React.FC<CoinAmountFieldProps> = ({
   showPurseSummary = true,
 }) => {
   const theme = useTheme();
-  const { isLargeText } = useLayout();
+  const { isLargeText, isCompactWidth } = useLayout();
 
   const parsedAmount = parseNonNegative(amountText);
   const appliesToPurse = applyToPurse ?? true;
   const hasToggle = onChangeApplyToPurse !== undefined;
-  const showPurseState = purse !== null && parsedAmount > 0;
+  const hasPositiveCopper = amountToCopper(parsedAmount, currency) > 0;
+  const showPurseState = purse !== null && hasPositiveCopper;
+  const stackField = isLargeText || isCompactWidth;
 
   const deduction =
     direction === "spend" && showPurseState && appliesToPurse && purse !== null
@@ -105,7 +108,7 @@ const CoinAmountField: React.FC<CoinAmountFieldProps> = ({
     <View style={{ gap: theme.spacing.sm }}>
       <View
         style={
-          isLargeText
+          stackField
             ? { gap: theme.spacing.sm }
             : {
                 flexDirection: "row",
@@ -114,7 +117,7 @@ const CoinAmountField: React.FC<CoinAmountFieldProps> = ({
               }
         }
       >
-        <View style={isLargeText ? undefined : { flex: 1 }}>
+        <View style={stackField ? undefined : { flex: 1 }}>
           <Input
             keyboardType="decimal-pad"
             placeholder={amountPlaceholder}
@@ -184,7 +187,7 @@ const CoinAmountField: React.FC<CoinAmountFieldProps> = ({
         </ThemedText>
       ) : null}
 
-      {hasToggle && parsedAmount > 0 ? (
+      {hasToggle && hasPositiveCopper ? (
         <Pressable
           style={({ pressed }) => ({
             flexDirection: "row",
@@ -236,43 +239,45 @@ const CoinAmountField: React.FC<CoinAmountFieldProps> = ({
             Exceeds purse ({insufficient.availableGold.toFixed(2)} gp available)
             {hasToggle ? " — purse will not be changed" : ""}
           </ThemedText>
-          <View style={chipRow}>
-            {hasToggle ? (
-              <Pressable
-                onPress={() => onChangeApplyToPurse(false)}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  opacity: pressed ? theme.opacity.pressed : 1,
-                })}
-                testID={dontDeductTestID}
-              >
-                <Badge
-                  text="Don't deduct"
-                  color={theme.colors.accent}
-                  filled={false}
-                />
-              </Pressable>
-            ) : null}
-            {availableCopper > 0 ? (
-              <Pressable
-                onPress={() => {
-                  onChangeAmountText(formatDecimal(availableCopper / 100));
-                  onChangeCurrency("gp");
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  opacity: pressed ? theme.opacity.pressed : 1,
-                })}
-                testID={useAvailableTestID}
-              >
-                <Badge
-                  text="Use available"
-                  color={theme.colors.accent}
-                  filled={false}
-                />
-              </Pressable>
-            ) : null}
-          </View>
+          {hasToggle || availableCopper > 0 ? (
+            <View style={chipRow}>
+              {hasToggle ? (
+                <Pressable
+                  onPress={() => onChangeApplyToPurse(false)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    opacity: pressed ? theme.opacity.pressed : 1,
+                  })}
+                  testID={dontDeductTestID}
+                >
+                  <Badge
+                    text="Don't deduct"
+                    color={theme.colors.accent}
+                    filled={false}
+                  />
+                </Pressable>
+              ) : null}
+              {availableCopper > 0 ? (
+                <Pressable
+                  onPress={() => {
+                    onChangeAmountText(formatDecimal(availableCopper / 100));
+                    onChangeCurrency("gp");
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    opacity: pressed ? theme.opacity.pressed : 1,
+                  })}
+                  testID={useAvailableTestID}
+                >
+                  <Badge
+                    text="Use available"
+                    color={theme.colors.accent}
+                    filled={false}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>

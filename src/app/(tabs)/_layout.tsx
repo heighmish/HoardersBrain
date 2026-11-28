@@ -28,7 +28,7 @@ export default function TabLayout() {
           tabBarButtonTestID: "tab-inventory",
           tabBarIcon: ({ color }) => (
             <FontAwesome
-              size={24}
+              size={theme.layout.icon.lg}
               name="shopping-bag"
               color={typeof color === "string" ? color : undefined}
             />
@@ -42,7 +42,7 @@ export default function TabLayout() {
           tabBarButtonTestID: "tab-ledger",
           tabBarIcon: ({ color }) => (
             <FontAwesome
-              size={24}
+              size={theme.layout.icon.lg}
               name="book"
               color={typeof color === "string" ? color : undefined}
             />

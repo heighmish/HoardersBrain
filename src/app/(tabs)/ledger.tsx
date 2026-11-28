@@ -8,6 +8,7 @@ import {
   Pressable,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Button from "@/components/Basic/Button";
 import Input from "@/components/Basic/Input";
 import ScreenState from "@/components/Basic/ScreenState";
@@ -24,6 +25,7 @@ import {
 } from "@/hooks/useCharacterLedger";
 import { useDeletedCharacterContainers } from "@/hooks/useDeletedCharacterContainers";
 import { useDeletedCharacterItems } from "@/hooks/useDeletedCharacterItems";
+import { useLatestDeletedLedgerIds } from "@/hooks/useLatestDeletedLedgerIds";
 import {
   SelectedCharacter,
   useCharacterContext,
@@ -103,6 +105,7 @@ const LedgerScreen = () => {
 const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
   const db = useDatabase();
+  const insets = useSafeAreaInsets();
   const [ui, dispatch] = useReducer(
     ledgerUiReducer,
     undefined,
@@ -128,52 +131,25 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   );
 
   const deletedItemIds = useMemo(
-    () => new Set(deletedItems.data.map((item) => item.item_id)),
+    () => deletedItems.data.map((item) => item.item_id),
     [deletedItems.data],
   );
 
   const deletedContainerIds = useMemo(
     () =>
-      new Set(
-        deletedContainers.data.map(
-          (container) => container.storage_location_id,
-        ),
-      ),
+      deletedContainers.data.map((container) => container.storage_location_id),
     [deletedContainers.data],
   );
 
   // Only the newest ledger entry for a still-deleted row offers Restore, so a
   // delete/restore history never shows duplicate buttons. Highest ledger_id
-  // wins because the list can be sorted Oldest-first.
-  const latestEntryIdByDeletedItem = useMemo(() => {
-    const latest = new Map<number, number>();
-    for (const entry of ledger.data) {
-      if (entry.item_id !== null && deletedItemIds.has(entry.item_id)) {
-        const current = latest.get(entry.item_id);
-        if (current === undefined || entry.ledger_id > current) {
-          latest.set(entry.item_id, entry.ledger_id);
-        }
-      }
-    }
-    return latest;
-  }, [ledger.data, deletedItemIds]);
-
-  const latestEntryIdByDeletedContainer = useMemo(() => {
-    const latest = new Map<number, number>();
-    for (const entry of ledger.data) {
-      if (
-        entry.kind === "container" &&
-        entry.storage_location_id !== null &&
-        deletedContainerIds.has(entry.storage_location_id)
-      ) {
-        const current = latest.get(entry.storage_location_id);
-        if (current === undefined || entry.ledger_id > current) {
-          latest.set(entry.storage_location_id, entry.ledger_id);
-        }
-      }
-    }
-    return latest;
-  }, [ledger.data, deletedContainerIds]);
+  // wins because the list can be sorted Oldest-first, and the lookup is global
+  // so the button survives pagination and search.
+  const latestDeletedIds = useLatestDeletedLedgerIds(
+    character.id,
+    deletedItemIds,
+    deletedContainerIds,
+  );
 
   const flatRows = useMemo<LedgerRow[]>(() => {
     const rows: LedgerRow[] = [];
@@ -198,6 +174,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
 
   const isError =
     ledger.error !== undefined ||
+    latestDeletedIds.error !== undefined ||
     items.error !== undefined ||
     deletedItems.error !== undefined ||
     deletedContainers.error !== undefined;
@@ -237,10 +214,10 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     const latestItemEntryId =
       entry.item_id === null
         ? undefined
-        : latestEntryIdByDeletedItem.get(entry.item_id);
+        : latestDeletedIds.latestByItemId.get(entry.item_id);
     const latestContainerEntryId =
       entry.kind === "container" && entry.storage_location_id !== null
-        ? latestEntryIdByDeletedContainer.get(entry.storage_location_id)
+        ? latestDeletedIds.latestByContainerId.get(entry.storage_location_id)
         : undefined;
 
     const showItemRestore =
@@ -311,6 +288,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
               accessibilityRole="button"
               accessibilityLabel="Restore"
               disabled={restoreAction.submitting}
+              hitSlop={8}
               onPress={(event) => {
                 event.stopPropagation();
                 handleRestore(entry);
@@ -370,6 +348,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
       style={{ flex: 1, backgroundColor: theme.colors.background }}
     >
       <Stack.Screen
@@ -418,7 +397,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
               }}
               style={({ pressed }) => ({
                 padding: theme.spacing.sm,
-                opacity: pressed ? 0.6 : 1,
+                opacity: pressed ? theme.opacity.pressed : 1,
               })}
             >
               <AntDesign name="setting" size={22} color={theme.colors.accent} />
@@ -427,214 +406,216 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
         }}
       />
 
-      {isError ? (
-        <ScreenState kind="message" message="Failed to load ledger" />
-      ) : !isReady ? (
-        <ScreenState kind="loading" />
-      ) : (
-        <>
-          {restoreAction.error !== null ? (
-            <ThemedText
-              variant="caption"
-              style={{
-                color: theme.colors.error,
-                paddingHorizontal: theme.spacing.md,
-                paddingTop: theme.spacing.sm,
-              }}
-            >
-              {restoreAction.error}
-            </ThemedText>
-          ) : null}
+      <View style={{ flex: 1 }}>
+        {isError ? (
+          <ScreenState kind="message" message="Failed to load ledger" />
+        ) : !isReady ? (
+          <ScreenState kind="loading" />
+        ) : (
+          <>
+            {restoreAction.error !== null ? (
+              <ThemedText
+                variant="caption"
+                style={{
+                  color: theme.colors.error,
+                  paddingHorizontal: theme.spacing.md,
+                  paddingTop: theme.spacing.sm,
+                }}
+              >
+                {restoreAction.error}
+              </ThemedText>
+            ) : null}
 
-          <FlatList
-            ref={listRef}
-            data={flatRows}
-            initialNumToRender={20}
-            maxToRenderPerBatch={16}
-            windowSize={9}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            keyExtractor={(row) => row.key}
-            onEndReachedThreshold={0.4}
-            onEndReached={ledger.loadMore}
-            contentContainerStyle={{
-              paddingHorizontal: theme.spacing.sm,
-              paddingTop: theme.spacing.sm,
-              paddingBottom: dockHeight + theme.spacing.md,
-              flexGrow: 1,
-            }}
-            renderItem={({ item: row }) => {
-              if (row.type === "day") {
-                return (
+            <FlatList
+              ref={listRef}
+              data={flatRows}
+              initialNumToRender={20}
+              maxToRenderPerBatch={16}
+              windowSize={9}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              keyExtractor={(row) => row.key}
+              onEndReachedThreshold={0.4}
+              onEndReached={ledger.loadMore}
+              contentContainerStyle={{
+                paddingHorizontal: theme.spacing.sm,
+                paddingTop: theme.spacing.sm,
+                paddingBottom: dockHeight + theme.spacing.md,
+                flexGrow: 1,
+              }}
+              renderItem={({ item: row }) => {
+                if (row.type === "day") {
+                  return (
+                    <View
+                      style={{
+                        paddingHorizontal: theme.spacing.xs,
+                        paddingTop: theme.spacing.sm,
+                        paddingBottom: theme.spacing.xs,
+                      }}
+                    >
+                      <SectionLabel label={row.title} />
+                    </View>
+                  );
+                }
+                return renderEntryRow(
+                  row.entry,
+                  row.isFirstInDay,
+                  row.isLastInDay,
+                );
+              }}
+              ListFooterComponent={
+                ledger.hasMore ? (
                   <View
                     style={{
-                      paddingHorizontal: theme.spacing.xs,
+                      alignItems: "center",
                       paddingTop: theme.spacing.sm,
-                      paddingBottom: theme.spacing.xs,
+                      paddingBottom: theme.spacing.sm,
                     }}
                   >
-                    <SectionLabel label={row.title} />
+                    <Button
+                      title="Load more"
+                      variant="secondary"
+                      size="sm"
+                      onPress={ledger.loadMore}
+                      loading={ledger.isLoadingMore}
+                      disabled={ledger.isLoadingMore}
+                      testID="ledger-load-more"
+                    />
                   </View>
-                );
+                ) : undefined
               }
-              return renderEntryRow(
-                row.entry,
-                row.isFirstInDay,
-                row.isLastInDay,
-              );
-            }}
-            ListFooterComponent={
-              ledger.hasMore ? (
+              ListEmptyComponent={
                 <View
                   style={{
+                    flex: 1,
                     alignItems: "center",
-                    paddingTop: theme.spacing.sm,
-                    paddingBottom: theme.spacing.sm,
+                    justifyContent: "center",
+                    paddingVertical: theme.spacing.xl,
                   }}
                 >
-                  <Button
-                    title="Load more"
-                    variant="secondary"
-                    size="sm"
-                    onPress={ledger.loadMore}
-                    loading={ledger.isLoadingMore}
-                    disabled={ledger.isLoadingMore}
-                    testID="ledger-load-more"
-                  />
+                  <ThemedText variant="subhead">
+                    {deferredQuery.trim().length > 0
+                      ? "No matching entries"
+                      : "No activity yet"}
+                  </ThemedText>
                 </View>
-              ) : undefined
-            }
-            ListEmptyComponent={
+              }
+            />
+
+            <View
+              pointerEvents="box-none"
+              onLayout={(event) => {
+                const measured = Math.ceil(event.nativeEvent.layout.height);
+                if (measured > 0 && measured !== dockHeight) {
+                  setDockHeight(measured);
+                }
+              }}
+              style={{
+                position: "absolute",
+                left: theme.spacing.sm,
+                right: theme.spacing.sm,
+                bottom: theme.spacing.md,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.sm,
+              }}
+            >
               <View
                 style={{
                   flex: 1,
+                  flexDirection: "row",
                   alignItems: "center",
-                  justifyContent: "center",
-                  paddingVertical: theme.spacing.xl,
+                  gap: theme.spacing.xs,
+                  borderRadius: theme.radius.full,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                  paddingHorizontal: theme.spacing.md,
+                  minHeight: SEARCH_PILL_MIN_HEIGHT,
+                  boxShadow: theme.shadows.raised,
                 }}
               >
-                <ThemedText variant="subhead">
-                  {deferredQuery.trim().length > 0
-                    ? "No matching entries"
-                    : "No activity yet"}
-                </ThemedText>
+                <Ionicons
+                  name="search-outline"
+                  size={18}
+                  color={theme.colors.textMuted}
+                />
+                <Input
+                  placeholder="Search ledger"
+                  value={ui.query}
+                  onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
+                  returnKeyType="search"
+                  testID="ledger-search-input"
+                  style={{
+                    flex: 1,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    paddingHorizontal: 0,
+                    paddingVertical: theme.spacing.xs,
+                  }}
+                />
+                {ui.query.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                    hitSlop={8}
+                    onPress={() => dispatch({ type: "CLEAR_QUERY" })}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? theme.opacity.pressed : 1,
+                    })}
+                    testID="ledger-search-clear"
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={18}
+                      color={theme.colors.textMuted}
+                    />
+                  </Pressable>
+                ) : null}
               </View>
-            }
-          />
 
-          <View
-            pointerEvents="box-none"
-            onLayout={(event) => {
-              const measured = Math.ceil(event.nativeEvent.layout.height);
-              if (measured > 0 && measured !== dockHeight) {
-                setDockHeight(measured);
-              }
-            }}
-            style={{
-              position: "absolute",
-              left: theme.spacing.sm,
-              right: theme.spacing.sm,
-              bottom: theme.spacing.md,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: theme.spacing.sm,
-            }}
-          >
-            <View
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                paddingHorizontal: theme.spacing.md,
-                minHeight: SEARCH_PILL_MIN_HEIGHT,
-                boxShadow: theme.shadows.raised,
-              }}
-            >
-              <Ionicons
-                name="search-outline"
-                size={18}
-                color={theme.colors.textMuted}
-              />
-              <Input
-                placeholder="Search ledger"
-                value={ui.query}
-                onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
-                returnKeyType="search"
-                testID="ledger-search-input"
-                style={{
-                  flex: 1,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  paddingHorizontal: 0,
-                  paddingVertical: theme.spacing.xs,
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  ui.sortOrder === "desc"
+                    ? "Sort oldest first"
+                    : "Sort newest first"
+                }
+                onPress={() => {
+                  dispatch({ type: "TOGGLE_SORT" });
+                  listRef.current?.scrollToOffset({ offset: 0, animated: true });
                 }}
-              />
-              {ui.query.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                  hitSlop={8}
-                  onPress={() => dispatch({ type: "CLEAR_QUERY" })}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
-                  testID="ledger-search-clear"
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={18}
-                    color={theme.colors.textMuted}
-                  />
-                </Pressable>
-              ) : null}
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                ui.sortOrder === "desc"
-                  ? "Sort oldest first"
-                  : "Sort newest first"
-              }
-              onPress={() => {
-                dispatch({ type: "TOGGLE_SORT" });
-                listRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                paddingHorizontal: theme.spacing.md,
-                minHeight: SEARCH_PILL_MIN_HEIGHT,
-                borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                boxShadow: theme.shadows.raised,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-              testID="ledger-sort-toggle"
-            >
-              <Ionicons
-                name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
-                size={14}
-                color={theme.colors.accent}
-              />
-              <ThemedText
-                variant="caption"
-                style={{ color: theme.colors.accent, fontWeight: "600" }}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: theme.spacing.xs,
+                  paddingHorizontal: theme.spacing.md,
+                  minHeight: SEARCH_PILL_MIN_HEIGHT,
+                  borderRadius: theme.radius.full,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                  boxShadow: theme.shadows.raised,
+                  opacity: pressed ? theme.opacity.pressed : 1,
+                })}
+                testID="ledger-sort-toggle"
               >
-                {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
-              </ThemedText>
-            </Pressable>
-          </View>
-        </>
-      )}
+                <Ionicons
+                  name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
+                  size={14}
+                  color={theme.colors.accent}
+                />
+                <ThemedText
+                  variant="caption"
+                  style={{ color: theme.colors.accent, fontWeight: "600" }}
+                >
+                  {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
+                </ThemedText>
+              </Pressable>
+            </View>
+          </>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 };

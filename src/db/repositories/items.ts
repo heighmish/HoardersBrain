@@ -21,7 +21,7 @@ import {
   CoinDenomination,
   creditPurse,
   deductFromPurse,
-  formatCoinAmount,
+  formatCopperInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -124,6 +124,7 @@ const formatLedgerAcquisition = (
   name: string,
   quantity: number,
   acquisition: ItemAcquisition,
+  costCp: number,
   deducted: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -136,10 +137,10 @@ const formatLedgerAcquisition = (
   }
 
   const costPart =
-    acquisition.amount > 0
-      ? `${acquisition.amount} ${acquisition.denomination}`
+    costCp > 0
+      ? formatCopperInDenomination(costCp, acquisition.denomination)
       : "0 gp";
-  if (acquisition.amount > 0 && !deducted) {
+  if (costCp > 0 && !deducted) {
     return `Bought ${qtyLabel} (${costPart}, not deducted${noteSuffix})`;
   }
   return `Bought ${qtyLabel} for ${costPart}${noteSuffix}`;
@@ -158,11 +159,15 @@ export const createItem = async (
     }
 
     if (acquisition !== undefined) {
+      const costCp =
+        acquisition.kind === "bought"
+          ? amountToCopper(acquisition.amount, acquisition.denomination)
+          : 0;
       let deducted = false;
       if (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
-        acquisition.amount > 0
+        costCp > 0
       ) {
         const character = tx
           .select()
@@ -204,14 +209,13 @@ export const createItem = async (
         storage_location_id: created.storage_location_id,
         quantity_delta: created.quantity,
         copper_delta:
-          acquisition.kind === "bought" && deducted
-            ? -amountToCopper(acquisition.amount, acquisition.denomination)
-            : null,
+          acquisition.kind === "bought" && deducted ? -costCp : null,
         note: trimmedNoteOrNull(acquisition.note),
         message: formatLedgerAcquisition(
           created.name,
           created.quantity,
           acquisition,
+          costCp,
           deducted,
         ),
       });
@@ -321,6 +325,20 @@ export const restoreDeletedItem = async (
       throw new Error("Item not found");
     }
 
+    const character = tx
+      .select()
+      .from(charactersTable)
+      .where(
+        and(
+          eq(charactersTable.character_id, item.character_id),
+          isNull(charactersTable.deleted_at),
+        ),
+      )
+      .get();
+    if (character === undefined) {
+      throw new Error("Character not found");
+    }
+
     const storage = tx
       .select()
       .from(storageLocationsTable)
@@ -330,6 +348,7 @@ export const restoreDeletedItem = async (
             storageLocationsTable.storage_location_id,
             item.storage_location_id,
           ),
+          eq(storageLocationsTable.character_id, item.character_id),
           isNull(storageLocationsTable.deleted_at),
         ),
       )
@@ -352,7 +371,10 @@ export const restoreDeletedItem = async (
       item_id: item.item_id,
       storage_location_id: targetStorageId,
       quantity_delta: item.quantity,
-      message: `Restored ${item.name}`,
+      message:
+        item.quantity > 1
+          ? `Restored ${item.name} x${item.quantity}`
+          : `Restored ${item.name}`,
     });
   });
 };
@@ -403,6 +425,7 @@ const formatLedgerRemoval = (
   name: string,
   quantity: number,
   removal: ItemRemoval,
+  priceCp: number,
   credited: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -412,11 +435,11 @@ const formatLedgerRemoval = (
   if (removal.kind === "dropped") {
     return `Dropped ${qtyLabel}${noteSuffix}`;
   }
-  if (removal.amount <= 0) {
+  if (priceCp <= 0) {
     return `Sold ${qtyLabel}${noteSuffix}`;
   }
 
-  const pricePart = formatCoinAmount(removal.amount, removal.denomination);
+  const pricePart = formatCopperInDenomination(priceCp, removal.denomination);
   return credited
     ? `Sold ${qtyLabel} for ${pricePart}${noteSuffix}`
     : `Sold ${qtyLabel} (${pricePart}, not added to purse${noteSuffix})`;
@@ -487,8 +510,13 @@ export const removeItemsFromStack = async (
       .where(eq(itemsTable.item_id, itemId))
       .run();
 
+    const priceCp =
+      removal.kind === "sold"
+        ? amountToCopper(removal.amount, removal.denomination)
+        : 0;
+
     const credited =
-      removal.kind === "sold" && removal.addToPurse && removal.amount > 0
+      removal.kind === "sold" && removal.addToPurse && priceCp > 0
         ? creditCharacterPurseInTransaction(
             tx,
             item.character_id,
@@ -504,15 +532,13 @@ export const removeItemsFromStack = async (
       item_id: item.item_id,
       storage_location_id: item.storage_location_id,
       quantity_delta: -removal.quantity,
-      copper_delta:
-        removal.kind === "sold" && credited
-          ? amountToCopper(removal.amount, removal.denomination)
-          : null,
+      copper_delta: removal.kind === "sold" && credited ? priceCp : null,
       note: trimmedNoteOrNull(removal.note),
       message: formatLedgerRemoval(
         item.name,
         removal.quantity,
         removal,
+        priceCp,
         credited,
       ),
     });

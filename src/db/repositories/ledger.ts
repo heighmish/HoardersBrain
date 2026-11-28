@@ -11,7 +11,7 @@ import {
   CoinPurse,
   creditPurse,
   deductFromPurse,
-  formatCoinAmount,
+  formatCopperInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
 import { and, eq, isNull } from "drizzle-orm";
@@ -107,7 +107,7 @@ export const spendCharacterCurrency = async (
       event_type: "currency_spent",
       copper_delta: -costCp,
       note,
-      message: `Spent ${formatCoinAmount(input.amount, input.denomination)}${noteSuffix(note)}`,
+      message: `Spent ${formatCopperInDenomination(costCp, input.denomination)}${noteSuffix(note)}`,
     });
   });
 };
@@ -138,7 +138,7 @@ export const receiveCharacterCurrency = async (
       event_type: "currency_received",
       copper_delta: addCp,
       note,
-      message: `Received ${formatCoinAmount(input.amount, input.denomination)}${noteSuffix(note)}`,
+      message: `Received ${formatCopperInDenomination(addCp, input.denomination)}${noteSuffix(note)}`,
     });
   });
 };

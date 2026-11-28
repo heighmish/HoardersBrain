@@ -141,11 +141,6 @@ export const updateCharacterCurrency = async (
       throw new Error("Character not found");
     }
 
-    tx.update(charactersTable)
-      .set(values)
-      .where(eq(charactersTable.character_id, characterId))
-      .run();
-
     const changed =
       previous.platinum !== values.platinum ||
       previous.gold !== values.gold ||
@@ -154,6 +149,11 @@ export const updateCharacterCurrency = async (
     if (!changed) {
       return;
     }
+
+    tx.update(charactersTable)
+      .set(values)
+      .where(eq(charactersTable.character_id, characterId))
+      .run();
 
     const copperDelta =
       purseToCopper(values) -

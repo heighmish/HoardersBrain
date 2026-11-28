@@ -31,7 +31,14 @@ import {
 } from "@/utils/numbers";
 import { router } from "expo-router";
 import React, { useReducer } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type CurrencyMode = "spend" | "receive" | "edit";
@@ -145,6 +152,7 @@ const capitalize = (value: string): string =>
 
 const UpdateCurrencySheet = () => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const character = useSelectedCharacter();
   const characterQuery = useCharacter(character.id);
 
@@ -154,6 +162,7 @@ const UpdateCurrencySheet = () => {
         style={{
           backgroundColor: theme.colors.surface,
           padding: theme.spacing.md,
+          paddingBottom: insets.bottom + theme.spacing.lg,
         }}
       >
         <ThemedText variant="body">
@@ -266,180 +275,186 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
   };
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "android" ? "height" : undefined}
       style={{ backgroundColor: theme.colors.surface }}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: theme.spacing.md,
-        paddingBottom: insets.bottom + theme.spacing.lg,
-        gap: theme.spacing.md,
-      }}
     >
-      <View style={{ gap: theme.spacing.xs }}>
-        <ThemedText variant="headline">Currency</ThemedText>
-        <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
-          Purse: {formatPurseSummary(purse)} ·{" "}
-          {calculateTotalGoldValue(purse).toFixed(2)} gp
-        </ThemedText>
-      </View>
-
-      <View style={chipRow}>
-        {MODE_OPTIONS.map((option) => {
-          const selected = state.mode === option.id;
-          return (
-            <Pressable
-              key={option.id}
-              onPress={() => {
-                clearError();
-                dispatch({ type: "SET_MODE", value: option.id });
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              style={({ pressed }) => ({
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-              testID={option.testID}
-            >
-              <Badge
-                text={option.label}
-                color={selected ? theme.colors.accent : theme.colors.border}
-                filled={selected}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {state.mode === "spend" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <CoinAmountField
-            direction="spend"
-            amountText={state.spendAmountText}
-            onChangeAmountText={(value) =>
-              dispatch({ type: "SET_SPEND_AMOUNT", value })
-            }
-            amountPlaceholder="Amount"
-            currency={state.spendCurrency}
-            onChangeCurrency={(value) =>
-              dispatch({ type: "SET_SPEND_CURRENCY", value })
-            }
-            purse={purse}
-            amountTestID="currency-spend-amount-input"
-            unitTestIdPrefix="currency-spend-unit"
-            useAvailableTestID="currency-use-available-button"
-            previewLabel="After spending"
-            showPurseSummary={false}
-          />
-          <Input
-            placeholder="Reason / service (optional)"
-            value={state.spendNote}
-            onChangeText={(text) =>
-              dispatch({ type: "SET_SPEND_NOTE", value: text })
-            }
-            testID="currency-spend-note-input"
-          />
-          <Button
-            title={
-              spendCopper > 0
-                ? `Spend ${formatCoinAmount(parsedSpendAmount, state.spendCurrency)}`
-                : "Spend"
-            }
-            onPress={submitSpend}
-            loading={submitting}
-            disabled={
-              submitting || spendCopper <= 0 || spendInsufficient === true
-            }
-            testID="currency-spend-submit"
-            fullWidth
-          />
+      <ScrollView
+        style={{ backgroundColor: theme.colors.surface }}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: theme.spacing.md,
+          paddingBottom: insets.bottom + theme.spacing.lg,
+          gap: theme.spacing.md,
+        }}
+      >
+        <View style={{ gap: theme.spacing.xs }}>
+          <ThemedText variant="headline">Currency</ThemedText>
+          <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
+            Purse: {formatPurseSummary(purse)} ·{" "}
+            {calculateTotalGoldValue(purse).toFixed(2)} gp
+          </ThemedText>
         </View>
-      ) : null}
 
-      {state.mode === "receive" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <CoinAmountField
-            direction="receive"
-            amountText={state.receiveAmountText}
-            onChangeAmountText={(value) =>
-              dispatch({ type: "SET_RECEIVE_AMOUNT", value })
-            }
-            amountPlaceholder="Amount"
-            currency={state.receiveCurrency}
-            onChangeCurrency={(value) =>
-              dispatch({ type: "SET_RECEIVE_CURRENCY", value })
-            }
-            purse={purse}
-            amountTestID="currency-receive-amount-input"
-            unitTestIdPrefix="currency-receive-unit"
-            previewLabel="After receiving"
-            showPurseSummary={false}
-          />
-          <Input
-            placeholder="Source (optional)"
-            value={state.receiveNote}
-            onChangeText={(text) =>
-              dispatch({ type: "SET_RECEIVE_NOTE", value: text })
-            }
-            testID="currency-receive-note-input"
-          />
-          <Button
-            title={
-              receiveCopper > 0
-                ? `Receive ${formatCoinAmount(parsedReceiveAmount, state.receiveCurrency)}`
-                : "Receive"
-            }
-            onPress={submitReceive}
-            loading={submitting}
-            disabled={submitting || receiveCopper <= 0}
-            testID="currency-receive-submit"
-            fullWidth
-          />
+        <View style={chipRow}>
+          {MODE_OPTIONS.map((option) => {
+            const selected = state.mode === option.id;
+            return (
+              <Pressable
+                key={option.id}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  clearError();
+                  dispatch({ type: "SET_MODE", value: option.id });
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => ({
+                  opacity: pressed ? theme.opacity.pressed : 1,
+                })}
+                testID={option.testID}
+              >
+                <Badge
+                  text={option.label}
+                  color={selected ? theme.colors.accent : theme.colors.border}
+                  filled={selected}
+                />
+              </Pressable>
+            );
+          })}
         </View>
-      ) : null}
 
-      {state.mode === "edit" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          {EDIT_COINS.map((coin) => (
-            <View key={`${coin}-update-view`} style={{ gap: theme.spacing.xs }}>
-              <ThemedText variant="headline">{capitalize(coin)}</ThemedText>
-              <NumericInput
-                buttonDecrement={() => adjustEditCoin(coin, -1)}
-                buttonIncrement={() => adjustEditCoin(coin, 1)}
-                placeholder={coin}
-                onChangeText={(text) =>
-                  dispatch({ type: "SET_EDIT_COIN", coin, value: text })
-                }
-                value={state.edit[coin].toFixed(0)}
-                testID={`${coin}-input`}
-              />
-            </View>
-          ))}
-          <Input
-            placeholder="Note (optional)"
-            value={state.editNote}
-            onChangeText={(text) =>
-              dispatch({ type: "SET_EDIT_NOTE", value: text })
-            }
-            testID="currency-edit-note-input"
-          />
-          <Button
-            title="Update"
-            onPress={submitEdit}
-            loading={submitting}
-            disabled={submitting}
-            testID="update-currency-button"
-            fullWidth
-          />
-        </View>
-      ) : null}
+        {state.mode === "spend" ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <CoinAmountField
+              direction="spend"
+              amountText={state.spendAmountText}
+              onChangeAmountText={(value) =>
+                dispatch({ type: "SET_SPEND_AMOUNT", value })
+              }
+              amountPlaceholder="Amount"
+              currency={state.spendCurrency}
+              onChangeCurrency={(value) =>
+                dispatch({ type: "SET_SPEND_CURRENCY", value })
+              }
+              purse={purse}
+              amountTestID="currency-spend-amount-input"
+              unitTestIdPrefix="currency-spend-unit"
+              useAvailableTestID="currency-use-available-button"
+              previewLabel="After spending"
+              showPurseSummary={false}
+            />
+            <Input
+              placeholder="Reason / service (optional)"
+              value={state.spendNote}
+              onChangeText={(text) =>
+                dispatch({ type: "SET_SPEND_NOTE", value: text })
+              }
+              testID="currency-spend-note-input"
+            />
+            <Button
+              title={
+                spendCopper > 0
+                  ? `Spend ${formatCoinAmount(parsedSpendAmount, state.spendCurrency)}`
+                  : "Spend"
+              }
+              onPress={submitSpend}
+              loading={submitting}
+              disabled={
+                submitting || spendCopper <= 0 || spendInsufficient === true
+              }
+              testID="currency-spend-submit"
+              fullWidth
+            />
+          </View>
+        ) : null}
 
-      {error !== null && (
-        <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-          {error}
-        </ThemedText>
-      )}
-    </ScrollView>
+        {state.mode === "receive" ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <CoinAmountField
+              direction="receive"
+              amountText={state.receiveAmountText}
+              onChangeAmountText={(value) =>
+                dispatch({ type: "SET_RECEIVE_AMOUNT", value })
+              }
+              amountPlaceholder="Amount"
+              currency={state.receiveCurrency}
+              onChangeCurrency={(value) =>
+                dispatch({ type: "SET_RECEIVE_CURRENCY", value })
+              }
+              purse={purse}
+              amountTestID="currency-receive-amount-input"
+              unitTestIdPrefix="currency-receive-unit"
+              previewLabel="After receiving"
+              showPurseSummary={false}
+            />
+            <Input
+              placeholder="Source (optional)"
+              value={state.receiveNote}
+              onChangeText={(text) =>
+                dispatch({ type: "SET_RECEIVE_NOTE", value: text })
+              }
+              testID="currency-receive-note-input"
+            />
+            <Button
+              title={
+                receiveCopper > 0
+                  ? `Receive ${formatCoinAmount(parsedReceiveAmount, state.receiveCurrency)}`
+                  : "Receive"
+              }
+              onPress={submitReceive}
+              loading={submitting}
+              disabled={submitting || receiveCopper <= 0}
+              testID="currency-receive-submit"
+              fullWidth
+            />
+          </View>
+        ) : null}
+
+        {state.mode === "edit" ? (
+          <View style={{ gap: theme.spacing.md }}>
+            {EDIT_COINS.map((coin) => (
+              <View key={`${coin}-update-view`} style={{ gap: theme.spacing.xs }}>
+                <ThemedText variant="headline">{capitalize(coin)}</ThemedText>
+                <NumericInput
+                  buttonDecrement={() => adjustEditCoin(coin, -1)}
+                  buttonIncrement={() => adjustEditCoin(coin, 1)}
+                  placeholder={coin}
+                  onChangeText={(text) =>
+                    dispatch({ type: "SET_EDIT_COIN", coin, value: text })
+                  }
+                  value={state.edit[coin].toFixed(0)}
+                  testID={`${coin}-input`}
+                />
+              </View>
+            ))}
+            <Input
+              placeholder="Note (optional)"
+              value={state.editNote}
+              onChangeText={(text) =>
+                dispatch({ type: "SET_EDIT_NOTE", value: text })
+              }
+              testID="currency-edit-note-input"
+            />
+            <Button
+              title="Update"
+              onPress={submitEdit}
+              loading={submitting}
+              disabled={submitting}
+              testID="update-currency-button"
+              fullWidth
+            />
+          </View>
+        ) : null}
+
+        {error !== null && (
+          <ThemedText variant="caption" style={{ color: theme.colors.error }}>
+            {error}
+          </ThemedText>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 

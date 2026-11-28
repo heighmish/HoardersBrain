@@ -1,5 +1,5 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import { Storage, storageLocationsTable } from "@/db/schema";
+import { charactersTable, Storage, storageLocationsTable } from "@/db/schema";
 import { NonNegativeNumber } from "@/utils/numbers";
 import {
   insertLedgerEntryInTransaction,
@@ -107,6 +107,20 @@ export const restoreDeletedContainer = async (
       .get();
     if (container === undefined) {
       throw new Error("Container not found");
+    }
+
+    const character = tx
+      .select()
+      .from(charactersTable)
+      .where(
+        and(
+          eq(charactersTable.character_id, container.character_id),
+          isNull(charactersTable.deleted_at),
+        ),
+      )
+      .get();
+    if (character === undefined) {
+      throw new Error("Character not found");
     }
 
     tx.update(storageLocationsTable)

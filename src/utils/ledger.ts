@@ -21,7 +21,8 @@ const startOfLocalDay = (date: Date): number =>
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const formatLedgerDayHeading = (date: Date, now?: Date): string => {
-  const today = startOfLocalDay(now ?? new Date());
+  const reference = now ?? new Date();
+  const today = startOfLocalDay(reference);
   const difference = Math.round((today - startOfLocalDay(date)) / DAY_MS);
 
   if (difference === 0) {
@@ -31,7 +32,7 @@ export const formatLedgerDayHeading = (date: Date, now?: Date): string => {
     return "Yesterday";
   }
 
-  const sameYear = date.getFullYear() === (now ?? new Date()).getFullYear();
+  const sameYear = date.getFullYear() === reference.getFullYear();
   return date.toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
@@ -53,12 +54,13 @@ const COPPER_UNITS: readonly [number, string][] = [
 ];
 
 export const formatSignedCopper = (copperDelta: number): string => {
-  if (!Number.isFinite(copperDelta) || copperDelta === 0) {
+  const rounded = Math.round(copperDelta);
+  if (!Number.isFinite(copperDelta) || rounded === 0) {
     return "0 gp";
   }
 
-  const sign = copperDelta > 0 ? "+" : "-";
-  let remaining = Math.abs(Math.round(copperDelta));
+  const sign = rounded > 0 ? "+" : "-";
+  let remaining = Math.abs(rounded);
   const parts: string[] = [];
   for (const [unitValue, unitLabel] of COPPER_UNITS) {
     const count = Math.floor(remaining / unitValue);

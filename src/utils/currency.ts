@@ -144,6 +144,28 @@ export const formatCoinAmount = (
   denomination: CoinDenomination,
 ): string => `${formatDecimal(amount)} ${denomination}`;
 
+const DENOMINATION_PRECISION: Record<CoinDenomination, number> = {
+  pp: 3,
+  gp: 2,
+  sp: 1,
+  cp: 0,
+};
+
+// Purse deltas are integer copper, so display must divide back by the
+// denomination's copper value at its exact precision — formatDecimal's
+// two-place cap would hide sub-gold amounts like 0.004 pp.
+export const formatCopperInDenomination = (
+  copper: number,
+  denomination: CoinDenomination,
+): string => {
+  const amount = copper / DENOMINATION_TO_COPPER[denomination];
+  const fixed = amount.toFixed(DENOMINATION_PRECISION[denomination]);
+  const trimmed = fixed.includes(".")
+    ? fixed.replace(/0+$/, "").replace(/\.$/, "")
+    : fixed;
+  return `${trimmed} ${denomination}`;
+};
+
 const formatPurseParts = (
   purse: CoinPurse,
   units: readonly [string, string, string, string],

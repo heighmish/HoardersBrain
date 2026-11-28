@@ -73,9 +73,14 @@ const ledgerReducer = (
         data: [...state.data, ...action.rows],
         hasMore: action.hasMore,
         isLoadingMore: false,
+        error: undefined,
       };
     case "PREPEND_ROWS":
-      return { ...state, data: [...action.rows, ...state.data] };
+      return {
+        ...state,
+        data: [...action.rows, ...state.data],
+        error: undefined,
+      };
     case "LOAD_MORE_ERROR":
       return { ...state, isLoadingMore: false, error: action.error };
     case "SYNC_ERROR":
@@ -205,6 +210,7 @@ export const useCharacterLedger = (
     createLedgerState,
   );
   const generationRef = useRef(0);
+  const initialLoadedRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const rowsRef = useRef<Ledger[]>([]);
   const hasMoreRef = useRef(false);
@@ -212,7 +218,10 @@ export const useCharacterLedger = (
   useEffect(() => {
     generationRef.current += 1;
     const generation = generationRef.current;
+    initialLoadedRef.current = false;
     loadingMoreRef.current = false;
+    rowsRef.current = [];
+    hasMoreRef.current = false;
 
     const baseFilter = buildBaseFilter(characterId, needle);
 
@@ -231,12 +240,13 @@ export const useCharacterLedger = (
       const hasMore = result.length > LEDGER_PAGE_SIZE;
       rowsRef.current = rows;
       hasMoreRef.current = hasMore;
+      initialLoadedRef.current = true;
       dispatch({ type: "LOAD_INITIAL_SUCCESS", rows, hasMore });
     };
 
     const syncIncremental = async (): Promise<void> => {
       const current = rowsRef.current;
-      if (current.length === 0) {
+      if (!initialLoadedRef.current || current.length === 0) {
         await loadInitialPage();
         return;
       }
@@ -303,7 +313,11 @@ export const useCharacterLedger = (
         result.slice(0, LEDGER_PAGE_SIZE),
       );
       const hasMore = result.length > LEDGER_PAGE_SIZE;
+      const prevHasMore = hasMoreRef.current;
       hasMoreRef.current = hasMore;
+      if (fresh.length === 0 && hasMore === prevHasMore) {
+        return;
+      }
       if (fresh.length > 0) {
         rowsRef.current = [...rowsRef.current, ...fresh];
       }
@@ -339,7 +353,11 @@ export const useCharacterLedger = (
   }, [db, characterId, needle, sortOrder]);
 
   const loadMore = useCallback(() => {
-    if (loadingMoreRef.current || !hasMoreRef.current) {
+    if (
+      !initialLoadedRef.current ||
+      loadingMoreRef.current ||
+      !hasMoreRef.current
+    ) {
       return;
     }
 

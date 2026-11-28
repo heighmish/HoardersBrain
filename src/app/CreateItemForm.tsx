@@ -23,6 +23,7 @@ import { useLayout } from "@/hooks/useLayout";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
+  amountToCopper,
   COIN_DENOMINATIONS,
   CoinDenomination,
 } from "@/utils/currency";
@@ -210,7 +211,9 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
       kind: "bought",
       amount: parsedPaidAmount,
       denomination: paidCurrency,
-      deductFromPurse: shouldDeductFromPurse && parsedPaidAmount > 0,
+      deductFromPurse:
+        shouldDeductFromPurse &&
+        amountToCopper(parsedPaidAmount, paidCurrency) > 0,
       note,
     };
   };

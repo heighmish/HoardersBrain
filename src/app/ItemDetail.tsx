@@ -452,7 +452,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
-  const itemLedger = useItemLedger(item.item_id);
+  const itemLedger = useItemLedger(item.item_id, item.character_id);
 
   const saveAction = useAsyncAction();
   const moveAction = useAsyncAction();
@@ -1540,11 +1540,15 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
               <DisclosureRow
                 label="History"
                 summary={
-                  itemLedger.data.length === 0
-                    ? "None"
-                    : itemLedger.data.length === 1
-                      ? "1 entry"
-                      : `${itemLedger.data.length} entries`
+                  itemLedger.error !== undefined
+                    ? "Error"
+                    : !itemLedger.isReady
+                      ? "Loading"
+                      : itemLedger.data.length === 0
+                        ? "None"
+                        : itemLedger.data.length === 1
+                          ? "1 entry"
+                          : `${itemLedger.data.length} entries`
                 }
                 isOpen={draft.expanded === "history"}
                 onPress={() => toggleSection("history")}
@@ -1552,7 +1556,20 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
               />
               {draft.expanded === "history" ? (
                 <View>
-                  {itemLedger.data.length === 0 ? (
+                  {itemLedger.error !== undefined ? (
+                    <View style={expandedBody}>
+                      <ThemedText
+                        variant="caption"
+                        style={{ color: theme.colors.error }}
+                      >
+                        Failed to load history
+                      </ThemedText>
+                    </View>
+                  ) : !itemLedger.isReady ? (
+                    <View style={expandedBody}>
+                      <ThemedText variant="subhead">Loading...</ThemedText>
+                    </View>
+                  ) : itemLedger.data.length === 0 ? (
                     <View style={expandedBody}>
                       <ThemedText variant="subhead">No history</ThemedText>
                     </View>
