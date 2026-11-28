@@ -3,7 +3,8 @@ import Button from "@/components/Basic/Button";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
-import CoinAmountField from "@/components/CoinAmountField";
+import CoinInput from "@/components/CoinInput";
+import PursePreview from "@/components/PursePreview";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   receiveCharacterCurrency,
@@ -327,23 +328,28 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
 
         {state.mode === "spend" ? (
           <View style={{ gap: theme.spacing.md }}>
-            <CoinAmountField
-              direction="spend"
+            <CoinInput
               amountText={state.spendAmountText}
               onChangeAmountText={(value) =>
                 dispatch({ type: "SET_SPEND_AMOUNT", value })
               }
-              amountPlaceholder="Amount"
               currency={state.spendCurrency}
               onChangeCurrency={(value) =>
                 dispatch({ type: "SET_SPEND_CURRENCY", value })
               }
+              placeholder="Amount"
+              testIdPrefix="currency-spend"
+            />
+            <PursePreview
               purse={purse}
-              amountTestID="currency-spend-amount-input"
-              unitTestIdPrefix="currency-spend-unit"
-              useAvailableTestID="currency-use-available-button"
-              previewLabel="After spending"
-              showPurseSummary={false}
+              direction="spend"
+              amountText={state.spendAmountText}
+              currency={state.spendCurrency}
+              label="After spending"
+              onUseAvailable={(amount, nextCurrency) => {
+                dispatch({ type: "SET_SPEND_AMOUNT", value: amount });
+                dispatch({ type: "SET_SPEND_CURRENCY", value: nextCurrency });
+              }}
             />
             <Input
               placeholder="Reason / service (optional)"
@@ -372,22 +378,24 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
 
         {state.mode === "receive" ? (
           <View style={{ gap: theme.spacing.md }}>
-            <CoinAmountField
-              direction="receive"
+            <CoinInput
               amountText={state.receiveAmountText}
               onChangeAmountText={(value) =>
                 dispatch({ type: "SET_RECEIVE_AMOUNT", value })
               }
-              amountPlaceholder="Amount"
               currency={state.receiveCurrency}
               onChangeCurrency={(value) =>
                 dispatch({ type: "SET_RECEIVE_CURRENCY", value })
               }
+              placeholder="Amount"
+              testIdPrefix="currency-receive"
+            />
+            <PursePreview
               purse={purse}
-              amountTestID="currency-receive-amount-input"
-              unitTestIdPrefix="currency-receive-unit"
-              previewLabel="After receiving"
-              showPurseSummary={false}
+              direction="receive"
+              amountText={state.receiveAmountText}
+              currency={state.receiveCurrency}
+              label="After receiving"
             />
             <Input
               placeholder="Source (optional)"
