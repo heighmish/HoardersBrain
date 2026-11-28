@@ -20,7 +20,7 @@ import {
   CoinDenomination,
   CoinPurse,
   deductFromPurse,
-  formatCoinAmount,
+  formatCopperInDenomination,
   formatPurseSummary,
 } from "@/utils/currency";
 import {
@@ -356,7 +356,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
             <Button
               title={
                 spendCopper > 0
-                  ? `Spend ${formatCoinAmount(parsedSpendAmount, state.spendCurrency)}`
+                  ? `Spend ${formatCopperInDenomination(spendCopper, state.spendCurrency)}`
                   : "Spend"
               }
               onPress={submitSpend}
@@ -400,7 +400,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
             <Button
               title={
                 receiveCopper > 0
-                  ? `Receive ${formatCoinAmount(parsedReceiveAmount, state.receiveCurrency)}`
+                  ? `Receive ${formatCopperInDenomination(receiveCopper, state.receiveCurrency)}`
                   : "Receive"
               }
               onPress={submitReceive}

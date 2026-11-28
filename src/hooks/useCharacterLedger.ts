@@ -16,7 +16,7 @@ import {
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-export const LEDGER_PAGE_SIZE = 20;
+const LEDGER_PAGE_SIZE = 20;
 
 export type LedgerSortOrder = "desc" | "asc";
 

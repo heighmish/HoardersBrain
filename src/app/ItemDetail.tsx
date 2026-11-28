@@ -36,10 +36,12 @@ import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import {
+  amountToCopper,
   COIN_DENOMINATIONS,
   CoinDenomination,
   CoinPurse,
   formatCoinAmount,
+  formatCopperInDenomination,
 } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import {
@@ -550,10 +552,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   const sellQty = parseClampedPositiveInt(draft.sellQtyText, item.quantity);
   const parsedSellAmount = parseNonNegative(draft.sellAmountText);
+  const sellCopper = amountToCopper(parsedSellAmount, draft.sellCurrency);
   const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
   const sellButtonTitle =
-    parsedSellAmount > 0
-      ? `Sell ${sellTarget} for ${formatCoinAmount(parsedSellAmount, draft.sellCurrency)}`
+    sellCopper > 0
+      ? `Sell ${sellTarget} for ${formatCopperInDenomination(sellCopper, draft.sellCurrency)}`
       : `Sell ${sellTarget}`;
 
   const quickAmounts: readonly {

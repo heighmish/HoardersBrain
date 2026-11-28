@@ -141,6 +141,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     [deletedContainers.data],
   );
 
+  const deletedItemIdSet = useMemo(
+    () => new Set(deletedItemIds),
+    [deletedItemIds],
+  );
+  const deletedContainerIdSet = useMemo(
+    () => new Set(deletedContainerIds),
+    [deletedContainerIds],
+  );
+
   // Only the newest ledger entry for a still-deleted row offers Restore, so a
   // delete/restore history never shows duplicate buttons. Highest ledger_id
   // wins because the list can be sorted Oldest-first, and the lookup is global
@@ -221,9 +230,14 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
         : undefined;
 
     const showItemRestore =
-      entry.item_id !== null && latestItemEntryId === entry.ledger_id;
+      entry.item_id !== null &&
+      entry.event_type !== "item_restored" &&
+      deletedItemIdSet.has(entry.item_id) &&
+      latestItemEntryId === entry.ledger_id;
     const showContainerRestore =
       entry.storage_location_id !== null &&
+      entry.event_type !== "container_restored" &&
+      deletedContainerIdSet.has(entry.storage_location_id) &&
       latestContainerEntryId === entry.ledger_id;
 
     const isPressable =
@@ -348,6 +362,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
+      // 44pt is the standard iOS navigation bar height above the tab scene.
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}
       style={{ flex: 1, backgroundColor: theme.colors.background }}
     >
