@@ -134,7 +134,11 @@ export const ledgerTable = sqliteTable(
     note: text("note"),
   },
   (table) => [
-    index("idx_ledger_char").on(table.character_id),
+    index("idx_ledger_char_time").on(
+      table.character_id,
+      table.timestamp,
+      table.ledger_id,
+    ),
     index("idx_ledger_item").on(table.item_id),
     index("idx_ledger_storage").on(table.storage_location_id),
   ],

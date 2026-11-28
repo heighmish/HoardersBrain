@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "92a30d06-95c0-4e47-b9d7-d936f0331e42",
+  "id": "a62846fe-1813-4d83-9d15-7ce3f976e005",
   "prevId": "4b0d8e47-9145-4a9b-8b71-3153ccd6b7ad",
   "tables": {
     "characters": {
@@ -380,10 +380,12 @@
         }
       },
       "indexes": {
-        "idx_ledger_char": {
-          "name": "idx_ledger_char",
+        "idx_ledger_char_time": {
+          "name": "idx_ledger_char_time",
           "columns": [
-            "character_id"
+            "character_id",
+            "timestamp",
+            "ledger_id"
           ],
           "isUnique": false
         },

@@ -19,7 +19,6 @@ import { Ledger, LedgerKind } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import {
-  LEDGER_PAGE_SIZE,
   LedgerSortOrder,
   useCharacterLedger,
 } from "@/hooks/useCharacterLedger";
@@ -43,19 +42,16 @@ const SEARCH_PILL_MIN_HEIGHT = 48; // Floating search pill minimum touch height
 type LedgerUiState = {
   query: string;
   sortOrder: LedgerSortOrder;
-  limit: number;
 };
 
 type LedgerUiAction =
   | { type: "SET_QUERY"; query: string }
   | { type: "CLEAR_QUERY" }
-  | { type: "TOGGLE_SORT" }
-  | { type: "LOAD_MORE" };
+  | { type: "TOGGLE_SORT" };
 
 const createLedgerUiState = (): LedgerUiState => ({
   query: "",
   sortOrder: "desc",
-  limit: LEDGER_PAGE_SIZE,
 });
 
 const ledgerUiReducer = (
@@ -64,17 +60,14 @@ const ledgerUiReducer = (
 ): LedgerUiState => {
   switch (action.type) {
     case "SET_QUERY":
-      return { ...state, query: action.query, limit: LEDGER_PAGE_SIZE };
+      return { ...state, query: action.query };
     case "CLEAR_QUERY":
-      return { ...state, query: "", limit: LEDGER_PAGE_SIZE };
+      return { ...state, query: "" };
     case "TOGGLE_SORT":
       return {
         ...state,
         sortOrder: state.sortOrder === "desc" ? "asc" : "desc",
-        limit: LEDGER_PAGE_SIZE,
       };
-    case "LOAD_MORE":
-      return { ...state, limit: state.limit + LEDGER_PAGE_SIZE };
   }
 };
 
@@ -120,7 +113,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const deferredQuery = useDeferredValue(ui.query);
 
   const ledger = useCharacterLedger(character.id, {
-    limit: ui.limit,
     query: deferredQuery,
     sortOrder: ui.sortOrder,
   });
@@ -464,11 +456,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             keyboardDismissMode="on-drag"
             keyExtractor={(row) => row.key}
             onEndReachedThreshold={0.4}
-            onEndReached={() => {
-              if (ledger.hasMore && ledger.isReady) {
-                dispatch({ type: "LOAD_MORE" });
-              }
-            }}
+            onEndReached={ledger.loadMore}
             contentContainerStyle={{
               paddingHorizontal: theme.spacing.sm,
               paddingTop: theme.spacing.sm,
@@ -508,7 +496,9 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                     title="Load more"
                     variant="secondary"
                     size="sm"
-                    onPress={() => dispatch({ type: "LOAD_MORE" })}
+                    onPress={ledger.loadMore}
+                    loading={ledger.isLoadingMore}
+                    disabled={ledger.isLoadingMore}
                     testID="ledger-load-more"
                   />
                 </View>
