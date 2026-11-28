@@ -1,6 +1,6 @@
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
-import React, { useDeferredValue, useMemo, useReducer, useState } from "react";
+import React, { useDeferredValue, useMemo, useReducer, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -116,6 +116,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     createLedgerUiState,
   );
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
+  const listRef = useRef<FlatList<LedgerRow>>(null);
   const deferredQuery = useDeferredValue(ui.query);
 
   const ledger = useCharacterLedger(character.id, {
@@ -454,6 +455,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           ) : null}
 
           <FlatList
+            ref={listRef}
             data={flatRows}
             initialNumToRender={20}
             maxToRenderPerBatch={16}
@@ -609,7 +611,10 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                   ? "Sort oldest first"
                   : "Sort newest first"
               }
-              onPress={() => dispatch({ type: "TOGGLE_SORT" })}
+              onPress={() => {
+                dispatch({ type: "TOGGLE_SORT" });
+                listRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
               style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
