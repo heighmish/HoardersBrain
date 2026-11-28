@@ -43,6 +43,13 @@
       "when": 1795856750648,
       "tag": "0005_drop_item_type",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795864601415,
+      "tag": "0006_enrich_ledger",
+      "breakpoints": true
     }
   ]
 }

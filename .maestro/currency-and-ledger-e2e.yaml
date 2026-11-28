@@ -1,0 +1,158 @@
+appId: com.heighmish.HoardersBrain
+tags:
+  - e2e
+  - currency-and-ledger
+name: Currency transactions and ledger end to end
+---
+# Ledger journey on the auto-seeded Sample Character:
+# 1. Spend and receive gold through the currency sheet and write ledger entries.
+# 2. Verify both entries, day grouping, search, and time sort on the Ledger tab.
+# 3. Delete Greatsword from Inventory, then restore it from its latest ledger row.
+- launchApp:
+    appId: com.heighmish.HoardersBrain
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 60000
+
+# Spend 5 gp with a note.
+- tapOn:
+    id: currency-card
+- extendedWaitUntil:
+    visible:
+      id: currency-spend-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-spend-amount-input
+- inputText: "5"
+- tapOn:
+    id: currency-spend-note-input
+- inputText: "Inn room"
+- tapOn:
+    id: currency-spend-submit
+- extendedWaitUntil:
+    notVisible:
+      id: currency-spend-submit
+    timeout: 30000
+- assertVisible:
+    id: currency-card
+
+# Receive 10 gp with a note.
+- tapOn:
+    id: currency-card
+- extendedWaitUntil:
+    visible:
+      id: currency-spend-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-mode-receive
+- extendedWaitUntil:
+    visible:
+      id: currency-receive-amount-input
+    timeout: 30000
+- tapOn:
+    id: currency-receive-amount-input
+- inputText: "10"
+- tapOn:
+    id: currency-receive-note-input
+- inputText: "Bounty"
+- tapOn:
+    id: currency-receive-submit
+- extendedWaitUntil:
+    notVisible:
+      id: currency-receive-submit
+    timeout: 30000
+
+# Ledger entries are visible.
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible: "Spent 5 gp — Inn room"
+    timeout: 30000
+- assertVisible: "Received 10 gp — Bounty"
+
+# Search narrows the list; clearing it widens it again.
+- tapOn:
+    id: ledger-search-input
+- inputText: "Inn room"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Spent 5 gp — Inn room"
+    timeout: 30000
+- assertNotVisible: "Received 10 gp — Bounty"
+- tapOn:
+    id: ledger-search-clear
+- extendedWaitUntil:
+    visible: "Received 10 gp — Bounty"
+    timeout: 30000
+
+# The time-sort toggle flips to oldest-first and back to newest-first.
+- tapOn:
+    id: ledger-sort-toggle
+- extendedWaitUntil:
+    visible: ".*Added Greatsword.*"
+    timeout: 30000
+- tapOn:
+    id: ledger-sort-toggle
+- extendedWaitUntil:
+    visible: "Spent 5 gp — Inn room"
+    timeout: 30000
+
+# Delete Greatsword from Inventory.
+- tapOn:
+    id: tab-inventory
+- extendedWaitUntil:
+    visible: "Greatsword"
+    timeout: 30000
+- tapOn: "Greatsword"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: item-remove-row
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-remove-row
+- scrollUntilVisible:
+    element:
+      id: item-remove-delete
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-remove-delete
+- scrollUntilVisible:
+    element:
+      id: delete-item-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: delete-item-button
+- extendedWaitUntil:
+    notVisible: "Greatsword"
+    timeout: 30000
+
+# Restore Greatsword from the latest ledger entry. The seeded Worn Lantern also
+# offers Restore (Yesterday group), so target the top row explicitly.
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible: "Deleted Greatsword"
+    timeout: 30000
+- tapOn:
+    text: "Restore"
+    index: 0
+- extendedWaitUntil:
+    visible: ".*Restored Greatsword.*"
+    timeout: 30000
+
+# Greatsword is back in Inventory.
+- tapOn:
+    id: tab-inventory
+- extendedWaitUntil:
+    visible: "Greatsword"
+    timeout: 30000

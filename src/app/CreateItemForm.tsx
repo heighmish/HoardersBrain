@@ -7,9 +7,11 @@ import {
   DisclosureRow,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
+import CoinInput from "@/components/CoinInput";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
+import PursePreview from "@/components/PursePreview";
 import RarityPicker from "@/components/RarityPicker";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { createItem, ItemAcquisition } from "@/db/repositories";
@@ -18,18 +20,14 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
-import { useLayout } from "@/hooks/useLayout";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  COIN_DENOMINATIONS,
+  amountToCopper,
   CoinDenomination,
-  deductFromPurse,
   formatPurseSummary,
-  purseToCopper,
 } from "@/utils/currency";
 import {
-  formatDecimal,
   NonNegativeNumber,
   parseClampedPositiveInt,
   parseNonNegative,
@@ -98,7 +96,6 @@ interface ItemFormBodyProps {
 
 const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
   const theme = useTheme();
-  const { isLargeText } = useLayout();
   const db = useDatabase();
 
   const [itemInput, setItemInput] = useState<ItemInput>({
@@ -169,14 +166,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
       : null;
 
   const parsedPaidAmount = parseNonNegative(paidAmountText);
-  const availableCopper = purse !== null ? purseToCopper(purse) : 0;
-  const deductionPreview =
-    acquisitionKind === "bought" &&
-    shouldDeductFromPurse &&
-    parsedPaidAmount > 0 &&
-    purse !== null
-      ? deductFromPurse(purse, parsedPaidAmount, paidCurrency)
-      : null;
+  const paidCopper = amountToCopper(parsedPaidAmount, paidCurrency);
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     setExpanded((prev) => (prev === section ? null : section));
@@ -222,7 +212,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
       kind: "bought",
       amount: parsedPaidAmount,
       denomination: paidCurrency,
-      deductFromPurse: shouldDeductFromPurse && parsedPaidAmount > 0,
+      deductFromPurse: shouldDeductFromPurse && paidCopper > 0,
       note,
     };
   };
@@ -421,61 +411,19 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
             />
             {expanded === "value" ? (
               <View
-                style={
-                  isLargeText
-                    ? {
-                        paddingHorizontal: theme.spacing.md,
-                        paddingBottom: theme.spacing.md,
-                        gap: theme.spacing.sm,
-                      }
-                    : {
-                        paddingHorizontal: theme.spacing.md,
-                        paddingBottom: theme.spacing.md,
-                        flexDirection: "row",
-                        gap: theme.spacing.sm,
-                        alignItems: "center",
-                      }
-                }
+                style={{
+                  paddingHorizontal: theme.spacing.md,
+                  paddingBottom: theme.spacing.md,
+                }}
               >
-                <View style={isLargeText ? undefined : { flex: 1 }}>
-                  <Input
-                    keyboardType="decimal-pad"
-                    placeholder="Value"
-                    value={valueText}
-                    onChangeText={setValueText}
-                    testID="item-value-input"
-                  />
-                </View>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: theme.spacing.xs,
-                  }}
-                >
-                  {COIN_DENOMINATIONS.map((unit) => (
-                    <Pressable
-                      key={`item-value-unit-${unit}`}
-                      onPress={() => setValueCurrency(unit)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: valueCurrency === unit }}
-                      style={({ pressed }) => ({
-                        opacity: pressed ? theme.opacity.pressed : 1,
-                      })}
-                      testID={`item-value-unit-${unit}`}
-                    >
-                      <Badge
-                        text={unit}
-                        color={
-                          valueCurrency === unit
-                            ? theme.colors.accent
-                            : theme.colors.border
-                        }
-                        filled={valueCurrency === unit}
-                      />
-                    </Pressable>
-                  ))}
-                </View>
+                <CoinInput
+                  amountText={valueText}
+                  onChangeAmountText={setValueText}
+                  currency={valueCurrency}
+                  onChangeCurrency={setValueCurrency}
+                  placeholder="Value"
+                  testIdPrefix="item-value"
+                />
               </View>
             ) : null}
 
@@ -541,60 +489,14 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
 
                 {acquisitionKind === "bought" ? (
                   <View style={{ gap: theme.spacing.sm }}>
-                    <View
-                      style={
-                        isLargeText
-                          ? { gap: theme.spacing.sm }
-                          : {
-                              flexDirection: "row",
-                              gap: theme.spacing.sm,
-                              alignItems: "center",
-                            }
-                      }
-                    >
-                      <View style={isLargeText ? undefined : { flex: 1 }}>
-                        <Input
-                          keyboardType="decimal-pad"
-                          placeholder="Amount paid"
-                          value={paidAmountText}
-                          onChangeText={setPaidAmountText}
-                          testID="item-paid-amount-input"
-                        />
-                      </View>
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          flexWrap: "wrap",
-                          gap: theme.spacing.xs,
-                        }}
-                      >
-                        {COIN_DENOMINATIONS.map((unit) => (
-                          <Pressable
-                            key={`item-paid-unit-${unit}`}
-                            onPress={() => setPaidCurrency(unit)}
-                            accessibilityRole="button"
-                            accessibilityState={{
-                              selected: paidCurrency === unit,
-                            }}
-                            style={({ pressed }) => ({
-                              opacity: pressed ? theme.opacity.pressed : 1,
-                            })}
-                            testID={`item-paid-unit-${unit}`}
-                          >
-                            <Badge
-                              text={unit}
-                              color={
-                                paidCurrency === unit
-                                  ? theme.colors.accent
-                                  : theme.colors.border
-                              }
-                              filled={paidCurrency === unit}
-                            />
-                          </Pressable>
-                        ))}
-                      </View>
-                    </View>
-
+                    <CoinInput
+                      amountText={paidAmountText}
+                      onChangeAmountText={setPaidAmountText}
+                      currency={paidCurrency}
+                      onChangeCurrency={setPaidCurrency}
+                      placeholder="Amount paid"
+                      testIdPrefix="item-paid"
+                    />
                     {purse !== null ? (
                       <ThemedText
                         variant="caption"
@@ -603,8 +505,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                         Purse: {formatPurseSummary(purse)}
                       </ThemedText>
                     ) : null}
-
-                    {parsedPaidAmount > 0 ? (
+                    {paidCopper > 0 ? (
                       <Pressable
                         style={({ pressed }) => ({
                           flexDirection: "row",
@@ -614,11 +515,9 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                           opacity: pressed ? theme.opacity.pressed : 1,
                         })}
                         accessibilityRole="switch"
-                        accessibilityState={{
-                          checked: shouldDeductFromPurse,
-                        }}
+                        accessibilityState={{ checked: shouldDeductFromPurse }}
                         onPress={() =>
-                          setShouldDeductFromPurse((prev) => !prev)
+                          setShouldDeductFromPurse(!shouldDeductFromPurse)
                         }
                         testID="item-deduct-purse-toggle"
                       >
@@ -641,73 +540,20 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                         />
                       </Pressable>
                     ) : null}
-
-                    {deductionPreview?.status === "change" ? (
-                      <ThemedText
-                        variant="caption"
-                        style={{ fontVariant: ["tabular-nums"] }}
-                      >
-                        After purchase:{" "}
-                        {formatPurseSummary(deductionPreview.nextPurse)}
-                      </ThemedText>
+                    {shouldDeductFromPurse && purse !== null ? (
+                      <PursePreview
+                        purse={purse}
+                        direction="spend"
+                        amountText={paidAmountText}
+                        currency={paidCurrency}
+                        label="After purchase"
+                        onSkipPurse={() => setShouldDeductFromPurse(false)}
+                        onUseAvailable={(amount, nextCurrency) => {
+                          setPaidAmountText(amount);
+                          setPaidCurrency(nextCurrency);
+                        }}
+                      />
                     ) : null}
-
-                    {deductionPreview?.status === "insufficient" ? (
-                      <View style={{ gap: theme.spacing.xs }}>
-                        <ThemedText
-                          variant="caption"
-                          style={{ color: theme.colors.warning }}
-                        >
-                          Exceeds purse (
-                          {deductionPreview.availableGold.toFixed(2)} gp
-                          available) — purse will not be changed
-                        </ThemedText>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            flexWrap: "wrap",
-                            gap: theme.spacing.xs,
-                          }}
-                        >
-                          <Pressable
-                            onPress={() => setShouldDeductFromPurse(false)}
-                            accessibilityRole="button"
-                            style={({ pressed }) => ({
-                              opacity: pressed ? theme.opacity.pressed : 1,
-                            })}
-                            testID="item-dont-deduct-button"
-                          >
-                            <Badge
-                              text="Don't deduct"
-                              color={theme.colors.accent}
-                              filled={false}
-                            />
-                          </Pressable>
-                          {availableCopper > 0 ? (
-                            <Pressable
-                              onPress={() => {
-                                setPaidAmountText(
-                                  formatDecimal(availableCopper / 100),
-                                );
-                                setPaidCurrency("gp");
-                              }}
-                              accessibilityRole="button"
-                              style={({ pressed }) => ({
-                                opacity: pressed ? theme.opacity.pressed : 1,
-                              })}
-                              testID="item-use-available-button"
-                            >
-                              <Badge
-                                text="Use available"
-                                color={theme.colors.accent}
-                                filled={false}
-                              />
-                            </Pressable>
-                          ) : null}
-                        </View>
-                      </View>
-                    ) : null}
-
                     <Input
                       placeholder="Note (optional)"
                       value={acquisitionNote}

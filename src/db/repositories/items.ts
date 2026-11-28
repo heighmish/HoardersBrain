@@ -4,10 +4,14 @@ import {
   Item,
   itemsTable,
   itemTagsTable,
-  ledgerTable,
   storageLocationsTable,
 } from "@/db/schema";
 import { DEFAULT_CONTAINER_NAME } from "./containers";
+import {
+  insertLedgerEntryInTransaction,
+  RepositoryTransaction,
+  trimmedNoteOrNull,
+} from "./ledger";
 import {
   remapItemTagsInTransaction,
   setItemTagsInTransaction,
@@ -17,14 +21,10 @@ import {
   CoinDenomination,
   creditPurse,
   deductFromPurse,
-  formatCoinAmount,
+  formatCopperInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, eq, isNull } from "drizzle-orm";
-
-type RepositoryTransaction = Parameters<
-  Parameters<AppDatabase["transaction"]>[0]
->[0];
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Omit<
   Pick<
@@ -124,6 +124,7 @@ const formatLedgerAcquisition = (
   name: string,
   quantity: number,
   acquisition: ItemAcquisition,
+  costCp: number,
   deducted: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -136,10 +137,10 @@ const formatLedgerAcquisition = (
   }
 
   const costPart =
-    acquisition.amount > 0
-      ? `${acquisition.amount} ${acquisition.denomination}`
+    costCp > 0
+      ? formatCopperInDenomination(costCp, acquisition.denomination)
       : "0 gp";
-  if (acquisition.amount > 0 && !deducted) {
+  if (costCp > 0 && !deducted) {
     return `Bought ${qtyLabel} (${costPart}, not deducted${noteSuffix})`;
   }
   return `Bought ${qtyLabel} for ${costPart}${noteSuffix}`;
@@ -158,11 +159,15 @@ export const createItem = async (
     }
 
     if (acquisition !== undefined) {
+      const costCp =
+        acquisition.kind === "bought"
+          ? amountToCopper(acquisition.amount, acquisition.denomination)
+          : 0;
       let deducted = false;
       if (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
-        acquisition.amount > 0
+        costCp > 0
       ) {
         const character = tx
           .select()
@@ -195,17 +200,38 @@ export const createItem = async (
         }
       }
 
-      tx.insert(ledgerTable)
-        .values({
-          character_id: values.character_id,
-          message: formatLedgerAcquisition(
-            created.name,
-            created.quantity,
-            acquisition,
-            deducted,
-          ),
-        })
-        .run();
+      insertLedgerEntryInTransaction(tx, {
+        character_id: values.character_id,
+        kind: "item",
+        event_type:
+          acquisition.kind === "bought" ? "item_bought" : "item_acquired",
+        item_id: created.item_id,
+        storage_location_id: created.storage_location_id,
+        quantity_delta: created.quantity,
+        copper_delta:
+          acquisition.kind === "bought" && deducted ? -costCp : null,
+        note: trimmedNoteOrNull(acquisition.note),
+        message: formatLedgerAcquisition(
+          created.name,
+          created.quantity,
+          acquisition,
+          costCp,
+          deducted,
+        ),
+      });
+    } else {
+      insertLedgerEntryInTransaction(tx, {
+        character_id: values.character_id,
+        kind: "item",
+        event_type: "item_acquired",
+        item_id: created.item_id,
+        storage_location_id: created.storage_location_id,
+        quantity_delta: created.quantity,
+        message:
+          created.quantity > 1
+            ? `Added ${created.name} x${created.quantity}`
+            : `Added ${created.name}`,
+      });
     }
 
     return created;
@@ -237,6 +263,19 @@ export const updateItemDetails = async (
     if (tagIds !== undefined) {
       setItemTagsInTransaction(tx, itemId, tagIds);
     }
+
+    const delta = details.quantity - item.quantity;
+    if (delta !== 0) {
+      insertLedgerEntryInTransaction(tx, {
+        character_id: item.character_id,
+        kind: "item",
+        event_type: "item_adjusted",
+        item_id: item.item_id,
+        storage_location_id: item.storage_location_id,
+        quantity_delta: delta,
+        message: `Adjusted ${details.name.trim()} (${delta > 0 ? `+${delta}` : String(delta)})`,
+      });
+    }
   });
 };
 
@@ -244,10 +283,100 @@ export const deleteItemRow = async (
   db: AppDatabase,
   itemId: number,
 ): Promise<void> => {
-  await db
-    .update(itemsTable)
-    .set({ deleted_at: new Date() })
-    .where(eq(itemsTable.item_id, itemId));
+  await db.transaction((tx) => {
+    const item = loadItemByIdInTransaction(tx, itemId);
+    if (item === undefined) {
+      throw new Error("Item not found");
+    }
+
+    tx.update(itemsTable)
+      .set({ deleted_at: new Date() })
+      .where(eq(itemsTable.item_id, itemId))
+      .run();
+
+    insertLedgerEntryInTransaction(tx, {
+      character_id: item.character_id,
+      kind: "item",
+      event_type: "item_deleted",
+      item_id: item.item_id,
+      storage_location_id: item.storage_location_id,
+      quantity_delta: -item.quantity,
+      message:
+        item.quantity > 1
+          ? `Deleted ${item.name} x${item.quantity}`
+          : `Deleted ${item.name}`,
+    });
+  });
+};
+
+export const restoreDeletedItem = async (
+  db: AppDatabase,
+  itemId: number,
+): Promise<void> => {
+  await db.transaction((tx) => {
+    const item = tx
+      .select()
+      .from(itemsTable)
+      .where(
+        and(eq(itemsTable.item_id, itemId), isNotNull(itemsTable.deleted_at)),
+      )
+      .get();
+    if (item === undefined) {
+      throw new Error("Item not found");
+    }
+
+    const character = tx
+      .select()
+      .from(charactersTable)
+      .where(
+        and(
+          eq(charactersTable.character_id, item.character_id),
+          isNull(charactersTable.deleted_at),
+        ),
+      )
+      .get();
+    if (character === undefined) {
+      throw new Error("Character not found");
+    }
+
+    const storage = tx
+      .select()
+      .from(storageLocationsTable)
+      .where(
+        and(
+          eq(
+            storageLocationsTable.storage_location_id,
+            item.storage_location_id,
+          ),
+          eq(storageLocationsTable.character_id, item.character_id),
+          isNull(storageLocationsTable.deleted_at),
+        ),
+      )
+      .get();
+    const targetStorageId =
+      storage !== undefined
+        ? storage.storage_location_id
+        : findOrCreateCarryingStorageInTransaction(tx, item.character_id)
+            .storage_location_id;
+
+    tx.update(itemsTable)
+      .set({ deleted_at: null, storage_location_id: targetStorageId })
+      .where(eq(itemsTable.item_id, itemId))
+      .run();
+
+    insertLedgerEntryInTransaction(tx, {
+      character_id: item.character_id,
+      kind: "item",
+      event_type: "item_restored",
+      item_id: item.item_id,
+      storage_location_id: targetStorageId,
+      quantity_delta: item.quantity,
+      message:
+        item.quantity > 1
+          ? `Restored ${item.name} x${item.quantity}`
+          : `Restored ${item.name}`,
+    });
+  });
 };
 
 const decrementItemInTransaction = (
@@ -271,12 +400,15 @@ const decrementItemInTransaction = (
       .run();
   }
   if (buildLedgerMessage !== undefined) {
-    tx.insert(ledgerTable)
-      .values({
-        character_id: item.character_id,
-        message: buildLedgerMessage(item),
-      })
-      .run();
+    insertLedgerEntryInTransaction(tx, {
+      character_id: item.character_id,
+      kind: "item",
+      event_type: "item_used",
+      item_id: item.item_id,
+      storage_location_id: item.storage_location_id,
+      quantity_delta: -1,
+      message: buildLedgerMessage(item),
+    });
   }
 };
 
@@ -293,6 +425,7 @@ const formatLedgerRemoval = (
   name: string,
   quantity: number,
   removal: ItemRemoval,
+  priceCp: number,
   credited: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -302,11 +435,11 @@ const formatLedgerRemoval = (
   if (removal.kind === "dropped") {
     return `Dropped ${qtyLabel}${noteSuffix}`;
   }
-  if (removal.amount <= 0) {
+  if (priceCp <= 0) {
     return `Sold ${qtyLabel}${noteSuffix}`;
   }
 
-  const pricePart = formatCoinAmount(removal.amount, removal.denomination);
+  const pricePart = formatCopperInDenomination(priceCp, removal.denomination);
   return credited
     ? `Sold ${qtyLabel} for ${pricePart}${noteSuffix}`
     : `Sold ${qtyLabel} (${pricePart}, not added to purse${noteSuffix})`;
@@ -377,8 +510,13 @@ export const removeItemsFromStack = async (
       .where(eq(itemsTable.item_id, itemId))
       .run();
 
+    const priceCp =
+      removal.kind === "sold"
+        ? amountToCopper(removal.amount, removal.denomination)
+        : 0;
+
     const credited =
-      removal.kind === "sold" && removal.addToPurse && removal.amount > 0
+      removal.kind === "sold" && removal.addToPurse && priceCp > 0
         ? creditCharacterPurseInTransaction(
             tx,
             item.character_id,
@@ -387,17 +525,23 @@ export const removeItemsFromStack = async (
           )
         : false;
 
-    tx.insert(ledgerTable)
-      .values({
-        character_id: item.character_id,
-        message: formatLedgerRemoval(
-          item.name,
-          removal.quantity,
-          removal,
-          credited,
-        ),
-      })
-      .run();
+    insertLedgerEntryInTransaction(tx, {
+      character_id: item.character_id,
+      kind: "item",
+      event_type: removal.kind === "sold" ? "item_sold" : "item_dropped",
+      item_id: item.item_id,
+      storage_location_id: item.storage_location_id,
+      quantity_delta: -removal.quantity,
+      copper_delta: removal.kind === "sold" && credited ? priceCp : null,
+      note: trimmedNoteOrNull(removal.note),
+      message: formatLedgerRemoval(
+        item.name,
+        removal.quantity,
+        removal,
+        priceCp,
+        credited,
+      ),
+    });
 
     return { removedAll };
   });
@@ -551,17 +695,23 @@ export const transferItemToCharacter = async (
       .where(eq(itemsTable.item_id, itemId))
       .run();
     remapItemTagsInTransaction(tx, itemId, targetCharacterId);
-    tx.insert(ledgerTable)
-      .values([
-        {
-          message: `Transferred ${item.name} x${item.quantity} to ${targetCharacter.name}`,
-          character_id: item.character_id,
-        },
-        {
-          message: `Received ${item.name} x${item.quantity} from ${sourceCharacter.name}`,
-          character_id: targetCharacterId,
-        },
-      ])
-      .run();
+    insertLedgerEntryInTransaction(tx, {
+      message: `Transferred ${item.name} x${item.quantity} to ${targetCharacter.name}`,
+      character_id: item.character_id,
+      kind: "item",
+      event_type: "item_transferred_out",
+      item_id: item.item_id,
+      storage_location_id: item.storage_location_id,
+      quantity_delta: -item.quantity,
+    });
+    insertLedgerEntryInTransaction(tx, {
+      message: `Received ${item.name} x${item.quantity} from ${sourceCharacter.name}`,
+      character_id: targetCharacterId,
+      kind: "item",
+      event_type: "item_transferred_in",
+      item_id: item.item_id,
+      storage_location_id: onPerson.storage_location_id,
+      quantity_delta: item.quantity,
+    });
   });
 };

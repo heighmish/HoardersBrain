@@ -25,10 +25,25 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Inventory",
+          tabBarButtonTestID: "tab-inventory",
           tabBarIcon: ({ color }) => (
             <FontAwesome
-              size={28}
+              size={theme.layout.icon.lg}
               name="shopping-bag"
+              color={typeof color === "string" ? color : undefined}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="ledger"
+        options={{
+          title: "Ledger",
+          tabBarButtonTestID: "tab-ledger",
+          tabBarIcon: ({ color }) => (
+            <FontAwesome
+              size={theme.layout.icon.lg}
+              name="book"
               color={typeof color === "string" ? color : undefined}
             />
           ),

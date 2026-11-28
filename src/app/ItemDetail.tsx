@@ -11,6 +11,8 @@ import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
+import CoinInput from "@/components/CoinInput";
+import PursePreview from "@/components/PursePreview";
 import RarityPicker from "@/components/RarityPicker";
 import { Rarity } from "@/constants/databaseTypes";
 import { rarityColors } from "@/constants/rarity";
@@ -32,14 +34,13 @@ import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItem } from "@/hooks/useItem";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
-import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  COIN_DENOMINATIONS,
+  amountToCopper,
   CoinDenomination,
   CoinPurse,
-  creditPurse,
   formatCoinAmount,
+  formatCopperInDenomination,
   formatPurseSummary,
 } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
@@ -432,7 +433,6 @@ interface ItemDetailBodyProps {
 const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { isLargeText } = useLayout();
   const db = useDatabase();
 
   const [draft, dispatch] = useReducer(
@@ -552,10 +552,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   const sellQty = parseClampedPositiveInt(draft.sellQtyText, item.quantity);
   const parsedSellAmount = parseNonNegative(draft.sellAmountText);
+  const sellCopper = amountToCopper(parsedSellAmount, draft.sellCurrency);
   const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
   const sellButtonTitle =
-    parsedSellAmount > 0
-      ? `Sell ${sellTarget} for ${formatCoinAmount(parsedSellAmount, draft.sellCurrency)}`
+    sellCopper > 0
+      ? `Sell ${sellTarget} for ${formatCopperInDenomination(sellCopper, draft.sellCurrency)}`
       : `Sell ${sellTarget}`;
 
   const quickAmounts: readonly {
@@ -577,11 +578,6 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           },
         ]
       : [];
-
-  const creditedPurse =
-    purse !== null && draft.addToPurse && parsedSellAmount > 0
-      ? creditPurse(purse, parsedSellAmount, draft.sellCurrency)
-      : null;
 
   const dropQty = parseClampedPositiveInt(draft.dropQtyText, item.quantity);
   const dropButtonTitle = item.quantity > 1 ? `Drop ${dropQty}` : "Drop item";
@@ -1225,47 +1221,19 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                 testID="item-value-row"
               />
               {draft.expanded === "value" ? (
-                <View
-                  style={
-                    isLargeText
-                      ? expandedBody
-                      : [
-                          expandedBody,
-                          { flexDirection: "row", alignItems: "center" },
-                        ]
-                  }
-                >
-                  <View style={isLargeText ? undefined : { flex: 1 }}>
-                    <Input
-                      keyboardType="decimal-pad"
-                      placeholder="Value"
-                      value={draft.valueText}
-                      onChangeText={(text) =>
-                        dispatch({ type: "SET_VALUE_TEXT", value: text })
-                      }
-                      testID="item-value-input"
-                    />
-                  </View>
-                  <View style={chipRow}>
-                    {COIN_DENOMINATIONS.map((unit) => {
-                      const selected = draft.valueCurrency === unit;
-                      return (
-                        <Chip
-                          key={`item-value-unit-${unit}`}
-                          label={unit}
-                          onPress={() =>
-                            dispatch({
-                              type: "SET_VALUE_CURRENCY",
-                              value: unit,
-                            })
-                          }
-                          selected={selected}
-                          color={unitChipColor(selected)}
-                          testID={`item-value-unit-${unit}`}
-                        />
-                      );
-                    })}
-                  </View>
+                <View style={expandedBody}>
+                  <CoinInput
+                    amountText={draft.valueText}
+                    onChangeAmountText={(text) =>
+                      dispatch({ type: "SET_VALUE_TEXT", value: text })
+                    }
+                    currency={draft.valueCurrency}
+                    onChangeCurrency={(value) =>
+                      dispatch({ type: "SET_VALUE_CURRENCY", value })
+                    }
+                    placeholder="Value"
+                    testIdPrefix="item-value"
+                  />
                 </View>
               ) : null}
               <CardDivider />
@@ -1370,52 +1338,18 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                           </View>
                         </View>
                       ) : null}
-                      <View
-                        style={
-                          isLargeText
-                            ? { gap: theme.spacing.sm }
-                            : {
-                                flexDirection: "row",
-                                gap: theme.spacing.sm,
-                                alignItems: "center",
-                              }
+                      <CoinInput
+                        amountText={draft.sellAmountText}
+                        onChangeAmountText={(value) =>
+                          dispatch({ type: "SET_SELL_AMOUNT_TEXT", value })
                         }
-                      >
-                        <View style={isLargeText ? undefined : { flex: 1 }}>
-                          <Input
-                            keyboardType="decimal-pad"
-                            placeholder="Sale price"
-                            value={draft.sellAmountText}
-                            onChangeText={(text) =>
-                              dispatch({
-                                type: "SET_SELL_AMOUNT_TEXT",
-                                value: text,
-                              })
-                            }
-                            testID="sell-amount-input"
-                          />
-                        </View>
-                        <View style={chipRow}>
-                          {COIN_DENOMINATIONS.map((unit) => {
-                            const selected = draft.sellCurrency === unit;
-                            return (
-                              <Chip
-                                key={`sell-unit-${unit}`}
-                                label={unit}
-                                onPress={() =>
-                                  dispatch({
-                                    type: "SET_SELL_CURRENCY",
-                                    value: unit,
-                                  })
-                                }
-                                selected={selected}
-                                color={unitChipColor(selected)}
-                                testID={`sell-unit-${unit}`}
-                              />
-                            );
-                          })}
-                        </View>
-                      </View>
+                        currency={draft.sellCurrency}
+                        onChangeCurrency={(value) =>
+                          dispatch({ type: "SET_SELL_CURRENCY", value })
+                        }
+                        placeholder="Sale price"
+                        testIdPrefix="sell"
+                      />
                       {quickAmounts.length > 0 ? (
                         <View style={chipRow}>
                           {quickAmounts.map((option) => {
@@ -1437,7 +1371,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                                   });
                                 }}
                                 selected={selected}
-                                color={theme.colors.accent}
+                                color={unitChipColor(selected)}
                               />
                             );
                           })}
@@ -1451,8 +1385,15 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                           Purse: {formatPurseSummary(purse)}
                         </ThemedText>
                       ) : null}
-                      {parsedSellAmount > 0 ? (
+                      {sellCopper > 0 ? (
                         <Pressable
+                          style={({ pressed }) => ({
+                            flexDirection: "row",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: theme.spacing.md,
+                            opacity: pressed ? theme.opacity.pressed : 1,
+                          })}
                           accessibilityRole="switch"
                           accessibilityState={{ checked: draft.addToPurse }}
                           onPress={() =>
@@ -1462,13 +1403,6 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                             })
                           }
                           testID="sell-add-purse-toggle"
-                          style={({ pressed }) => ({
-                            flexDirection: "row",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: theme.spacing.md,
-                            opacity: pressed ? theme.opacity.pressed : 1,
-                          })}
                         >
                           <View style={{ flex: 1, gap: theme.spacing.xs }}>
                             <ThemedText variant="body">Add to purse</ThemedText>
@@ -1489,13 +1423,14 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                           />
                         </Pressable>
                       ) : null}
-                      {creditedPurse !== null ? (
-                        <ThemedText
-                          variant="caption"
-                          style={{ fontVariant: ["tabular-nums"] }}
-                        >
-                          After sale: {formatPurseSummary(creditedPurse)}
-                        </ThemedText>
+                      {draft.addToPurse && purse !== null ? (
+                        <PursePreview
+                          purse={purse}
+                          direction="receive"
+                          amountText={draft.sellAmountText}
+                          currency={draft.sellCurrency}
+                          label="After sale"
+                        />
                       ) : null}
                       <Input
                         placeholder="Buyer / note (optional)"
