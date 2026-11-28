@@ -1,8 +1,16 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
-import { Character, charactersTable, storageLocationsTable } from "@/db/schema";
+import {
+  Character,
+  charactersTable,
+  ledgerTable,
+  storageLocationsTable,
+} from "@/db/schema";
 import { DEFAULT_CONTAINER_NAME } from "./containers";
+import { trimmedNoteOrNull } from "./ledger";
 import { seedDefaultTagsInTransaction } from "./tags";
+import { formatPurseSummary, purseToCopper } from "@/utils/currency";
+import { formatSignedCopper } from "@/utils/ledger";
 import { NonNegativeInt, PositiveInt } from "@/utils/numbers";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
@@ -116,11 +124,63 @@ export const updateCharacterCurrency = async (
     gold: NonNegativeInt;
     platinum: NonNegativeInt;
   },
+  note?: string,
 ): Promise<void> => {
-  await db
-    .update(charactersTable)
-    .set(values)
-    .where(eq(charactersTable.character_id, characterId));
+  await db.transaction((tx) => {
+    const previous = tx
+      .select()
+      .from(charactersTable)
+      .where(
+        and(
+          eq(charactersTable.character_id, characterId),
+          isNull(charactersTable.deleted_at),
+        ),
+      )
+      .get();
+    if (previous === undefined) {
+      throw new Error("Character not found");
+    }
+
+    tx.update(charactersTable)
+      .set(values)
+      .where(eq(charactersTable.character_id, characterId))
+      .run();
+
+    const changed =
+      previous.platinum !== values.platinum ||
+      previous.gold !== values.gold ||
+      previous.silver !== values.silver ||
+      previous.copper !== values.copper;
+    if (!changed) {
+      return;
+    }
+
+    const copperDelta =
+      purseToCopper(values) -
+      purseToCopper({
+        platinum: previous.platinum,
+        gold: previous.gold,
+        silver: previous.silver,
+        copper: previous.copper,
+      });
+    const normalizedNote = trimmedNoteOrNull(note);
+    const noteSuffix = normalizedNote === null ? "" : ` — ${normalizedNote}`;
+    const summary =
+      copperDelta !== 0
+        ? formatSignedCopper(copperDelta)
+        : formatPurseSummary(values);
+
+    tx.insert(ledgerTable)
+      .values({
+        character_id: characterId,
+        kind: "currency",
+        event_type: "currency_adjusted",
+        copper_delta: copperDelta,
+        note: normalizedNote,
+        message: `Adjusted purse (${summary})${noteSuffix}`,
+      })
+      .run();
+  });
 };
 
 export const updateCharacterSettings = async (

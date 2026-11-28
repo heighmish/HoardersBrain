@@ -94,14 +94,51 @@ export const storageLocationsTable = sqliteTable(
   ],
 );
 
-export const ledgerTable = sqliteTable("ledger", {
-  ledger_id: integer("ledger_id").primaryKey(),
-  message: text("message").notNull(),
-  character_id: integer("character_id").references(
-    () => charactersTable.character_id,
-  ),
-  timestamp: text().default(sql`(CURRENT_TIMESTAMP)`),
-});
+export type LedgerKind = "item" | "currency" | "container";
+
+export type LedgerEventType =
+  | "item_acquired"
+  | "item_bought"
+  | "item_used"
+  | "item_sold"
+  | "item_dropped"
+  | "item_deleted"
+  | "item_restored"
+  | "item_adjusted"
+  | "item_transferred_out"
+  | "item_transferred_in"
+  | "currency_spent"
+  | "currency_received"
+  | "currency_adjusted"
+  | "container_created"
+  | "container_deleted"
+  | "container_restored";
+
+export const ledgerTable = sqliteTable(
+  "ledger",
+  {
+    ledger_id: integer("ledger_id").primaryKey(),
+    message: text("message").notNull(),
+    character_id: integer("character_id").references(
+      () => charactersTable.character_id,
+    ),
+    timestamp: text().default(sql`(CURRENT_TIMESTAMP)`),
+    kind: text("kind").$type<LedgerKind>().notNull().default("item"),
+    event_type: text("event_type").$type<LedgerEventType>(),
+    item_id: integer("item_id").references(() => itemsTable.item_id),
+    storage_location_id: integer("storage_location_id").references(
+      () => storageLocationsTable.storage_location_id,
+    ),
+    quantity_delta: integer("quantity_delta"),
+    copper_delta: integer("copper_delta"),
+    note: text("note"),
+  },
+  (table) => [
+    index("idx_ledger_char").on(table.character_id),
+    index("idx_ledger_item").on(table.item_id),
+    index("idx_ledger_storage").on(table.storage_location_id),
+  ],
+);
 
 export const tagsTable = sqliteTable(
   "tags",
