@@ -318,6 +318,8 @@ const HOUR_MS = 60 * 60 * 1000;
 
 // Anchoring to local midnight keeps seeded entries inside their intended day
 // groups (Today, Yesterday, ...) regardless of the clock time on reload.
+// Format matches SQLite's CURRENT_TIMESTAMP (`YYYY-MM-DD HH:MM:SS`, UTC) so
+// lexicographic ORDER BY timestamp sorts seeded and live rows together.
 const timestampOffset = (
   nowMs: number,
   daysAgo: number,
@@ -326,9 +328,10 @@ const timestampOffset = (
   const dayStart = new Date(nowMs);
   dayStart.setHours(0, 0, 0, 0);
   dayStart.setDate(dayStart.getDate() - daysAgo);
-  return new Date(
-    Math.min(nowMs, dayStart.getTime() + hoursAgo * HOUR_MS),
-  ).toISOString();
+  return new Date(Math.min(nowMs, dayStart.getTime() + hoursAgo * HOUR_MS))
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
 };
 
 /**

@@ -10,7 +10,7 @@ export const useItemLedger = (
   const query = useLiveQuery(
     db.query.ledgerTable.findMany({
       where: eq(ledgerTable.item_id, itemId),
-      orderBy: desc(ledgerTable.ledger_id),
+      orderBy: [desc(ledgerTable.timestamp), desc(ledgerTable.ledger_id)],
     }),
     [itemId],
   );

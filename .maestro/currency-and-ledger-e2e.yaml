@@ -6,7 +6,7 @@ name: Currency transactions and ledger end to end
 ---
 # Ledger journey on the auto-seeded Sample Character:
 # 1. Spend and receive gold through the currency sheet and write ledger entries.
-# 2. Verify both entries, day grouping, and filter chips on the Ledger tab.
+# 2. Verify both entries, day grouping, search, and time sort on the Ledger tab.
 # 3. Delete Greatsword from Inventory, then restore it from its latest ledger row.
 - launchApp:
     appId: com.heighmish.HoardersBrain
@@ -73,19 +73,31 @@ name: Currency transactions and ledger end to end
     timeout: 30000
 - assertVisible: "Received 10 gp — Bounty"
 
-# Filter chips narrow and widen the list.
+# Search narrows the list; clearing it widens it again.
 - tapOn:
-    id: ledger-filter-currency
-- assertVisible: "Spent 5 gp — Inn room"
-- tapOn:
-    id: ledger-filter-item
+    id: ledger-search-input
+- inputText: "Inn room"
 - extendedWaitUntil:
-    visible: "Used Arrows"
+    visible: "Spent 5 gp — Inn room"
     timeout: 30000
-- assertNotVisible: "Spent 5 gp — Inn room"
+- assertNotVisible: "Received 10 gp — Bounty"
 - tapOn:
-    id: ledger-filter-all
-- assertVisible: "Received 10 gp — Bounty"
+    id: ledger-search-clear
+- extendedWaitUntil:
+    visible: "Received 10 gp — Bounty"
+    timeout: 30000
+
+# The time-sort toggle flips to oldest-first and back to newest-first.
+- tapOn:
+    id: ledger-sort-toggle
+- extendedWaitUntil:
+    visible: "Added Greatsword"
+    timeout: 30000
+- tapOn:
+    id: ledger-sort-toggle
+- extendedWaitUntil:
+    visible: "Spent 5 gp — Inn room"
+    timeout: 30000
 
 # Delete Greatsword from Inventory.
 - tapOn:

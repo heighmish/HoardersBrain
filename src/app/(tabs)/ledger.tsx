@@ -1,20 +1,22 @@
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
-import React, { useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
-import Badge from "@/components/Basic/Badge";
+import React, { useDeferredValue, useMemo, useReducer } from "react";
+import { FlatList, Pressable, View } from "react-native";
+import Button from "@/components/Basic/Button";
+import Input from "@/components/Basic/Input";
 import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
 import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import { useDatabase } from "@/db/DatabaseProvider";
-import {
-  restoreDeletedContainer,
-  restoreDeletedItem,
-} from "@/db/repositories";
+import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
 import { Ledger, LedgerKind } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
-import { useCharacterLedger } from "@/hooks/useCharacterLedger";
+import {
+  LEDGER_PAGE_SIZE,
+  LedgerSortOrder,
+  useCharacterLedger,
+} from "@/hooks/useCharacterLedger";
 import { useDeletedCharacterContainers } from "@/hooks/useDeletedCharacterContainers";
 import { useDeletedCharacterItems } from "@/hooks/useDeletedCharacterItems";
 import {
@@ -29,18 +31,43 @@ import {
   parseLedgerTimestamp,
 } from "@/utils/ledger";
 
-type LedgerFilter = "all" | LedgerKind;
+type LedgerUiState = {
+  query: string;
+  sortOrder: LedgerSortOrder;
+  limit: number;
+};
 
-const FILTER_OPTIONS: readonly {
-  id: LedgerFilter;
-  label: string;
-  testID: string;
-}[] = [
-  { id: "all", label: "All", testID: "ledger-filter-all" },
-  { id: "item", label: "Items", testID: "ledger-filter-item" },
-  { id: "currency", label: "Currency", testID: "ledger-filter-currency" },
-  { id: "container", label: "Containers", testID: "ledger-filter-container" },
-];
+type LedgerUiAction =
+  | { type: "SET_QUERY"; query: string }
+  | { type: "CLEAR_QUERY" }
+  | { type: "TOGGLE_SORT" }
+  | { type: "LOAD_MORE" };
+
+const createLedgerUiState = (): LedgerUiState => ({
+  query: "",
+  sortOrder: "desc",
+  limit: LEDGER_PAGE_SIZE,
+});
+
+const ledgerUiReducer = (
+  state: LedgerUiState,
+  action: LedgerUiAction,
+): LedgerUiState => {
+  switch (action.type) {
+    case "SET_QUERY":
+      return { ...state, query: action.query, limit: LEDGER_PAGE_SIZE };
+    case "CLEAR_QUERY":
+      return { ...state, query: "", limit: LEDGER_PAGE_SIZE };
+    case "TOGGLE_SORT":
+      return {
+        ...state,
+        sortOrder: state.sortOrder === "desc" ? "asc" : "desc",
+        limit: LEDGER_PAGE_SIZE,
+      };
+    case "LOAD_MORE":
+      return { ...state, limit: state.limit + LEDGER_PAGE_SIZE };
+  }
+};
 
 const ENTRY_ICON: Record<
   LedgerKind,
@@ -74,9 +101,18 @@ const LedgerScreen = () => {
 const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
   const db = useDatabase();
-  const [filter, setFilter] = useState<LedgerFilter>("all");
+  const [ui, dispatch] = useReducer(
+    ledgerUiReducer,
+    undefined,
+    createLedgerUiState,
+  );
+  const deferredQuery = useDeferredValue(ui.query);
 
-  const ledger = useCharacterLedger(character.id);
+  const ledger = useCharacterLedger(character.id, {
+    limit: ui.limit,
+    query: deferredQuery,
+    sortOrder: ui.sortOrder,
+  });
   const items = useCharacterItems(character.id);
   const deletedItems = useDeletedCharacterItems(character.id);
   const deletedContainers = useDeletedCharacterContainers(character.id);
@@ -104,16 +140,16 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   );
 
   // Only the newest ledger entry for a still-deleted row offers Restore, so a
-  // delete/restore history never shows duplicate buttons.
+  // delete/restore history never shows duplicate buttons. Highest ledger_id
+  // wins because the list can be sorted Oldest-first.
   const latestEntryIdByDeletedItem = useMemo(() => {
     const latest = new Map<number, number>();
     for (const entry of ledger.data) {
-      if (
-        entry.item_id !== null &&
-        deletedItemIds.has(entry.item_id) &&
-        !latest.has(entry.item_id)
-      ) {
-        latest.set(entry.item_id, entry.ledger_id);
+      if (entry.item_id !== null && deletedItemIds.has(entry.item_id)) {
+        const current = latest.get(entry.item_id);
+        if (current === undefined || entry.ledger_id > current) {
+          latest.set(entry.item_id, entry.ledger_id);
+        }
       }
     }
     return latest;
@@ -125,26 +161,20 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
       if (
         entry.kind === "container" &&
         entry.storage_location_id !== null &&
-        deletedContainerIds.has(entry.storage_location_id) &&
-        !latest.has(entry.storage_location_id)
+        deletedContainerIds.has(entry.storage_location_id)
       ) {
-        latest.set(entry.storage_location_id, entry.ledger_id);
+        const current = latest.get(entry.storage_location_id);
+        if (current === undefined || entry.ledger_id > current) {
+          latest.set(entry.storage_location_id, entry.ledger_id);
+        }
       }
     }
     return latest;
   }, [ledger.data, deletedContainerIds]);
 
-  const filteredEntries = useMemo(
-    () =>
-      filter === "all"
-        ? ledger.data
-        : ledger.data.filter((entry) => entry.kind === filter),
-    [filter, ledger.data],
-  );
-
   const flatRows = useMemo<LedgerRow[]>(() => {
     const rows: LedgerRow[] = [];
-    for (const group of groupLedgerEntriesByDay(filteredEntries)) {
+    for (const group of groupLedgerEntriesByDay(ledger.data)) {
       rows.push({
         key: `day-${group.dayKey}`,
         type: "day",
@@ -161,7 +191,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
       });
     }
     return rows;
-  }, [filteredEntries]);
+  }, [ledger.data]);
 
   const isError =
     ledger.error !== undefined ||
@@ -197,12 +227,9 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     isLastInDay: boolean,
   ) => {
     const parsedTimestamp = parseLedgerTimestamp(entry.timestamp);
-    const hasDelta =
-      entry.copper_delta !== null && entry.copper_delta !== 0;
+    const hasDelta = entry.copper_delta !== null && entry.copper_delta !== 0;
     const deltaColor =
-      (entry.copper_delta ?? 0) > 0
-        ? theme.colors.success
-        : theme.colors.error;
+      (entry.copper_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
 
     const latestItemEntryId =
       entry.item_id === null
@@ -251,10 +278,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           color={theme.colors.textMuted}
         />
         <View style={{ flex: 1, gap: theme.spacing.xs }}>
-          <ThemedText
-            variant="subhead"
-            style={{ color: theme.colors.text }}
-          >
+          <ThemedText variant="subhead" style={{ color: theme.colors.text }}>
             {entry.message}
           </ThemedText>
           {parsedTimestamp !== null ? (
@@ -391,11 +415,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <AntDesign
-                name="setting"
-                size={22}
-                color={theme.colors.accent}
-              />
+              <AntDesign name="setting" size={22} color={theme.colors.accent} />
             </Pressable>
           ),
         }}
@@ -409,39 +429,100 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
         <>
           <View
             style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.spacing.sm,
               paddingHorizontal: theme.spacing.sm,
               paddingTop: theme.spacing.sm,
             }}
           >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: theme.spacing.xs }}
+            <View
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.xs,
+                borderRadius: theme.radius.full,
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderWidth: 1,
+                paddingHorizontal: theme.spacing.md,
+                minHeight: theme.layout.touchMin,
+              }}
             >
-              {FILTER_OPTIONS.map((option) => {
-                const selected = filter === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setFilter(option.id)}
-                    style={({ pressed }) => ({
-                      opacity: pressed ? theme.opacity.pressed : 1,
-                    })}
-                    testID={option.testID}
-                  >
-                    <Badge
-                      text={option.label}
-                      color={
-                        selected ? theme.colors.accent : theme.colors.border
-                      }
-                      filled={selected}
-                    />
-                  </Pressable>
-                );
+              <Ionicons
+                name="search-outline"
+                size={18}
+                color={theme.colors.textMuted}
+              />
+              <Input
+                placeholder="Search ledger"
+                value={ui.query}
+                onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
+                returnKeyType="search"
+                testID="ledger-search-input"
+                style={{
+                  flex: 1,
+                  borderWidth: 0,
+                  backgroundColor: "transparent",
+                  paddingHorizontal: 0,
+                  paddingVertical: theme.spacing.xs,
+                }}
+              />
+              {ui.query.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  hitSlop={8}
+                  onPress={() => dispatch({ type: "CLEAR_QUERY" })}
+                  style={({ pressed }) => ({
+                    opacity: pressed ? theme.opacity.pressed : 1,
+                  })}
+                  testID="ledger-search-clear"
+                >
+                  <Ionicons
+                    name="close-circle"
+                    size={18}
+                    color={theme.colors.textMuted}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                ui.sortOrder === "desc"
+                  ? "Sort oldest first"
+                  : "Sort newest first"
+              }
+              onPress={() => dispatch({ type: "TOGGLE_SORT" })}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.xs,
+                paddingHorizontal: theme.spacing.sm,
+                minHeight: theme.layout.touchMin,
+                borderRadius: theme.radius.full,
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderWidth: 1,
+                opacity: pressed ? theme.opacity.pressed : 1,
               })}
-            </ScrollView>
+              testID="ledger-sort-toggle"
+            >
+              <Ionicons
+                name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
+                size={14}
+                color={theme.colors.accent}
+              />
+              <ThemedText
+                variant="caption"
+                style={{ color: theme.colors.accent, fontWeight: "600" }}
+              >
+                {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
+              </ThemedText>
+            </Pressable>
           </View>
 
           {restoreAction.error !== null ? (
@@ -462,7 +543,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             initialNumToRender={20}
             maxToRenderPerBatch={16}
             windowSize={9}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             keyExtractor={(row) => row.key}
+            onEndReachedThreshold={0.4}
+            onEndReached={() => {
+              if (ledger.hasMore && ledger.isReady) {
+                dispatch({ type: "LOAD_MORE" });
+              }
+            }}
             contentContainerStyle={{
               paddingHorizontal: theme.spacing.sm,
               paddingTop: theme.spacing.sm,
@@ -489,6 +578,25 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 row.isLastInDay,
               );
             }}
+            ListFooterComponent={
+              ledger.hasMore ? (
+                <View
+                  style={{
+                    alignItems: "center",
+                    paddingTop: theme.spacing.sm,
+                    paddingBottom: theme.spacing.sm,
+                  }}
+                >
+                  <Button
+                    title="Load more"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => dispatch({ type: "LOAD_MORE" })}
+                    testID="ledger-load-more"
+                  />
+                </View>
+              ) : undefined
+            }
             ListEmptyComponent={
               <View
                 style={{
@@ -499,7 +607,9 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 }}
               >
                 <ThemedText variant="subhead">
-                  {filter === "all" ? "No activity yet" : "No matching entries"}
+                  {deferredQuery.trim().length > 0
+                    ? "No matching entries"
+                    : "No activity yet"}
                 </ThemedText>
               </View>
             }

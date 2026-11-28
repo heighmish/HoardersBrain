@@ -13,7 +13,7 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 - Hierarchical tags (global or character-scoped, one-level nesting, `is_usable` flag) managed in Settings → Tags.
 - Virtualized inventory list, floating search pill + `Usable` / tag filter chips, display column/row toggles (`InventoryDisplaySheet`), and side-by-side Currency & Encumbrance summary tiles.
 - Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with shared `CoinAmountField` purse previews and ledger logging.
-- Ledger tab (second tab): reverse-chronological day-grouped activity history, All / Items / Currency / Containers filter chips, signed coin deltas, per-item history in `ItemDetail`, and one-tap Restore for soft-deleted items and containers.
+- Ledger tab (second tab): day-grouped activity history with SQL pagination, search bar, newest/oldest time sort, signed coin deltas, per-item history in `ItemDetail`, and one-tap Restore for soft-deleted items and containers.
 - Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, and Maestro E2E coverage.
 
 **Next up / missing:**
@@ -85,8 +85,7 @@ Surface the character's activity history with structured deltas and soft-delete 
 
 - [x] Finalize ledger schema: message, character, timestamp + structured deltas (`kind`, `event_type`, `item_id`, `storage_location_id`, `quantity_delta`, `copper_delta`, `note`)
 - [x] Ensure all key mutations write entries: item added/bought/looted/found/adjusted/used/sold/dropped/deleted/restored/transferred, services & currency changes, container created/deleted/restored
-- [x] Ledger screen (second tab): reverse-chronological, grouped by day, human-readable messages
-- [x] Filter by kind (All / Items / Currency / Containers)
+- [x] Ledger screen (second tab): grouped by day, human-readable messages, real SQL pagination, search bar, and newest/oldest time sort
 - [x] Per-item history view: collapsible History section in `ItemDetail`
 - [x] Soft-delete restore / undo flow (one-tap Restore in Ledger for deleted items and containers)
 - [ ] Group-by-session as a follow-up (day grouping shipped first)
@@ -94,6 +93,7 @@ Surface the character's activity history with structured deltas and soft-delete 
 ## Phase 4 — Sorting & Inventory Polish *(S–M)*
 
 - [ ] Sorting on the inventory list: name, weight, value, rarity (accessible via display options or search dock)
+- [ ] Re-evaluate icons used across the whole app for visual consistency (tab bar, headers, ledger rows, actions)
 - [ ] Optional filter refinements (e.g., rarity filter, multi-tag filtering, or flat all-items view if needed during play)
 - [ ] Total inventory value sum (sum of item values — pick the right placement once Currency/Ledger settles)
 - [ ] Empty states and first-run polish
