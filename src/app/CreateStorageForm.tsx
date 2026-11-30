@@ -6,6 +6,7 @@ import {
   DisclosureRow,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
+import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
@@ -26,15 +27,8 @@ import { parseNonNegative, stepDecimalText } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from "react-native";
+import { Keyboard, Pressable, Switch, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 const returnToInventory = () =>
   router.canGoBack() ? router.back() : router.replace("/(tabs)");
@@ -127,11 +121,30 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
     setWeightText((current) => stepDecimalText(current, delta));
   };
 
+  const normalizedDescription =
+    (storageInput.description?.trim() ?? "") || null;
+  const initialDescription =
+    initialStorage === null
+      ? null
+      : (initialStorage.description?.trim() ?? "") || null;
+  const parsedWeight = parseNonNegative(weightText);
+
+  const isDirty =
+    initialStorage !== null &&
+    (storageInput.name.trim() !== initialStorage.name ||
+      normalizedDescription !== initialDescription ||
+      parsedWeight !== initialStorage.weight ||
+      storageInput.carrying !== initialStorage.carrying ||
+      storageInput.is_fixed_weight !== initialStorage.is_fixed_weight ||
+      storageInput.rarity !== initialStorage.rarity);
+
   const submit = () => {
     const trimmedName = storageInput.name.trim();
-    if (trimmedName.length === 0) {
+    if (trimmedName.length === 0 || (isEditing && !isDirty)) {
       return;
     }
+
+    Keyboard.dismiss();
 
     const trimmedDescription = storageInput.description?.trim() ?? "";
 
@@ -139,7 +152,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
       ...storageInput,
       name: trimmedName,
       description: trimmedDescription.length > 0 ? trimmedDescription : null,
-      weight: parseNonNegative(weightText),
+      weight: parsedWeight,
     };
 
     run(async () => {
@@ -152,16 +165,15 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           values,
         );
       }
-      router.back();
+      returnToInventory();
     }, "Failed to save container.");
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1 }}
-    >
-      <ScrollView
+    <View style={{ flex: 1 }}>
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        bottomOffset={FORM_FOOTER_OFFSET}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -331,17 +343,22 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
             {error}
           </ThemedText>
         )}
-
+      </KeyboardAwareScrollView>
+      <FormFooter>
         <Button
           title={isEditing ? "Save" : "Create"}
           onPress={submit}
           testID={isEditing ? "save-storage-button" : "create-storage-button"}
           loading={submitting}
-          disabled={submitting || storageInput.name.trim().length === 0}
+          disabled={
+            submitting ||
+            storageInput.name.trim().length === 0 ||
+            (isEditing && !isDirty)
+          }
           fullWidth
         />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormFooter>
+    </View>
   );
 };
 

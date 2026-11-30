@@ -1,12 +1,7 @@
 import React, { useDeferredValue, useMemo, useReducer, useState } from "react";
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from "react-native";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import type { Item, Storage } from "@/db/schema";
 import {
   DEFAULT_VISIBLE_LIMIT,
@@ -14,7 +9,7 @@ import {
   StorageContainerHeader,
   StorageContainerItemRow,
 } from "@/components/StorageContainer";
-import { router, Stack } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -134,6 +129,8 @@ const Inventory = () => {
 
 const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
+  const isFocused = useIsFocused();
+  const tabBarHeight = useBottomTabBarHeight();
   const [ui, dispatch] = useReducer(inventoryUiReducer, INITIAL_UI_STATE);
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const effectiveQuery = useDeferredValue(ui.query);
@@ -276,13 +273,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   ]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background,
-      }}
-    >
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Stack.Screen
         options={{
           headerLeft: () => (
@@ -489,8 +480,10 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }
       />
 
-      <View
+      <KeyboardStickyView
+        enabled={isFocused}
         pointerEvents="box-none"
+        offset={{ closed: 0, opened: tabBarHeight }}
         onLayout={(event) => {
           const measured = Math.ceil(event.nativeEvent.layout.height);
           if (measured > 0 && measured !== dockHeight) {
@@ -715,8 +708,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
             />
           </Pressable>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardStickyView>
+    </View>
   );
 };
 

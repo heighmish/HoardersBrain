@@ -159,6 +159,16 @@ name: Theme, character settings, rename, switch, and delete end to end
 - inputText: "QA Beta"
 - tapOn:
     id: character-delete-confirm
+# Deleting a character keeps Manage Characters open so remaining characters can
+# still be managed; only the last character leaves the screen.
+- extendedWaitUntil:
+    visible: ".*QA Alpha.*"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible: ".*QA Beta.*"
+    timeout: 30000
+- tapOn:
+    id: back-button
 - extendedWaitUntil:
     visible: "Rename or delete"
     timeout: 30000

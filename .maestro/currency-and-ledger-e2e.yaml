@@ -129,6 +129,7 @@ name: Currency transactions and ledger end to end
     element:
       id: delete-item-button
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn:
     id: delete-item-button

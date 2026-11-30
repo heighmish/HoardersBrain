@@ -51,6 +51,7 @@ name: Capture visual evidence across the core journey
 - tapOn:
     id: storage-name-input
 - inputText: "Bag of Holding"
+- hideKeyboard
 - tapOn:
     id: storage-rarity-row
 - tapOn: "Uncommon"
