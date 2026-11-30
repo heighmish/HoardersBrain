@@ -1,7 +1,7 @@
 import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
 import NumericInput from "@/components/Basic/NumericInput";
-import ScreenState from "@/components/Basic/ScreenState";
+import { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { updateCharacterSettings } from "@/db/repositories";
@@ -9,13 +9,11 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { returnToInventory } from "@/utils/navigation";
 import { parsePositiveInt, stepIntText } from "@/utils/numbers";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import { Switch, View } from "react-native";
-
-const returnToInventory = () =>
-  router.canGoBack() ? router.back() : router.replace("/(tabs)");
 
 const CharacterSettings = () => {
   const theme = useTheme();
@@ -32,28 +30,13 @@ const CharacterSettings = () => {
 const CharacterSettingsBody = ({ characterId }: { characterId: number }) => {
   const characterQuery = useCharacter(characterId);
 
-  if (characterQuery.status === "error") {
+  if (characterQuery.status !== "ready") {
     return (
-      <ScreenState
-        kind="message"
-        message="Failed to load character settings"
-        actionLabel="Back"
-        onAction={returnToInventory}
-      />
-    );
-  }
-
-  if (characterQuery.status === "loading") {
-    return <ScreenState kind="loading" />;
-  }
-
-  if (characterQuery.status === "missing") {
-    return (
-      <ScreenState
-        kind="message"
-        message="Character not found."
-        actionLabel="Back"
-        onAction={returnToInventory}
+      <QueryScreenState
+        status={characterQuery.status}
+        errorMessage="Failed to load character settings"
+        missingMessage="Character not found."
+        onBack={returnToInventory}
       />
     );
   }

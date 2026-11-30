@@ -1,11 +1,12 @@
 import { useDatabase } from "@/db/DatabaseProvider";
 import { Storage, storageLocationsTable } from "@/db/schema";
+import { LiveListResult, toLiveListResult } from "@/hooks/queryState";
 import { and, eq, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 
 export const useCharacterContainers = (
   characterId: number,
-): { data: Storage[]; isReady: boolean; error: Error | undefined } => {
+): LiveListResult<Storage> => {
   const db = useDatabase();
   const query = useLiveQuery(
     db.query.storageLocationsTable.findMany({
@@ -17,9 +18,5 @@ export const useCharacterContainers = (
     [characterId],
   );
 
-  return {
-    data: query.data,
-    isReady: query.updatedAt !== undefined,
-    error: query.error,
-  };
+  return toLiveListResult(query);
 };

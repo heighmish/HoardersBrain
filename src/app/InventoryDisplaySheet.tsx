@@ -1,3 +1,9 @@
+import {
+  CardDivider,
+  DisclosureCard,
+  SectionLabel,
+  SwitchRow,
+} from "@/components/Basic/DisclosureSection";
 import ThemedText from "@/components/Basic/ThemedText";
 import {
   InventoryDisplayPrefs,
@@ -5,76 +11,30 @@ import {
 } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
-import { Pressable, Switch, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const InventoryDisplaySheet = () => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { prefs, togglePref, setPref } = useInventoryDisplay();
-
-  const sectionLabel = (label: string) => (
-    <ThemedText
-      variant="caption"
-      style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-    >
-      {label}
-    </ThemedText>
-  );
-
-  const divider = (
-    <View style={{ height: 1, backgroundColor: theme.colors.border }} />
-  );
+  const { prefs, setPref } = useInventoryDisplay();
 
   const toggleRow = (
     key: keyof InventoryDisplayPrefs,
     label: string,
     subtitle?: string,
   ) => (
-    <Pressable
-      onPress={() => togglePref(key)}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: prefs[key] }}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: theme.spacing.md,
-        paddingHorizontal: theme.spacing.md,
-        paddingVertical: theme.spacing.sm,
-        minHeight: 44,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <ThemedText variant="body">{label}</ThemedText>
-        {subtitle !== undefined ? (
-          <ThemedText variant="caption">{subtitle}</ThemedText>
-        ) : null}
-      </View>
-      <Switch
-        // The row is the single accessible switch control: hiding the native
-        // control avoids VoiceOver announcing a duplicate element.
-        accessible={false}
-        value={prefs[key]}
-        onValueChange={(value) => setPref(key, value)}
-        trackColor={{
-          false: theme.colors.border,
-          true: theme.colors.accent,
-        }}
-        testID={`display-toggle-${key}`}
-      />
-    </Pressable>
+    <SwitchRow
+      label={label}
+      description={subtitle}
+      value={prefs[key]}
+      onValueChange={(value) => setPref(key, value)}
+      // The row is the single accessible switch control: hiding the native
+      // control avoids VoiceOver announcing a duplicate element.
+      switchAccessible={false}
+      switchTestID={`display-toggle-${key}`}
+    />
   );
-
-  const cardStyle = {
-    backgroundColor: theme.colors.background,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    borderCurve: "continuous" as const,
-    overflow: "hidden" as const,
-  };
 
   return (
     <View
@@ -89,29 +49,29 @@ const InventoryDisplaySheet = () => {
       <ThemedText variant="headline">Inventory display</ThemedText>
 
       <View style={{ gap: theme.spacing.xs }}>
-        {sectionLabel("Columns")}
-        <View style={cardStyle}>
+        <SectionLabel label="Columns" />
+        <DisclosureCard background="background">
           {toggleRow("showQuantity", "Quantity")}
-          {divider}
+          <CardDivider />
           {toggleRow("showWeight", "Weight")}
-          {divider}
+          <CardDivider />
           {toggleRow("showValue", "Value")}
-        </View>
+        </DisclosureCard>
       </View>
 
       <View style={{ gap: theme.spacing.xs }}>
-        {sectionLabel("Row details")}
-        <View style={cardStyle}>
+        <SectionLabel label="Row details" />
+        <DisclosureCard background="background">
           {toggleRow("showTags", "Tags")}
-          {divider}
+          <CardDivider />
           {toggleRow("showRarity", "Rarity indicator")}
-          {divider}
+          <CardDivider />
           {toggleRow(
             "showQuickUse",
             "Quick use (-1)",
             "Show -1 button on usable items",
           )}
-        </View>
+        </DisclosureCard>
       </View>
     </View>
   );

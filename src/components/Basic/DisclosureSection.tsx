@@ -1,6 +1,6 @@
 import { AntDesign } from "@expo/vector-icons";
 import { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 
@@ -26,13 +26,21 @@ export const CardDivider = () => {
   );
 };
 
-export const DisclosureCard = ({ children }: { children: ReactNode }) => {
+interface DisclosureCardProps {
+  children: ReactNode;
+  background?: "surface" | "background";
+}
+
+export const DisclosureCard = ({
+  children,
+  background = "surface",
+}: DisclosureCardProps) => {
   const theme = useTheme();
 
   return (
     <View
       style={{
-        backgroundColor: theme.colors.surface,
+        backgroundColor: theme.colors[background],
         borderColor: theme.colors.border,
         borderWidth: theme.layout.hairline,
         borderRadius: theme.radius.md,
@@ -42,6 +50,72 @@ export const DisclosureCard = ({ children }: { children: ReactNode }) => {
     >
       {children}
     </View>
+  );
+};
+
+interface SwitchRowProps {
+  label: string;
+  description?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  testID?: string;
+  switchTestID?: string;
+  switchAccessible?: boolean;
+  paddingHorizontal?: number;
+  paddingVertical?: number;
+}
+
+/**
+ * Label + description row with a trailing Switch. The row itself is the
+ * accessible switch control so the whole row is a single VoiceOver target.
+ */
+export const SwitchRow = ({
+  label,
+  description,
+  value,
+  onValueChange,
+  testID,
+  switchTestID,
+  switchAccessible,
+  paddingHorizontal,
+  paddingVertical,
+}: SwitchRowProps) => {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      testID={testID}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: theme.spacing.md,
+        paddingHorizontal: paddingHorizontal ?? theme.spacing.md,
+        paddingVertical: paddingVertical ?? theme.spacing.sm,
+        minHeight: theme.layout.touchMin,
+        opacity: pressed ? theme.opacity.pressed : 1,
+      })}
+    >
+      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+        <ThemedText variant="body">{label}</ThemedText>
+        {description !== undefined ? (
+          <ThemedText variant="caption">{description}</ThemedText>
+        ) : null}
+      </View>
+      <Switch
+        accessible={switchAccessible}
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{
+          false: theme.colors.border,
+          true: theme.colors.accent,
+        }}
+        testID={switchTestID}
+      />
+    </Pressable>
   );
 };
 

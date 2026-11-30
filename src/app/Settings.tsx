@@ -1,5 +1,6 @@
 import { AntDesign } from "@expo/vector-icons";
 import AppHeader from "@/components/Basic/AppHeader";
+import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import ThemedText from "@/components/Basic/ThemedText";
@@ -14,15 +15,6 @@ const Settings = () => {
   if (state.status !== "characterSelected") {
     return null;
   }
-
-  const subhead = (text: string) => (
-    <ThemedText
-      variant="caption"
-      style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-    >
-      {text}
-    </ThemedText>
-  );
 
   const linkRow = (
     icon: ComponentProps<typeof AntDesign>["name"],
@@ -62,7 +54,7 @@ const Settings = () => {
       }}
     >
       <View style={{ gap: theme.spacing.xs }}>
-        {subhead("Character customization")}
+        <SectionLabel label="Character customization" />
         {linkRow(
           "dashboard",
           "Encumbrance & weight",
@@ -75,14 +67,14 @@ const Settings = () => {
       </View>
 
       <View style={{ gap: theme.spacing.xs }}>
-        {subhead("App customization")}
+        <SectionLabel label="App customization" />
         {linkRow("skin", "Theme", "settings-theme-row", () =>
           router.push("/ThemeSettings"),
         )}
       </View>
 
       <View style={{ gap: theme.spacing.xs }}>
-        {subhead("Character management")}
+        <SectionLabel label="Character management" />
         {linkRow(
           "team",
           "Rename or delete",

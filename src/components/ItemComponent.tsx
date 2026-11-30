@@ -1,3 +1,4 @@
+import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText from "@/components/Basic/ThemedText";
 import { rarityColors } from "@/constants/rarity";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -71,6 +72,30 @@ const ItemComponent: React.FC<ItemProps> = ({
       compactMetaParts.push(valueLabel);
     }
   }
+
+  const metricColumns = [
+    {
+      key: "qty",
+      visible: prefs.showQuantity,
+      width: colWidths.qty,
+      muted: false,
+      value: item.quantity,
+    },
+    {
+      key: "weight",
+      visible: prefs.showWeight,
+      width: colWidths.weight,
+      muted: true,
+      value: totalWeight,
+    },
+    {
+      key: "value",
+      visible: prefs.showValue,
+      width: colWidths.value,
+      muted: true,
+      value: valueLabel,
+    },
+  ];
 
   return (
     <Pressable
@@ -152,11 +177,12 @@ const ItemComponent: React.FC<ItemProps> = ({
       </View>
 
       {isUsable ? (
-        <Pressable
-          accessibilityRole="button"
+        <RowActionPill
+          label="-1"
           accessibilityLabel={`Use one ${item.name}`}
           disabled={useAction.submitting}
           hitSlop={6}
+          tabularNums
           onPress={(event) => {
             event.stopPropagation();
             void useAction.run(
@@ -164,83 +190,32 @@ const ItemComponent: React.FC<ItemProps> = ({
               "Failed to use item.",
             );
           }}
-          style={({ pressed }) => ({
-            borderWidth: 1,
-            borderColor: theme.colors.accent,
-            borderRadius: theme.radius.full,
-            paddingHorizontal: theme.spacing.sm,
-            paddingVertical: theme.spacing.xs,
-            opacity: useAction.submitting
-              ? theme.opacity.disabled
-              : pressed
-                ? theme.opacity.pressed
-                : 1,
-          })}
           testID={`item-quick-use-${item.item_id}`}
-        >
-          <ThemedText
-            variant="caption"
-            style={{
-              color: theme.colors.accent,
-              fontWeight: "600",
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            -1
-          </ThemedText>
-        </Pressable>
+        />
       ) : null}
 
-      {!isLargeText && prefs.showQuantity ? (
-        <ThemedText
-          variant="subhead"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-          style={{
-            width: colWidths.qty,
-            textAlign: "right",
-            color: theme.colors.text,
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {item.quantity}
-        </ThemedText>
-      ) : null}
-
-      {!isLargeText && prefs.showWeight ? (
-        <ThemedText
-          variant="subhead"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-          style={{
-            width: colWidths.weight,
-            textAlign: "right",
-            color: theme.colors.textMuted,
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {totalWeight}
-        </ThemedText>
-      ) : null}
-
-      {!isLargeText && prefs.showValue ? (
-        <ThemedText
-          variant="subhead"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-          style={{
-            width: colWidths.value,
-            textAlign: "right",
-            color: theme.colors.textMuted,
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {valueLabel}
-        </ThemedText>
-      ) : null}
+      {!isLargeText &&
+        metricColumns.map((column) =>
+          column.visible ? (
+            <ThemedText
+              key={column.key}
+              variant="subhead"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={{
+                width: column.width,
+                textAlign: "right",
+                color: column.muted
+                  ? theme.colors.textMuted
+                  : theme.colors.text,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {column.value}
+            </ThemedText>
+          ) : null,
+        )}
     </Pressable>
   );
 };

@@ -30,11 +30,23 @@ const DENOMINATION_TO_COPPER: Record<CoinDenomination, number> = {
   cp: 1,
 };
 
-export const calculateTotalGoldValue = (coins: CoinPurse): number =>
-  coins.platinum * 10 + coins.gold + coins.silver / 10 + coins.copper / 100;
+export const toCoinPurse = (source: {
+  platinum: number;
+  gold: number;
+  silver: number;
+  copper: number;
+}): CoinPurse => ({
+  platinum: source.platinum,
+  gold: source.gold,
+  silver: source.silver,
+  copper: source.copper,
+});
 
 export const purseToCopper = (coins: CoinPurse): number =>
   coins.platinum * 1000 + coins.gold * 100 + coins.silver * 10 + coins.copper;
+
+export const calculateTotalGoldValue = (coins: CoinPurse): number =>
+  purseToCopper(coins) / 100;
 
 export const amountToCopper = (
   amount: NonNegativeNumber,
@@ -116,25 +128,13 @@ export const creditPurse = (
 
   // Break fractional amounts down into smaller denominations without minting
   // coins higher than the denomination being credited.
-  if (denomination === "pp") {
-    const platinum = Math.floor(remainingCp / 1000);
-    next.platinum += platinum;
-    remainingCp -= platinum * 1000;
+  const startIndex = COIN_DENOMINATIONS.indexOf(denomination);
+  for (const denom of COIN_DENOMINATIONS.slice(startIndex)) {
+    const unit = DENOMINATION_TO_COPPER[denom];
+    const count = Math.floor(remainingCp / unit);
+    next[DENOMINATION_TO_KEY[denom]] += count;
+    remainingCp -= count * unit;
   }
-
-  if (denomination === "pp" || denomination === "gp") {
-    const gold = Math.floor(remainingCp / 100);
-    next.gold += gold;
-    remainingCp -= gold * 100;
-  }
-
-  if (denomination !== "cp") {
-    const silver = Math.floor(remainingCp / 10);
-    next.silver += silver;
-    remainingCp -= silver * 10;
-  }
-
-  next.copper += remainingCp;
 
   return next;
 };

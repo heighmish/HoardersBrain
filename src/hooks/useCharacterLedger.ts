@@ -35,11 +35,10 @@ type LedgerState = {
 
 type LedgerAction =
   | { type: "LOAD_INITIAL_SUCCESS"; rows: Ledger[]; hasMore: boolean }
-  | { type: "LOAD_INITIAL_ERROR"; error: Error }
   | { type: "LOAD_MORE_START" }
   | { type: "APPEND_ROWS"; rows: Ledger[]; hasMore: boolean }
   | { type: "PREPEND_ROWS"; rows: Ledger[] }
-  | { type: "LOAD_MORE_ERROR"; error: Error }
+  | { type: "LOAD_ERROR"; error: Error }
   | { type: "SYNC_ERROR"; error: Error };
 
 const createLedgerState = (): LedgerState => ({
@@ -63,8 +62,6 @@ const ledgerReducer = (
         isLoadingMore: false,
         error: undefined,
       };
-    case "LOAD_INITIAL_ERROR":
-      return { ...state, isLoadingMore: false, error: action.error };
     case "LOAD_MORE_START":
       return { ...state, isLoadingMore: true, error: undefined };
     case "APPEND_ROWS":
@@ -81,7 +78,7 @@ const ledgerReducer = (
         data: [...action.rows, ...state.data],
         error: undefined,
       };
-    case "LOAD_MORE_ERROR":
+    case "LOAD_ERROR":
       return { ...state, isLoadingMore: false, error: action.error };
     case "SYNC_ERROR":
       return { ...state, error: action.error };
@@ -104,45 +101,38 @@ const buildCursorCondition = (
   cursor: LedgerCursor,
   direction: "before" | "after",
 ): SQL => {
+  const cmp = direction === "before" ? lt : gt;
+
   if (cursor.timestamp !== null) {
-    return direction === "before"
-      ? requireSql(
-          or(
-            lt(ledgerTable.timestamp, cursor.timestamp),
-            and(
-              eq(ledgerTable.timestamp, cursor.timestamp),
-              lt(ledgerTable.ledger_id, cursor.ledgerId),
-            ),
+    const sameTimestamp = and(
+      eq(ledgerTable.timestamp, cursor.timestamp),
+      cmp(ledgerTable.ledger_id, cursor.ledgerId),
+    );
+    return requireSql(
+      direction === "before"
+        ? or(
+            cmp(ledgerTable.timestamp, cursor.timestamp),
+            sameTimestamp,
             isNull(ledgerTable.timestamp),
-          ),
-        )
-      : requireSql(
-          or(
-            gt(ledgerTable.timestamp, cursor.timestamp),
-            and(
-              eq(ledgerTable.timestamp, cursor.timestamp),
-              gt(ledgerTable.ledger_id, cursor.ledgerId),
-            ),
-          ),
-        );
+          )
+        : or(cmp(ledgerTable.timestamp, cursor.timestamp), sameTimestamp),
+    );
   }
 
-  return direction === "before"
-    ? requireSql(
-        and(
+  return requireSql(
+    direction === "before"
+      ? and(
           isNull(ledgerTable.timestamp),
-          lt(ledgerTable.ledger_id, cursor.ledgerId),
-        ),
-      )
-    : requireSql(
-        or(
+          cmp(ledgerTable.ledger_id, cursor.ledgerId),
+        )
+      : or(
           isNotNull(ledgerTable.timestamp),
           and(
             isNull(ledgerTable.timestamp),
-            gt(ledgerTable.ledger_id, cursor.ledgerId),
+            cmp(ledgerTable.ledger_id, cursor.ledgerId),
           ),
         ),
-      );
+  );
 };
 
 // instr avoids LIKE wildcard escaping when the needle contains % or _.
@@ -185,6 +175,29 @@ const excludeKnownRows = (existing: Ledger[], incoming: Ledger[]): Ledger[] => {
   const knownIds = new Set(existing.map((row) => row.ledger_id));
   return incoming.filter((row) => !knownIds.has(row.ledger_id));
 };
+
+const queryFromCursor = (
+  db: AppDatabase,
+  baseFilter: SQL,
+  cursor: LedgerCursor,
+  direction: "before" | "after",
+  sortOrder: LedgerSortOrder,
+  limit?: number,
+): Promise<Ledger[]> =>
+  queryLedgerRows(
+    db,
+    requireSql(and(baseFilter, buildCursorCondition(cursor, direction))),
+    sortOrder,
+    limit,
+  );
+
+const paginateResult = (
+  existing: Ledger[],
+  result: Ledger[],
+): { rows: Ledger[]; hasMore: boolean } => ({
+  rows: excludeKnownRows(existing, result.slice(0, LEDGER_PAGE_SIZE)),
+  hasMore: result.length > LEDGER_PAGE_SIZE,
+});
 
 export const useCharacterLedger = (
   characterId: number,
@@ -236,8 +249,7 @@ export const useCharacterLedger = (
         return;
       }
 
-      const rows = result.slice(0, LEDGER_PAGE_SIZE);
-      const hasMore = result.length > LEDGER_PAGE_SIZE;
+      const { rows, hasMore } = paginateResult([], result);
       rowsRef.current = rows;
       hasMoreRef.current = hasMore;
       initialLoadedRef.current = true;
@@ -256,17 +268,11 @@ export const useCharacterLedger = (
         if (head === undefined) {
           return;
         }
-        const result = await queryLedgerRows(
+        const result = await queryFromCursor(
           db,
-          requireSql(
-            and(
-              baseFilter,
-              buildCursorCondition(
-                { timestamp: head.timestamp, ledgerId: head.ledger_id },
-                "after",
-              ),
-            ),
-          ),
+          baseFilter,
+          { timestamp: head.timestamp, ledgerId: head.ledger_id },
+          "after",
           "desc",
         );
         if (generation !== generationRef.current) {
@@ -290,17 +296,11 @@ export const useCharacterLedger = (
       if (tail === undefined) {
         return;
       }
-      const result = await queryLedgerRows(
+      const result = await queryFromCursor(
         db,
-        requireSql(
-          and(
-            baseFilter,
-            buildCursorCondition(
-              { timestamp: tail.timestamp, ledgerId: tail.ledger_id },
-              "after",
-            ),
-          ),
-        ),
+        baseFilter,
+        { timestamp: tail.timestamp, ledgerId: tail.ledger_id },
+        "after",
         "asc",
         LEDGER_PAGE_SIZE + 1,
       );
@@ -308,11 +308,7 @@ export const useCharacterLedger = (
         return;
       }
 
-      const fresh = excludeKnownRows(
-        rowsRef.current,
-        result.slice(0, LEDGER_PAGE_SIZE),
-      );
-      const hasMore = result.length > LEDGER_PAGE_SIZE;
+      const { rows: fresh, hasMore } = paginateResult(rowsRef.current, result);
       const prevHasMore = hasMoreRef.current;
       hasMoreRef.current = hasMore;
       if (fresh.length === 0 && hasMore === prevHasMore) {
@@ -343,7 +339,7 @@ export const useCharacterLedger = (
       if (generation !== generationRef.current) {
         return;
       }
-      dispatch({ type: "LOAD_INITIAL_ERROR", error: toError(error) });
+      dispatch({ type: "LOAD_ERROR", error: toError(error) });
     });
 
     return () => {
@@ -371,27 +367,23 @@ export const useCharacterLedger = (
     loadingMoreRef.current = true;
     dispatch({ type: "LOAD_MORE_START" });
 
-    const where = requireSql(
-      and(
-        buildBaseFilter(characterId, needle),
-        buildCursorCondition(
-          { timestamp: last.timestamp, ledgerId: last.ledger_id },
-          sortOrder === "desc" ? "before" : "after",
-        ),
-      ),
-    );
-
-    void queryLedgerRows(db, where, sortOrder, LEDGER_PAGE_SIZE + 1)
+    void queryFromCursor(
+      db,
+      buildBaseFilter(characterId, needle),
+      { timestamp: last.timestamp, ledgerId: last.ledger_id },
+      sortOrder === "desc" ? "before" : "after",
+      sortOrder,
+      LEDGER_PAGE_SIZE + 1,
+    )
       .then((result) => {
         if (generation !== generationRef.current) {
           return;
         }
 
-        const fresh = excludeKnownRows(
+        const { rows: fresh, hasMore } = paginateResult(
           rowsRef.current,
-          result.slice(0, LEDGER_PAGE_SIZE),
+          result,
         );
-        const hasMore = result.length > LEDGER_PAGE_SIZE;
         rowsRef.current = [...rowsRef.current, ...fresh];
         hasMoreRef.current = hasMore;
         loadingMoreRef.current = false;
@@ -402,16 +394,9 @@ export const useCharacterLedger = (
           return;
         }
         loadingMoreRef.current = false;
-        dispatch({ type: "LOAD_MORE_ERROR", error: toError(error) });
+        dispatch({ type: "LOAD_ERROR", error: toError(error) });
       });
   }, [db, characterId, needle, sortOrder]);
 
-  return {
-    data: state.data,
-    hasMore: state.hasMore,
-    isReady: state.isReady,
-    isLoadingMore: state.isLoadingMore,
-    error: state.error,
-    loadMore,
-  };
+  return { ...state, loadMore };
 };

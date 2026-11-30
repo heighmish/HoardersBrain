@@ -1,11 +1,17 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import { charactersTable, Storage, storageLocationsTable } from "@/db/schema";
+import type { Storage } from "@/db/schema";
+import { storageLocationsTable } from "@/db/schema";
 import { NonNegativeNumber } from "@/utils/numbers";
+import { and, eq, isNotNull } from "drizzle-orm";
 import {
   insertLedgerEntryInTransaction,
-  RepositoryTransaction,
+  type LedgerEntryInput,
 } from "./ledger";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import {
+  findActiveCharacterInTx,
+  findActiveContainerInTx,
+} from "./txHelpers";
+import type { RepositoryTransaction } from "./txHelpers";
 
 export const DEFAULT_CONTAINER_NAME = "Equipped";
 
@@ -14,20 +20,45 @@ export type StorageInput = Omit<
   "storage_location_id" | "weight" | "deleted_at"
 >;
 
-const loadActiveContainerInTransaction = (
+const DEFAULT_CONTAINER_VALUES = {
+  name: DEFAULT_CONTAINER_NAME,
+  description: null,
+  weight: 0,
+  is_fixed_weight: false,
+  carrying: true,
+  rarity: "Common",
+  properties: null,
+} as const;
+
+export const insertDefaultContainerInTx = (
   tx: RepositoryTransaction,
-  storageId: number,
-): Storage | undefined =>
-  tx
-    .select()
-    .from(storageLocationsTable)
-    .where(
-      and(
-        eq(storageLocationsTable.storage_location_id, storageId),
-        isNull(storageLocationsTable.deleted_at),
-      ),
-    )
+  characterId: number,
+): Storage => {
+  const storage = tx
+    .insert(storageLocationsTable)
+    .values({ character_id: characterId, ...DEFAULT_CONTAINER_VALUES })
+    .returning()
     .get();
+  if (storage === undefined) {
+    throw new Error("Container insert failed");
+  }
+  return storage;
+};
+
+const insertContainerLedgerInTx = (
+  tx: RepositoryTransaction,
+  container: Storage,
+  eventType: LedgerEntryInput["event_type"],
+  verb: "Created" | "Deleted" | "Restored",
+): void => {
+  insertLedgerEntryInTransaction(tx, {
+    character_id: container.character_id,
+    kind: "container",
+    event_type: eventType,
+    storage_location_id: container.storage_location_id,
+    message: `${verb} container ${container.name}`,
+  });
+};
 
 export const createStorageContainer = async (
   db: AppDatabase,
@@ -43,13 +74,7 @@ export const createStorageContainer = async (
       throw new Error("Container insert failed");
     }
 
-    insertLedgerEntryInTransaction(tx, {
-      character_id: storage.character_id,
-      kind: "container",
-      event_type: "container_created",
-      storage_location_id: storage.storage_location_id,
-      message: `Created container ${storage.name}`,
-    });
+    insertContainerLedgerInTx(tx, storage, "container_created", "Created");
 
     return storage;
   });
@@ -70,7 +95,7 @@ export const softDeleteStorageContainer = async (
   storageId: number,
 ): Promise<void> => {
   await db.transaction((tx) => {
-    const container = loadActiveContainerInTransaction(tx, storageId);
+    const container = findActiveContainerInTx(tx, storageId);
     if (container === undefined) {
       throw new Error("Container not found");
     }
@@ -80,13 +105,7 @@ export const softDeleteStorageContainer = async (
       .where(eq(storageLocationsTable.storage_location_id, storageId))
       .run();
 
-    insertLedgerEntryInTransaction(tx, {
-      character_id: container.character_id,
-      kind: "container",
-      event_type: "container_deleted",
-      storage_location_id: container.storage_location_id,
-      message: `Deleted container ${container.name}`,
-    });
+    insertContainerLedgerInTx(tx, container, "container_deleted", "Deleted");
   });
 };
 
@@ -109,16 +128,7 @@ export const restoreDeletedContainer = async (
       throw new Error("Container not found");
     }
 
-    const character = tx
-      .select()
-      .from(charactersTable)
-      .where(
-        and(
-          eq(charactersTable.character_id, container.character_id),
-          isNull(charactersTable.deleted_at),
-        ),
-      )
-      .get();
+    const character = findActiveCharacterInTx(tx, container.character_id);
     if (character === undefined) {
       throw new Error("Character not found");
     }
@@ -128,12 +138,6 @@ export const restoreDeletedContainer = async (
       .where(eq(storageLocationsTable.storage_location_id, storageId))
       .run();
 
-    insertLedgerEntryInTransaction(tx, {
-      character_id: container.character_id,
-      kind: "container",
-      event_type: "container_restored",
-      storage_location_id: container.storage_location_id,
-      message: `Restored container ${container.name}`,
-    });
+    insertContainerLedgerInTx(tx, container, "container_restored", "Restored");
   });
 };

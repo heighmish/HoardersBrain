@@ -9,8 +9,6 @@ export const spacing = {
   xxl: 48,
 } as const;
 
-export type Spacing = (typeof spacing)[keyof typeof spacing];
-
 export const radius = {
   sm: 8,
   md: 12,
@@ -28,8 +26,6 @@ export const motion = {
   base: 250,
   slow: 400,
 } as const;
-
-export type Motion = (typeof motion)[keyof typeof motion];
 
 export const layout = {
   touchMin: 44,
@@ -51,6 +47,19 @@ export const opacity = {
 export type ThemeMode = "system" | "light" | "dark";
 
 export type ResolvedThemeMode = "light" | "dark";
+
+export const PALETTE_SEMANTIC_KEYS = [
+  "background",
+  "surface",
+  "text",
+  "textMuted",
+  "accent",
+  "accentSecondary",
+  "border",
+  "success",
+  "warning",
+  "error",
+] as const;
 
 export type PaletteSemantics = {
   background: string;

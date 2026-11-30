@@ -1,10 +1,10 @@
-import { Pressable, View } from "react-native";
-import Badge from "@/components/Basic/Badge";
+import { View } from "react-native";
+import { BadgeChip } from "@/components/Basic/Badge";
 import { Rarity, RarityArray } from "@/constants/databaseTypes";
 import { rarityColors } from "@/constants/rarity";
 import { useTheme } from "@/stores/ThemeContext";
 
-export interface RarityPickerProps {
+interface RarityPickerProps {
   value: Rarity;
   onChange: (rarity: Rarity) => void;
   testIdPrefix: string;
@@ -26,22 +26,14 @@ const RarityPicker: React.FC<RarityPickerProps> = ({
       }}
     >
       {RarityArray.map((rarity) => (
-        <Pressable
+        <BadgeChip
           key={`${testIdPrefix}-${rarity}`}
+          label={rarity}
           onPress={() => onChange(rarity)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: value === rarity }}
+          selected={value === rarity}
+          color={rarityColors[rarity]}
           testID={`${testIdPrefix}-${rarity}`}
-          style={({ pressed }) => ({
-            opacity: pressed ? theme.opacity.pressed : 1,
-          })}
-        >
-          <Badge
-            text={rarity}
-            color={rarityColors[rarity]}
-            filled={value === rarity}
-          />
-        </Pressable>
+        />
       ))}
     </View>
   );

@@ -1,5 +1,6 @@
 import { THEME_SETTINGS } from "@/constants/CacheKeys";
 import {
+  PALETTE_SEMANTIC_KEYS,
   PaletteSemantics,
   ResolvedThemeMode,
   ThemeColors,
@@ -23,6 +24,7 @@ import {
   findCustomPalette,
   findThemePreset,
 } from "@/constants/themePresets";
+import { usePersistedState } from "@/stores/usePersistedState";
 import Storage from "expo-sqlite/kv-store";
 import {
   ReactNode,
@@ -31,8 +33,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
-  useState,
 } from "react";
 import { Appearance, useColorScheme } from "react-native";
 
@@ -79,8 +79,10 @@ const isPaletteSemantics = (value: unknown): value is PaletteSemantics => {
     return false;
   }
   const candidate = value as Record<string, unknown>;
-  return ["background", "surface", "text", "textMuted", "accent", "accentSecondary", "border", "success", "warning", "error"].every(
-    (key) => typeof candidate[key] === "string" && isHexColor(candidate[key] as string),
+  return PALETTE_SEMANTIC_KEYS.every(
+    (key) =>
+      typeof candidate[key] === "string" &&
+      isHexColor(candidate[key] as string),
   );
 };
 
@@ -148,22 +150,12 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [settings, setSettings] =
-    useState<PersistedThemeSettings>(loadStoredSettings);
+  const [settings, setSettings] = usePersistedState<PersistedThemeSettings>(
+    THEME_SETTINGS,
+    loadStoredSettings,
+    "[ThemeContext]: Error persisting theme settings",
+  );
   const systemColorScheme = useColorScheme();
-  const didMountRef = useRef(false);
-
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
-    try {
-      Storage.setItemSync(THEME_SETTINGS, JSON.stringify(settings));
-    } catch (error) {
-      console.error("[ThemeContext]: Error persisting theme settings", error);
-    }
-  }, [settings]);
 
   useEffect(() => {
     Appearance.setColorScheme(
@@ -178,29 +170,38 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
         : "light"
       : settings.mode;
 
-  const selectPreset = useCallback((presetId: string) => {
-    setSettings((previous) => ({ ...previous, presetId }));
-  }, []);
+  const selectPreset = useCallback(
+    (presetId: string) => {
+      setSettings((previous) => ({ ...previous, presetId }));
+    },
+    [setSettings],
+  );
 
-  const setMode = useCallback((mode: ThemeMode) => {
-    setSettings((previous) => ({ ...previous, mode }));
-  }, []);
+  const setMode = useCallback(
+    (mode: ThemeMode) => {
+      setSettings((previous) => ({ ...previous, mode }));
+    },
+    [setSettings],
+  );
 
-  const upsertCustomPalette = useCallback((nextPalette: CustomPalette) => {
-    setSettings((previous) => {
-      const exists = previous.customPalettes.some(
-        (existing) => existing.id === nextPalette.id,
-      );
-      return {
-        ...previous,
-        customPalettes: exists
-          ? previous.customPalettes.map((existing) =>
-              existing.id === nextPalette.id ? nextPalette : existing,
-            )
-          : [...previous.customPalettes, nextPalette],
-      };
-    });
-  }, []);
+  const upsertCustomPalette = useCallback(
+    (nextPalette: CustomPalette) => {
+      setSettings((previous) => {
+        const exists = previous.customPalettes.some(
+          (existing) => existing.id === nextPalette.id,
+        );
+        return {
+          ...previous,
+          customPalettes: exists
+            ? previous.customPalettes.map((existing) =>
+                existing.id === nextPalette.id ? nextPalette : existing,
+              )
+            : [...previous.customPalettes, nextPalette],
+        };
+      });
+    },
+    [setSettings],
+  );
 
   const value = useMemo<ThemeContextType>(() => {
     const palette = resolvePalette(

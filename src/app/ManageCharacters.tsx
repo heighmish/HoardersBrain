@@ -16,6 +16,7 @@ import { useActiveCharacters } from "@/hooks/useActiveCharacters";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { returnToInventory } from "@/utils/navigation";
 import { router } from "expo-router";
 import { ReactNode, useMemo, useReducer, useState } from "react";
 import { Keyboard, Platform, View } from "react-native";
@@ -43,11 +44,15 @@ type ManageUiAction =
   | { type: "RESET_ACTION" }
   | { type: "AFTER_DELETE"; nextExpandedId: number | null };
 
-const initialUiState: ManageUiState = {
-  expandedSelection: { kind: "default" },
+const IDLE_ACTION = {
   mode: "none",
   renameInput: "",
   deleteConfirmText: "",
+} as const;
+
+const initialUiState: ManageUiState = {
+  expandedSelection: { kind: "default" },
+  ...IDLE_ACTION,
 };
 
 const manageUiReducer = (
@@ -61,9 +66,7 @@ const manageUiReducer = (
           kind: "explicit",
           characterId: action.isExpanded ? null : action.characterId,
         },
-        mode: "none",
-        renameInput: "",
-        deleteConfirmText: "",
+        ...IDLE_ACTION,
       };
     case "START_RENAME":
       return {
@@ -92,9 +95,7 @@ const manageUiReducer = (
     case "RESET_ACTION":
       return {
         ...state,
-        mode: "none",
-        renameInput: "",
-        deleteConfirmText: "",
+        ...IDLE_ACTION,
       };
     case "AFTER_DELETE":
       return {
@@ -102,9 +103,7 @@ const manageUiReducer = (
           kind: "explicit",
           characterId: action.nextExpandedId,
         },
-        mode: "none",
-        renameInput: "",
-        deleteConfirmText: "",
+        ...IDLE_ACTION,
       };
   }
 };
@@ -140,8 +139,10 @@ const ManageCharacters = () => {
 
   const busy = leaving || renameAction.submitting || deleteAction.submitting;
 
-  const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace("/(tabs)");
+  const clearActionErrors = () => {
+    renameAction.clearError();
+    deleteAction.clearError();
+  };
 
   const saveRename = (target: Character) => {
     const trimmed = ui.renameInput.trim();
@@ -196,7 +197,7 @@ const ManageCharacters = () => {
         kind="message"
         message="Failed to load characters"
         actionLabel="Back"
-        onAction={goBack}
+        onAction={returnToInventory}
       />
     );
   } else if (leaving) {
@@ -209,7 +210,7 @@ const ManageCharacters = () => {
         kind="message"
         message="No characters"
         actionLabel="Back"
-        onAction={goBack}
+        onAction={returnToInventory}
       />
     );
   } else {
@@ -244,8 +245,7 @@ const ManageCharacters = () => {
                       if (busy) {
                         return;
                       }
-                      renameAction.clearError();
-                      deleteAction.clearError();
+                      clearActionErrors();
                       dispatch({
                         type: "TOGGLE_CHARACTER",
                         characterId: item.character_id,
@@ -286,8 +286,7 @@ const ManageCharacters = () => {
                             testID="rename-character-button"
                             disabled={busy}
                             onPress={() => {
-                              renameAction.clearError();
-                              deleteAction.clearError();
+                              clearActionErrors();
                               dispatch({
                                 type: "START_RENAME",
                                 characterId: item.character_id,
@@ -303,8 +302,7 @@ const ManageCharacters = () => {
                             testID="delete-character-button"
                             disabled={busy}
                             onPress={() => {
-                              renameAction.clearError();
-                              deleteAction.clearError();
+                              clearActionErrors();
                               dispatch({
                                 type: "START_DELETE",
                                 characterId: item.character_id,

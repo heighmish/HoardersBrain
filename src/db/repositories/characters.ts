@@ -1,15 +1,19 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
+import { Character, charactersTable } from "@/db/schema";
+import { insertDefaultContainerInTx } from "./containers";
 import {
-  Character,
-  charactersTable,
-  ledgerTable,
-  storageLocationsTable,
-} from "@/db/schema";
-import { DEFAULT_CONTAINER_NAME } from "./containers";
-import { trimmedNoteOrNull } from "./ledger";
+  formatNoteSuffix,
+  insertLedgerEntryInTransaction,
+  trimmedNoteOrNull,
+} from "./ledger";
 import { seedDefaultTagsInTransaction } from "./tags";
-import { formatPurseSummary, purseToCopper } from "@/utils/currency";
+import { requireActiveCharacterInTx } from "./txHelpers";
+import {
+  formatPurseSummary,
+  purseToCopper,
+  toCoinPurse,
+} from "@/utils/currency";
 import { formatSignedCopper } from "@/utils/ledger";
 import { NonNegativeInt, PositiveInt } from "@/utils/numbers";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -71,19 +75,7 @@ export const createCharacterWithDefaultContainer = async (
       .returning()
       .get();
 
-    tx.insert(storageLocationsTable)
-      .values({
-        character_id: created.character_id,
-        name: DEFAULT_CONTAINER_NAME,
-        description: null,
-        weight: 0,
-        is_fixed_weight: false,
-        carrying: true,
-        rarity: "Common",
-        properties: null,
-      })
-      .run();
-
+    insertDefaultContainerInTx(tx, created.character_id);
     seedDefaultTagsInTransaction(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
@@ -127,19 +119,7 @@ export const updateCharacterCurrency = async (
   note?: string,
 ): Promise<void> => {
   await db.transaction((tx) => {
-    const previous = tx
-      .select()
-      .from(charactersTable)
-      .where(
-        and(
-          eq(charactersTable.character_id, characterId),
-          isNull(charactersTable.deleted_at),
-        ),
-      )
-      .get();
-    if (previous === undefined) {
-      throw new Error("Character not found");
-    }
+    const previous = requireActiveCharacterInTx(tx, characterId);
 
     const changed =
       previous.platinum !== values.platinum ||
@@ -156,30 +136,22 @@ export const updateCharacterCurrency = async (
       .run();
 
     const copperDelta =
-      purseToCopper(values) -
-      purseToCopper({
-        platinum: previous.platinum,
-        gold: previous.gold,
-        silver: previous.silver,
-        copper: previous.copper,
-      });
+      purseToCopper(toCoinPurse(values)) -
+      purseToCopper(toCoinPurse(previous));
     const normalizedNote = trimmedNoteOrNull(note);
-    const noteSuffix = normalizedNote === null ? "" : ` — ${normalizedNote}`;
     const summary =
       copperDelta !== 0
         ? formatSignedCopper(copperDelta)
         : formatPurseSummary(values);
 
-    tx.insert(ledgerTable)
-      .values({
-        character_id: characterId,
-        kind: "currency",
-        event_type: "currency_adjusted",
-        copper_delta: copperDelta,
-        note: normalizedNote,
-        message: `Adjusted purse (${summary})${noteSuffix}`,
-      })
-      .run();
+    insertLedgerEntryInTransaction(tx, {
+      character_id: characterId,
+      kind: "currency",
+      event_type: "currency_adjusted",
+      copper_delta: copperDelta,
+      note: normalizedNote,
+      message: `Adjusted purse (${summary})${formatNoteSuffix(normalizedNote)}`,
+    });
   });
 };
 

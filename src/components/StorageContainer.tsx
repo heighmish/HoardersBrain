@@ -46,6 +46,27 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   }
   metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
 
+  const metricHeaders = [
+    {
+      key: "qty",
+      visible: prefs.showQuantity,
+      width: colWidths.qty,
+      label: "Qty",
+    },
+    {
+      key: "weight",
+      visible: prefs.showWeight,
+      width: colWidths.weight,
+      label: "Weight",
+    },
+    {
+      key: "value",
+      visible: prefs.showValue,
+      width: colWidths.value,
+      label: "Value",
+    },
+  ];
+
   const isStandaloneCard = isCollapsed || itemCount === 0;
 
   const renderHeaderBody = () => {
@@ -80,48 +101,23 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
         >
           Name
         </ThemedText>
-        {prefs.showQuantity ? (
-          <ThemedText
-            variant="caption"
-            numberOfLines={1}
-            style={{
-              width: colWidths.qty,
-              textAlign: "right",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
-            }}
-          >
-            Qty
-          </ThemedText>
-        ) : null}
-        {prefs.showWeight ? (
-          <ThemedText
-            variant="caption"
-            numberOfLines={1}
-            style={{
-              width: colWidths.weight,
-              textAlign: "right",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
-            }}
-          >
-            Weight
-          </ThemedText>
-        ) : null}
-        {prefs.showValue ? (
-          <ThemedText
-            variant="caption"
-            numberOfLines={1}
-            style={{
-              width: colWidths.value,
-              textAlign: "right",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
-            }}
-          >
-            Value
-          </ThemedText>
-        ) : null}
+        {metricHeaders.map((header) =>
+          header.visible ? (
+            <ThemedText
+              key={header.key}
+              variant="caption"
+              numberOfLines={1}
+              style={{
+                width: header.width,
+                textAlign: "right",
+                textTransform: "uppercase",
+                letterSpacing: 0.5,
+              }}
+            >
+              {header.label}
+            </ThemedText>
+          ) : null,
+        )}
       </View>
     );
   };

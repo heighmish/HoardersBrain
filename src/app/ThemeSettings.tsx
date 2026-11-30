@@ -1,5 +1,6 @@
 import { AntDesign } from "@expo/vector-icons";
 import AppHeader from "@/components/Basic/AppHeader";
+import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import {
   PaletteSemantics,
   ThemeMode,
@@ -24,7 +25,7 @@ const SWATCH_KEYS: readonly (keyof PaletteSemantics)[] = [
 ];
 
 const modeLabel = (mode: ThemeMode): string =>
-  mode === "system" ? "System" : mode === "light" ? "Light" : "Dark";
+  THEME_MODE_OPTIONS.find((option) => option.value === mode)?.label ?? mode;
 
 const SwatchStrip = ({ palette }: { palette: PaletteSemantics }) => {
   const theme = useTheme();
@@ -47,16 +48,7 @@ const SwatchStrip = ({ palette }: { palette: PaletteSemantics }) => {
 
 const ThemeSettings = () => {
   const theme = useTheme();
-  const { presetId, presetName, mode, selectPreset, setMode } = useTheme();
-
-  const sectionLabel = (text: string) => (
-    <ThemedText
-      variant="caption"
-      style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-    >
-      {text}
-    </ThemedText>
-  );
+  const { presetId, presetName, mode, selectPreset, setMode } = theme;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -76,7 +68,7 @@ const ThemeSettings = () => {
       </View>
 
       <View style={{ gap: theme.spacing.sm }}>
-        {sectionLabel("Mode")}
+        <SectionLabel label="Mode" />
         <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
           {THEME_MODE_OPTIONS.map(({ value, label }) => {
             const selected = mode === value;
@@ -118,7 +110,7 @@ const ThemeSettings = () => {
       </View>
 
       <View style={{ gap: theme.spacing.sm }}>
-        {sectionLabel("Presets")}
+        <SectionLabel label="Presets" />
         {themePresets.map((preset) => {
           const selected = presetId === preset.id;
           return (

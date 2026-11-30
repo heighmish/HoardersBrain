@@ -1,19 +1,21 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import Badge from "@/components/Basic/Badge";
+import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
   DisclosureCard,
   DisclosureRow,
   SectionLabel,
+  SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import CoinInput from "@/components/CoinInput";
 import Input from "@/components/Basic/Input";
-import NumericInput from "@/components/Basic/NumericInput";
+import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import ThemedText from "@/components/Basic/ThemedText";
 import PursePreview from "@/components/PursePreview";
 import RarityPicker from "@/components/RarityPicker";
+import TagPicker from "@/components/TagPicker";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { createItem, ItemAcquisition } from "@/db/repositories";
 import { Item } from "@/db/schema";
@@ -27,20 +29,20 @@ import {
   amountToCopper,
   CoinDenomination,
   formatPurseSummary,
+  toCoinPurse,
 } from "@/utils/currency";
+import { returnToInventory } from "@/utils/navigation";
 import {
   NonNegativeNumber,
   parseClampedPositiveInt,
   parseNonNegative,
   parseOptionalNonNegative,
-  stepDecimalText,
-  stepIntText,
   ZERO,
 } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Keyboard, Pressable, Switch, View } from "react-native";
+import { Keyboard, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ItemInput = Omit<
@@ -66,9 +68,6 @@ const ACQUISITION_OPTIONS: readonly {
   { id: "found", label: "Found" },
   { id: "bought", label: "Bought" },
 ];
-
-const returnToInventory = () =>
-  router.canGoBack() ? router.back() : router.replace("/(tabs)");
 
 const CreateItemForm = () => {
   const character = useSelectedCharacter();
@@ -130,14 +129,6 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
   const visibleSelectedTagIds = selectedTagIds.filter((id) =>
     activeTagIds.has(id),
   );
-  const childrenByParent = new Map<number, typeof allTags>();
-  for (const tag of allTags) {
-    if (tag.parent_tag_id !== null && activeTagIds.has(tag.parent_tag_id)) {
-      const existing = childrenByParent.get(tag.parent_tag_id) ?? [];
-      existing.push(tag);
-      childrenByParent.set(tag.parent_tag_id, existing);
-    }
-  }
 
   const containers = useCharacterContainers(characterId);
   const containerList = containers.data;
@@ -150,28 +141,13 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
   const containerId = selectedContainerId ?? defaultContainerId;
 
   const purse =
-    characterQuery.status === "ready"
-      ? {
-          platinum: characterQuery.data.platinum,
-          gold: characterQuery.data.gold,
-          silver: characterQuery.data.silver,
-          copper: characterQuery.data.copper,
-        }
-      : null;
+    characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
 
   const parsedPaidAmount = parseNonNegative(paidAmountText);
   const paidCopper = amountToCopper(parsedPaidAmount, paidCurrency);
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     setExpanded((prev) => (prev === section ? null : section));
-  };
-
-  const adjustWeight = (delta: number) => {
-    setWeightText((current) => stepDecimalText(current, delta));
-  };
-
-  const adjustQuantity = (delta: number) => {
-    setQuantityText((current) => stepIntText(current, delta, { min: 1 }));
   };
 
   const toggleTag = (tagId: number) => {
@@ -255,6 +231,25 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
     ACQUISITION_OPTIONS.find((option) => option.id === acquisitionKind)
       ?.label ?? "None";
 
+  const chipRow = {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: theme.spacing.xs,
+  } as const;
+
+  const expandedBody = {
+    paddingHorizontal: theme.spacing.md,
+    paddingBottom: theme.spacing.md,
+  } as const;
+
+  const expandedBodyWithGap = {
+    ...expandedBody,
+    gap: theme.spacing.sm,
+  } as const;
+
+  const unitChipColor = (selected: boolean) =>
+    selected ? theme.colors.accent : theme.colors.border;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <AppHeader title="New item" />
@@ -287,114 +282,46 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
           />
         </View>
 
-        <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-          <View style={{ flex: 1, gap: theme.spacing.xs }}>
-            <SectionLabel label="Quantity" />
-            <NumericInput
-              keyboardType="number-pad"
-              value={quantityText}
-              testID="item-quantity-input"
-              onChangeText={setQuantityText}
-              buttonDecrement={() => adjustQuantity(-1)}
-              buttonIncrement={() => adjustQuantity(1)}
-            />
-          </View>
-          {weightTracking ? (
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
-              <SectionLabel label="Weight" />
-              <NumericInput
-                value={weightText}
-                testID="item-weight-input"
-                onChangeText={setWeightText}
-                buttonDecrement={() => adjustWeight(-0.5)}
-                buttonIncrement={() => adjustWeight(0.5)}
-              />
-            </View>
-          ) : null}
-        </View>
+        <ItemQuantityWeightRow
+          quantityText={quantityText}
+          onChangeQuantityText={setQuantityText}
+          weightText={weightText}
+          onChangeWeightText={setWeightText}
+          showWeight={weightTracking}
+        />
 
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Container" />
           {containerList.length === 0 ? (
             <ThemedText variant="subhead">No containers</ThemedText>
           ) : (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: theme.spacing.xs,
-              }}
-            >
-              {containerList.map((container) => (
-                <Pressable
-                  onPress={() =>
-                    setSelectedContainerId(container.storage_location_id)
-                  }
-                  key={`item-container-${container.storage_location_id}`}
-                  accessibilityRole="button"
-                  accessibilityState={{
-                    selected: containerId === container.storage_location_id,
-                  }}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
-                  testID={`item-container-${container.storage_location_id}`}
-                >
-                  <Badge
-                    text={container.name}
-                    color={
-                      containerId === container.storage_location_id
-                        ? theme.colors.accent
-                        : theme.colors.border
+            <View style={chipRow}>
+              {containerList.map((container) => {
+                const selected = containerId === container.storage_location_id;
+                return (
+                  <BadgeChip
+                    key={`item-container-${container.storage_location_id}`}
+                    label={container.name}
+                    onPress={() =>
+                      setSelectedContainerId(container.storage_location_id)
                     }
-                    filled={containerId === container.storage_location_id}
+                    selected={selected}
+                    color={unitChipColor(selected)}
+                    testID={`item-container-${container.storage_location_id}`}
                   />
-                </Pressable>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>
 
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Tags" />
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: theme.spacing.xs,
-            }}
-          >
-            {allTags.map((tag) => {
-              const children = childrenByParent.get(tag.tag_id) ?? [];
-              const childSelected = children.some((child) =>
-                visibleSelectedTagIds.includes(child.tag_id),
-              );
-              const selected = visibleSelectedTagIds.includes(tag.tag_id);
-
-              return (
-                <Pressable
-                  key={`item-tag-${tag.tag_id}`}
-                  onPress={() => toggleTag(tag.tag_id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: selected || childSelected }}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
-                  testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
-                >
-                  <Badge
-                    text={tag.name}
-                    color={
-                      selected || childSelected
-                        ? theme.colors.accent
-                        : theme.colors.border
-                    }
-                    filled={selected}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
+          <TagPicker
+            tags={allTags}
+            selectedTagIds={selectedTagIds}
+            onToggle={toggleTag}
+          />
         </View>
 
         <View style={{ gap: theme.spacing.xs }}>
@@ -409,12 +336,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
               testID="item-value-row"
             />
             {expanded === "value" ? (
-              <View
-                style={{
-                  paddingHorizontal: theme.spacing.md,
-                  paddingBottom: theme.spacing.md,
-                }}
-              >
+              <View style={expandedBody}>
                 <CoinInput
                   amountText={valueText}
                   onChangeAmountText={setValueText}
@@ -436,54 +358,31 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
               testID="item-acquisition-row"
             />
             {expanded === "acquisition" ? (
-              <View
-                style={{
-                  paddingHorizontal: theme.spacing.md,
-                  paddingBottom: theme.spacing.md,
-                  gap: theme.spacing.sm,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: theme.spacing.xs,
-                  }}
-                >
-                  {ACQUISITION_OPTIONS.map((option) => (
-                    <Pressable
-                      key={`acquisition-${option.id}`}
-                      onPress={() => {
-                        setAcquisitionKind(option.id);
-                        if (
-                          option.id === "bought" &&
-                          paidAmountText.trim().length === 0 &&
-                          valueText.trim().length > 0
-                        ) {
-                          setPaidAmountText(valueText.trim());
-                          setPaidCurrency(valueCurrency);
-                        }
-                      }}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected: acquisitionKind === option.id,
-                      }}
-                      style={({ pressed }) => ({
-                        opacity: pressed ? theme.opacity.pressed : 1,
-                      })}
-                      testID={`item-acquisition-${option.id}`}
-                    >
-                      <Badge
-                        text={option.label}
-                        color={
-                          acquisitionKind === option.id
-                            ? theme.colors.accent
-                            : theme.colors.border
-                        }
-                        filled={acquisitionKind === option.id}
+              <View style={expandedBodyWithGap}>
+                <View style={chipRow}>
+                  {ACQUISITION_OPTIONS.map((option) => {
+                    const selected = acquisitionKind === option.id;
+                    return (
+                      <BadgeChip
+                        key={`acquisition-${option.id}`}
+                        label={option.label}
+                        onPress={() => {
+                          setAcquisitionKind(option.id);
+                          if (
+                            option.id === "bought" &&
+                            paidAmountText.trim().length === 0 &&
+                            valueText.trim().length > 0
+                          ) {
+                            setPaidAmountText(valueText.trim());
+                            setPaidCurrency(valueCurrency);
+                          }
+                        }}
+                        selected={selected}
+                        color={unitChipColor(selected)}
+                        testID={`item-acquisition-${option.id}`}
                       />
-                    </Pressable>
-                  ))}
+                    );
+                  })}
                 </View>
 
                 {acquisitionKind === "bought" ? (
@@ -505,41 +404,16 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                       </ThemedText>
                     ) : null}
                     {paidCopper > 0 ? (
-                      <Pressable
-                        style={({ pressed }) => ({
-                          flexDirection: "row",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: theme.spacing.md,
-                          opacity: pressed ? theme.opacity.pressed : 1,
-                        })}
-                        accessibilityRole="switch"
-                        accessibilityState={{
-                          checked: shouldDeductFromPurse,
-                        }}
-                        onPress={() =>
-                          setShouldDeductFromPurse(!shouldDeductFromPurse)
-                        }
+                      <SwitchRow
+                        label="Deduct from purse"
+                        description="Turn off if another party member paid"
+                        value={shouldDeductFromPurse}
+                        onValueChange={setShouldDeductFromPurse}
+                        paddingHorizontal={0}
+                        paddingVertical={0}
+                        switchAccessible={false}
                         testID="item-deduct-purse-toggle"
-                      >
-                        <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                          <ThemedText variant="body">
-                            Deduct from purse
-                          </ThemedText>
-                          <ThemedText variant="caption">
-                            Turn off if another party member paid
-                          </ThemedText>
-                        </View>
-                        <Switch
-                          accessible={false}
-                          value={shouldDeductFromPurse}
-                          onValueChange={setShouldDeductFromPurse}
-                          trackColor={{
-                            false: theme.colors.border,
-                            true: theme.colors.accent,
-                          }}
-                        />
-                      </Pressable>
+                      />
                     ) : null}
                     {shouldDeductFromPurse && purse !== null ? (
                       <PursePreview
@@ -585,12 +459,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
               testID="item-rarity-row"
             />
             {expanded === "rarity" ? (
-              <View
-                style={{
-                  paddingHorizontal: theme.spacing.md,
-                  paddingBottom: theme.spacing.md,
-                }}
-              >
+              <View style={expandedBody}>
                 <RarityPicker
                   value={itemInput.rarity}
                   onChange={(rarity) =>

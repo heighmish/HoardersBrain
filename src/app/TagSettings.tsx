@@ -1,6 +1,12 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import Badge from "@/components/Basic/Badge";
+import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
+import {
+  CardDivider,
+  DisclosureCard,
+  SectionLabel,
+  SwitchRow,
+} from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -10,13 +16,12 @@ import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  Switch,
   View,
 } from "react-native";
 
@@ -33,6 +38,11 @@ const TagSettings = () => {
 
   const createAction = useAsyncAction();
   const deleteAction = useAsyncAction();
+
+  const tagById = useMemo(
+    () => new Map(allTags.map((tag) => [tag.tag_id, tag])),
+    [allTags],
+  );
 
   const globalTags = allTags.filter((tag) => tag.character_id === null);
   const characterTags = allTags.filter((tag) => tag.character_id !== null);
@@ -71,80 +81,57 @@ const TagSettings = () => {
     }, "Failed to delete tag.");
   };
 
-  const sectionLabel = (label: string) => (
-    <ThemedText
-      variant="caption"
-      style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-    >
-      {label}
-    </ThemedText>
-  );
-
-  const renderTagList = (tags: typeof allTags) => {
-    const byId = new Map(allTags.map((tag) => [tag.tag_id, tag]));
-    return (
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-          borderWidth: 1,
-          borderRadius: theme.radius.md,
-          borderCurve: "continuous",
-          overflow: "hidden",
-        }}
-      >
-        {tags.map((tag, index) => {
-          const parent =
-            tag.parent_tag_id === null ? undefined : byId.get(tag.parent_tag_id);
-          return (
-            <View key={tag.tag_id}>
-              {index > 0 ? (
-                <View
-                  style={{ height: 1, backgroundColor: theme.colors.border }}
-                />
-              ) : null}
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingHorizontal: theme.spacing.md,
-                  paddingVertical: theme.spacing.sm,
-                  gap: theme.spacing.sm,
-                }}
-              >
-                <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                  <ThemedText variant="body">{tag.name}</ThemedText>
-                  {parent !== undefined ? (
-                    <ThemedText variant="caption">
-                      Under {parent.name}
-                    </ThemedText>
-                  ) : null}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete ${tag.name}`}
-                  disabled={deleteAction.submitting}
-                  onPress={() => handleDelete(tag.tag_id)}
-                  style={({ pressed }) => ({
-                    padding: theme.spacing.sm,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                  testID={`delete-tag-${tag.tag_id}`}
-                >
-                  <AntDesign
-                    name="close"
-                    size={16}
-                    color={theme.colors.textMuted}
-                  />
-                </Pressable>
+  const renderTagList = (tags: typeof allTags) => (
+    <DisclosureCard>
+      {tags.map((tag, index) => {
+        const parent =
+          tag.parent_tag_id === null
+            ? undefined
+            : tagById.get(tag.parent_tag_id);
+        return (
+          <View key={tag.tag_id}>
+            {index > 0 ? <CardDivider /> : null}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: theme.spacing.md,
+                paddingVertical: theme.spacing.sm,
+                gap: theme.spacing.sm,
+              }}
+            >
+              <View style={{ flex: 1, gap: theme.spacing.xs }}>
+                <ThemedText variant="body">{tag.name}</ThemedText>
+                {parent !== undefined ? (
+                  <ThemedText variant="caption">
+                    Under {parent.name}
+                  </ThemedText>
+                ) : null}
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${tag.name}`}
+                disabled={deleteAction.submitting}
+                onPress={() => handleDelete(tag.tag_id)}
+                style={({ pressed }) => ({
+                  padding: theme.spacing.sm,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+                testID={`delete-tag-${tag.tag_id}`}
+              >
+                <AntDesign
+                  name="close"
+                  size={16}
+                  color={theme.colors.textMuted}
+                />
+              </Pressable>
             </View>
-          );
-        })}
-      </View>
-    );
-  };
+          </View>
+        );
+      })}
+    </DisclosureCard>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -162,7 +149,7 @@ const TagSettings = () => {
           }}
         >
           <View style={{ gap: theme.spacing.sm }}>
-            {sectionLabel("New tag")}
+            <SectionLabel label="New tag" />
             <Input
               placeholder="Tag name"
               value={name}
@@ -170,80 +157,29 @@ const TagSettings = () => {
               testID="tag-settings-name-input"
             />
 
-            <View
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                borderRadius: theme.radius.md,
-                borderCurve: "continuous",
-                overflow: "hidden",
-              }}
-            >
-              <Pressable
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: theme.spacing.md,
-                  padding: theme.spacing.md,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: isGlobal }}
-                onPress={() => setIsGlobal((prev) => !prev)}
-              >
-                <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                  <ThemedText variant="body">Global tag</ThemedText>
-                  <ThemedText variant="caption">
-                    Available across all characters
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={isGlobal}
-                  onValueChange={setIsGlobal}
-                  trackColor={{
-                    false: theme.colors.border,
-                    true: theme.colors.accent,
-                  }}
-                  testID="tag-global-toggle"
-                />
-              </Pressable>
-
-              <View
-                style={{ height: 1, backgroundColor: theme.colors.border }}
+            <DisclosureCard>
+              <SwitchRow
+                label="Global tag"
+                description="Available across all characters"
+                value={isGlobal}
+                onValueChange={setIsGlobal}
+                paddingHorizontal={theme.spacing.md}
+                paddingVertical={theme.spacing.md}
+                switchTestID="tag-global-toggle"
               />
 
-              <Pressable
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: theme.spacing.md,
-                  padding: theme.spacing.md,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: isUsable }}
-                onPress={() => setIsUsable((prev) => !prev)}
-              >
-                <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                  <ThemedText variant="body">Usable</ThemedText>
-                  <ThemedText variant="caption">
-                    Items with this tag can be consumed
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={isUsable}
-                  onValueChange={setIsUsable}
-                  trackColor={{
-                    false: theme.colors.border,
-                    true: theme.colors.accent,
-                  }}
-                  testID="tag-usable-toggle"
-                />
-              </Pressable>
-            </View>
+              <CardDivider />
+
+              <SwitchRow
+                label="Usable"
+                description="Items with this tag can be consumed"
+                value={isUsable}
+                onValueChange={setIsUsable}
+                paddingHorizontal={theme.spacing.md}
+                paddingVertical={theme.spacing.md}
+                switchTestID="tag-usable-toggle"
+              />
+            </DisclosureCard>
 
             {parentCandidates.length > 0 ? (
               <View style={{ gap: theme.spacing.xs }}>
@@ -260,25 +196,17 @@ const TagSettings = () => {
                   {parentCandidates.map((candidate) => {
                     const selected = effectiveParentId === candidate.tag_id;
                     return (
-                      <Pressable
+                      <BadgeChip
                         key={`parent-${candidate.tag_id}`}
+                        label={candidate.name}
                         onPress={() =>
                           setParentTagId(selected ? null : candidate.tag_id)
                         }
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        style={({ pressed }) => ({
-                          opacity: pressed ? 0.7 : 1,
-                        })}
-                      >
-                        <Badge
-                          text={candidate.name}
-                          color={
-                            selected ? theme.colors.accent : theme.colors.border
-                          }
-                          filled={selected}
-                        />
-                      </Pressable>
+                        selected={selected}
+                        color={
+                          selected ? theme.colors.accent : theme.colors.border
+                        }
+                      />
                     );
                   })}
                 </View>
@@ -306,13 +234,13 @@ const TagSettings = () => {
 
           {globalTags.length > 0 ? (
             <View style={{ gap: theme.spacing.xs }}>
-              {sectionLabel("Global tags")}
+              <SectionLabel label="Global tags" />
               {renderTagList(globalTags)}
             </View>
           ) : null}
 
           <View style={{ gap: theme.spacing.xs }}>
-            {sectionLabel("Active character tags")}
+            <SectionLabel label="Active character tags" />
             {characterTags.length === 0 ? (
               <ThemedText variant="subhead">No character tags</ThemedText>
             ) : (

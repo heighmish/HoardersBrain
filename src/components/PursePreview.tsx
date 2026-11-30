@@ -1,4 +1,4 @@
-import Badge from "@/components/Basic/Badge";
+import { BadgeChip } from "@/components/Basic/Badge";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -12,9 +12,9 @@ import {
 } from "@/utils/currency";
 import { formatDecimal, parseNonNegative } from "@/utils/numbers";
 import React from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-export interface PursePreviewProps {
+interface PursePreviewProps {
   purse: CoinPurse;
   direction: "spend" | "receive";
   amountText: string;
@@ -84,36 +84,22 @@ const PursePreview: React.FC<PursePreviewProps> = ({
           }}
         >
           {skipPurse !== undefined ? (
-            <Pressable
+            <BadgeChip
+              label="Don't deduct"
               onPress={skipPurse}
-              accessibilityRole="button"
-              style={({ pressed }) => ({
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-            >
-              <Badge
-                text="Don't deduct"
-                color={theme.colors.accent}
-                filled={false}
-              />
-            </Pressable>
+              filled={false}
+              color={theme.colors.accent}
+            />
           ) : null}
           {showUseAvailable ? (
-            <Pressable
+            <BadgeChip
+              label="Use available"
               onPress={() =>
                 useAvailable(formatDecimal(availableCopper / 100), "gp")
               }
-              accessibilityRole="button"
-              style={({ pressed }) => ({
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-            >
-              <Badge
-                text="Use available"
-                color={theme.colors.accent}
-                filled={false}
-              />
-            </Pressable>
+              filled={false}
+              color={theme.colors.accent}
+            />
           ) : null}
         </View>
       ) : null}

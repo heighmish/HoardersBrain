@@ -1,4 +1,4 @@
-import Badge from "@/components/Basic/Badge";
+import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import Input, { type InputRef } from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
@@ -44,26 +44,29 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type CurrencyMode = "spend" | "receive" | "edit";
 
+type TransactionDirection = Exclude<CurrencyMode, "edit">;
+
+interface CoinTxDraft {
+  amountText: string;
+  currency: CoinDenomination;
+  note: string;
+}
+
 interface CurrencySheetState {
   mode: CurrencyMode;
-  spendAmountText: string;
-  spendCurrency: CoinDenomination;
-  spendNote: string;
-  receiveAmountText: string;
-  receiveCurrency: CoinDenomination;
-  receiveNote: string;
+  spend: CoinTxDraft;
+  receive: CoinTxDraft;
   editDraft: Record<CoinDenomination, string>;
   editNote: string;
 }
 
 type CurrencySheetAction =
   | { type: "SET_MODE"; value: CurrencyMode }
-  | { type: "SET_SPEND_AMOUNT"; value: string }
-  | { type: "SET_SPEND_CURRENCY"; value: CoinDenomination }
-  | { type: "SET_SPEND_NOTE"; value: string }
-  | { type: "SET_RECEIVE_AMOUNT"; value: string }
-  | { type: "SET_RECEIVE_CURRENCY"; value: CoinDenomination }
-  | { type: "SET_RECEIVE_NOTE"; value: string }
+  | {
+      type: "SET_TRANSACTION";
+      direction: TransactionDirection;
+      patch: Partial<CoinTxDraft>;
+    }
   | {
       type: "SET_EDIT_COIN";
       currency: CoinDenomination;
@@ -81,6 +84,29 @@ const MODE_OPTIONS: readonly {
   { id: "edit", label: "Edit", testID: "currency-mode-edit" },
 ];
 
+const TRANSACTION_COPY: Record<
+  TransactionDirection,
+  {
+    previewLabel: string;
+    notePlaceholder: string;
+    actionVerb: string;
+    failureMessage: string;
+  }
+> = {
+  spend: {
+    previewLabel: "After spending",
+    notePlaceholder: "Reason / service (optional)",
+    actionVerb: "Spend",
+    failureMessage: "Failed to spend currency.",
+  },
+  receive: {
+    previewLabel: "After receiving",
+    notePlaceholder: "Source (optional)",
+    actionVerb: "Receive",
+    failureMessage: "Failed to receive currency.",
+  },
+};
+
 const EDIT_COIN_ROWS: readonly (readonly {
   unit: CoinDenomination;
   key: keyof CoinPurse;
@@ -95,6 +121,16 @@ const EDIT_COIN_ROWS: readonly (readonly {
     { unit: "cp", key: "copper", label: "Copper" },
   ],
 ];
+
+type Theme = ReturnType<typeof useTheme>;
+
+/** Shared field shell for the sheet's amount and note inputs. */
+const sheetInputStyle = (theme: Theme) => ({
+  backgroundColor: theme.colors.background,
+  minHeight: theme.layout.touchMin,
+  paddingVertical: theme.spacing.xs,
+  textAlignVertical: "center" as const,
+});
 
 interface SheetCoinInputProps {
   amountText: string;
@@ -122,13 +158,7 @@ const SheetCoinInput: React.FC<SheetCoinInputProps> = ({
         value={amountText}
         onChangeText={onChangeAmountText}
         testID={`${testIdPrefix}-amount-input`}
-        style={{
-          backgroundColor: theme.colors.background,
-          minHeight: theme.layout.touchMin,
-          paddingVertical: theme.spacing.xs,
-          textAlignVertical: "center",
-          fontVariant: ["tabular-nums"],
-        }}
+        style={{ ...sheetInputStyle(theme), fontVariant: ["tabular-nums"] }}
       />
       <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
         {COIN_DENOMINATIONS.map((unit) => {
@@ -181,16 +211,18 @@ interface CurrencySheetInitial {
   copper: number;
 }
 
+const createDraft = (): CoinTxDraft => ({
+  amountText: "",
+  currency: "gp",
+  note: "",
+});
+
 const createInitialState = (
   initial: CurrencySheetInitial,
 ): CurrencySheetState => ({
   mode: "spend",
-  spendAmountText: "",
-  spendCurrency: "gp",
-  spendNote: "",
-  receiveAmountText: "",
-  receiveCurrency: "gp",
-  receiveNote: "",
+  spend: createDraft(),
+  receive: createDraft(),
   editDraft: {
     pp: String(toNonNegativeInt(initial.platinum)),
     gp: String(toNonNegativeInt(initial.gold)),
@@ -207,18 +239,16 @@ const currencyReducer = (
   switch (action.type) {
     case "SET_MODE":
       return { ...state, mode: action.value };
-    case "SET_SPEND_AMOUNT":
-      return { ...state, spendAmountText: action.value };
-    case "SET_SPEND_CURRENCY":
-      return { ...state, spendCurrency: action.value };
-    case "SET_SPEND_NOTE":
-      return { ...state, spendNote: action.value };
-    case "SET_RECEIVE_AMOUNT":
-      return { ...state, receiveAmountText: action.value };
-    case "SET_RECEIVE_CURRENCY":
-      return { ...state, receiveCurrency: action.value };
-    case "SET_RECEIVE_NOTE":
-      return { ...state, receiveNote: action.value };
+    case "SET_TRANSACTION": {
+      const nextDraft = {
+        ...state[action.direction],
+        ...action.patch,
+      };
+      return {
+        ...state,
+        [action.direction]: nextDraft,
+      };
+    }
     case "SET_EDIT_COIN":
       return {
         ...state,
@@ -300,19 +330,6 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     copper: initial.copper,
   };
 
-  const parsedSpendAmount = parseNonNegative(state.spendAmountText);
-  const parsedReceiveAmount = parseNonNegative(state.receiveAmountText);
-  const spendCopper = amountToCopper(parsedSpendAmount, state.spendCurrency);
-  const receiveCopper = amountToCopper(
-    parsedReceiveAmount,
-    state.receiveCurrency,
-  );
-  const spendPreview =
-    spendCopper > 0
-      ? deductFromPurse(purse, parsedSpendAmount, state.spendCurrency)
-      : null;
-  const spendInsufficient = spendPreview?.status === "insufficient";
-
   const editedPurse = {
     platinum: parseNonNegativeInt(state.editDraft.pp),
     gold: parseNonNegativeInt(state.editDraft.gp),
@@ -326,26 +343,29 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     editedPurse.copper !== purse.copper;
   const editCopperDelta = purseToCopper(editedPurse) - purseToCopper(purse);
 
-  const submitSpend = () => {
-    run(async () => {
-      await spendCharacterCurrency(db, characterId, {
-        amount: parsedSpendAmount,
-        denomination: state.spendCurrency,
-        note: state.spendNote,
-      });
-      router.back();
-    }, "Failed to spend currency.");
+  const updateTransaction = (
+    direction: TransactionDirection,
+    patch: Partial<CoinTxDraft>,
+  ) => {
+    dispatch({ type: "SET_TRANSACTION", direction, patch });
   };
 
-  const submitReceive = () => {
+  const submitTransaction = (direction: TransactionDirection) => {
+    const draft = state[direction];
+    const input = {
+      amount: parseNonNegative(draft.amountText),
+      denomination: draft.currency,
+      note: draft.note,
+    };
+
     run(async () => {
-      await receiveCharacterCurrency(db, characterId, {
-        amount: parsedReceiveAmount,
-        denomination: state.receiveCurrency,
-        note: state.receiveNote,
-      });
+      if (direction === "spend") {
+        await spendCharacterCurrency(db, characterId, input);
+      } else {
+        await receiveCharacterCurrency(db, characterId, input);
+      }
       router.back();
-    }, "Failed to receive currency.");
+    }, TRANSACTION_COPY[direction].failureMessage);
   };
 
   const submitEdit = () => {
@@ -361,6 +381,72 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
       );
       router.back();
     }, "Failed to update currency.");
+  };
+
+  const renderTransactionPanel = (direction: TransactionDirection) => {
+    const draft = state[direction];
+    const copy = TRANSACTION_COPY[direction];
+    const parsedAmount = parseNonNegative(draft.amountText);
+    const copper = amountToCopper(parsedAmount, draft.currency);
+    const insufficient =
+      direction === "spend" &&
+      copper > 0 &&
+      deductFromPurse(purse, parsedAmount, draft.currency).status ===
+        "insufficient";
+
+    return (
+      <View style={{ gap: theme.spacing.md }}>
+        <SheetCoinInput
+          amountText={draft.amountText}
+          onChangeAmountText={(value) =>
+            updateTransaction(direction, { amountText: value })
+          }
+          currency={draft.currency}
+          onChangeCurrency={(value) =>
+            updateTransaction(direction, { currency: value })
+          }
+          testIdPrefix={`currency-${direction}`}
+        />
+        <PursePreview
+          purse={purse}
+          direction={direction}
+          amountText={draft.amountText}
+          currency={draft.currency}
+          label={copy.previewLabel}
+          onUseAvailable={
+            direction === "spend"
+              ? (amount, nextCurrency) =>
+                  updateTransaction(direction, {
+                    amountText: amount,
+                    currency: nextCurrency,
+                  })
+              : undefined
+          }
+        />
+        <Input
+          placeholder={copy.notePlaceholder}
+          value={draft.note}
+          onChangeText={(text) => updateTransaction(direction, { note: text })}
+          testID={`currency-${direction}-note-input`}
+          style={sheetInputStyle(theme)}
+        />
+        <Button
+          title={
+            copper > 0
+              ? `${copy.actionVerb} ${formatCopperInDenomination(
+                  copper,
+                  draft.currency,
+                )}`
+              : copy.actionVerb
+          }
+          onPress={() => submitTransaction(direction)}
+          loading={submitting}
+          disabled={submitting || copper <= 0 || insufficient}
+          testID={`currency-${direction}-submit`}
+          fullWidth
+        />
+      </View>
+    );
   };
 
   const chipRow = {
@@ -394,133 +480,23 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         {MODE_OPTIONS.map((option) => {
           const selected = state.mode === option.id;
           return (
-            <Pressable
+            <BadgeChip
               key={option.id}
+              label={option.label}
               onPress={() => {
                 Keyboard.dismiss();
                 clearError();
                 dispatch({ type: "SET_MODE", value: option.id });
               }}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              style={({ pressed }) => ({
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
+              selected={selected}
+              color={selected ? theme.colors.accent : theme.colors.border}
               testID={option.testID}
-            >
-              <Badge
-                text={option.label}
-                color={selected ? theme.colors.accent : theme.colors.border}
-                filled={selected}
-              />
-            </Pressable>
+            />
           );
         })}
       </View>
 
-      {state.mode === "spend" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <SheetCoinInput
-            amountText={state.spendAmountText}
-            onChangeAmountText={(value) =>
-              dispatch({ type: "SET_SPEND_AMOUNT", value })
-            }
-            currency={state.spendCurrency}
-            onChangeCurrency={(value) =>
-              dispatch({ type: "SET_SPEND_CURRENCY", value })
-            }
-            testIdPrefix="currency-spend"
-          />
-          <PursePreview
-            purse={purse}
-            direction="spend"
-            amountText={state.spendAmountText}
-            currency={state.spendCurrency}
-            label="After spending"
-            onUseAvailable={(amount, nextCurrency) => {
-              dispatch({ type: "SET_SPEND_AMOUNT", value: amount });
-              dispatch({ type: "SET_SPEND_CURRENCY", value: nextCurrency });
-            }}
-          />
-          <Input
-            placeholder="Reason / service (optional)"
-            value={state.spendNote}
-            onChangeText={(text) =>
-              dispatch({ type: "SET_SPEND_NOTE", value: text })
-            }
-            testID="currency-spend-note-input"
-            style={{
-              backgroundColor: theme.colors.background,
-              minHeight: theme.layout.touchMin,
-              paddingVertical: theme.spacing.xs,
-              textAlignVertical: "center",
-            }}
-          />
-          <Button
-            title={
-              spendCopper > 0
-                ? `Spend ${formatCopperInDenomination(spendCopper, state.spendCurrency)}`
-                : "Spend"
-            }
-            onPress={submitSpend}
-            loading={submitting}
-            disabled={
-              submitting || spendCopper <= 0 || spendInsufficient === true
-            }
-            testID="currency-spend-submit"
-            fullWidth
-          />
-        </View>
-      ) : null}
-
-      {state.mode === "receive" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <SheetCoinInput
-            amountText={state.receiveAmountText}
-            onChangeAmountText={(value) =>
-              dispatch({ type: "SET_RECEIVE_AMOUNT", value })
-            }
-            currency={state.receiveCurrency}
-            onChangeCurrency={(value) =>
-              dispatch({ type: "SET_RECEIVE_CURRENCY", value })
-            }
-            testIdPrefix="currency-receive"
-          />
-          <PursePreview
-            purse={purse}
-            direction="receive"
-            amountText={state.receiveAmountText}
-            currency={state.receiveCurrency}
-            label="After receiving"
-          />
-          <Input
-            placeholder="Source (optional)"
-            value={state.receiveNote}
-            onChangeText={(text) =>
-              dispatch({ type: "SET_RECEIVE_NOTE", value: text })
-            }
-            testID="currency-receive-note-input"
-            style={{
-              backgroundColor: theme.colors.background,
-              minHeight: theme.layout.touchMin,
-              paddingVertical: theme.spacing.xs,
-              textAlignVertical: "center",
-            }}
-          />
-          <Button
-            title={
-              receiveCopper > 0
-                ? `Receive ${formatCopperInDenomination(receiveCopper, state.receiveCurrency)}`
-                : "Receive"
-            }
-            onPress={submitReceive}
-            loading={submitting}
-            disabled={submitting || receiveCopper <= 0}
-            testID="currency-receive-submit"
-            fullWidth
-          />
-        </View>
-      ) : null}
+      {state.mode !== "edit" ? renderTransactionPanel(state.mode) : null}
 
       {state.mode === "edit" ? (
         <View style={{ gap: theme.spacing.md }}>
@@ -625,12 +601,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
               dispatch({ type: "SET_EDIT_NOTE", value: text })
             }
             testID="currency-edit-note-input"
-            style={{
-              backgroundColor: theme.colors.background,
-              minHeight: theme.layout.touchMin,
-              paddingVertical: theme.spacing.xs,
-              textAlignVertical: "center",
-            }}
+            style={sheetInputStyle(theme)}
           />
           <Button
             title="Save"
