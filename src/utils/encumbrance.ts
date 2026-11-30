@@ -18,13 +18,6 @@ export const determineEncumbranceTone = (
   return "success";
 };
 
-export interface CarriedItemRow {
-  itemWeight: number;
-  itemQuantity: number;
-  isFixedWeight: boolean;
-  isCarrying: boolean;
-}
-
 export const formatWeight = (value: number): string => formatDecimal(value);
 
 const rawEncumbranceRatio = (
@@ -47,16 +40,6 @@ export const calculateEncumbranceFillRatio = (
   maxEncumbrance: number,
 ): number => Math.min(1, rawEncumbranceRatio(carrying, maxEncumbrance));
 
-export const calculateCarriedItemsWeight = (
-  rows: readonly CarriedItemRow[],
-): number =>
-  rows.reduce((total, row) => {
-    if (!row.isCarrying || row.isFixedWeight) {
-      return total;
-    }
-    return total + row.itemWeight * row.itemQuantity;
-  }, 0);
-
 export interface EncumbranceItemLike {
   storage_location_id: number;
   weight: number;
@@ -77,24 +60,17 @@ export const sumCarriedWeight = (
   const containerById = new Map<number, EncumbranceContainerLike>(
     containers.map((container) => [container.storage_location_id, container]),
   );
-  const carriedRows: CarriedItemRow[] = items.flatMap((item) => {
+  const carriedItemsWeight = items.reduce((total, item) => {
     const storage = containerById.get(item.storage_location_id);
-    if (storage === undefined) {
-      return [];
+    if (storage === undefined || !storage.carrying || storage.is_fixed_weight) {
+      return total;
     }
-    return [
-      {
-        itemWeight: item.weight,
-        itemQuantity: item.quantity,
-        isFixedWeight: storage.is_fixed_weight,
-        isCarrying: storage.carrying,
-      },
-    ];
-  });
+    return total + item.weight * item.quantity;
+  }, 0);
   const containerWeight = containers.reduce(
     (total, container) =>
       container.carrying ? total + container.weight : total,
     0,
   );
-  return calculateCarriedItemsWeight(carriedRows) + containerWeight;
+  return carriedItemsWeight + containerWeight;
 };

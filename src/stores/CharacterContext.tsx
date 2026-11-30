@@ -18,7 +18,7 @@ export type SelectedCharacter = {
   name: string;
 };
 
-export type CharacterSelectionState =
+type CharacterSelectionState =
   | { status: "loading" }
   | { status: "noCharacter" }
   | { status: "characterSelected"; character: SelectedCharacter };

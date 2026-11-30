@@ -5,11 +5,12 @@ import {
   DisclosureCard,
   DisclosureRow,
   SectionLabel,
+  SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
-import ScreenState from "@/components/Basic/ScreenState";
+import { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
 import RarityPicker from "@/components/RarityPicker";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -23,15 +24,13 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useContainer } from "@/hooks/useContainer";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { returnToInventory } from "@/utils/navigation";
 import { parseNonNegative, stepDecimalText } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Keyboard, Pressable, Switch, View } from "react-native";
+import { Keyboard, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-
-const returnToInventory = () =>
-  router.canGoBack() ? router.back() : router.replace("/(tabs)");
 
 const CreateStorageForm = () => {
   const theme = useTheme();
@@ -55,28 +54,13 @@ const CreateStorageForm = () => {
 const EditStorageLoader = ({ storageId }: { storageId: number }) => {
   const storage = useContainer(storageId);
 
-  if (storage.status === "error") {
+  if (storage.status !== "ready") {
     return (
-      <ScreenState
-        kind="message"
-        message="Failed to load storage container"
-        actionLabel="Back"
-        onAction={returnToInventory}
-      />
-    );
-  }
-
-  if (storage.status === "loading") {
-    return <ScreenState kind="loading" />;
-  }
-
-  if (storage.status === "missing") {
-    return (
-      <ScreenState
-        kind="message"
-        message="Storage container not found."
-        actionLabel="Back"
-        onAction={returnToInventory}
+      <QueryScreenState
+        status={storage.status}
+        errorMessage="Failed to load storage container"
+        missingMessage="Storage container not found."
+        onBack={returnToInventory}
       />
     );
   }
@@ -146,12 +130,10 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
 
     Keyboard.dismiss();
 
-    const trimmedDescription = storageInput.description?.trim() ?? "";
-
     const values = {
       ...storageInput,
       name: trimmedName,
-      description: trimmedDescription.length > 0 ? trimmedDescription : null,
+      description: normalizedDescription,
       weight: parsedWeight,
     };
 
@@ -214,91 +196,33 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Encumbrance" />
           <DisclosureCard>
-            <Pressable
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: theme.spacing.md,
-                paddingHorizontal: theme.spacing.md,
-                paddingVertical: theme.spacing.sm,
-                minHeight: theme.layout.touchMin,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: storageInput.carrying }}
-              onPress={() =>
+            <SwitchRow
+              label="Carrying"
+              description="Counts toward encumbrance"
+              value={storageInput.carrying}
+              onValueChange={(value) =>
                 setStorageInput((prev) => ({
                   ...prev,
-                  carrying: !prev.carrying,
+                  carrying: value,
                 }))
               }
-            >
-              <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                <ThemedText variant="body">Carrying</ThemedText>
-                <ThemedText variant="caption">
-                  Counts toward encumbrance
-                </ThemedText>
-              </View>
-              <Switch
-                value={storageInput.carrying}
-                onValueChange={(value) =>
-                  setStorageInput((prev) => ({
-                    ...prev,
-                    carrying: value,
-                  }))
-                }
-                trackColor={{
-                  false: theme.colors.border,
-                  true: theme.colors.accent,
-                }}
-                testID="carrying-toggle"
-              />
-            </Pressable>
+              switchTestID="carrying-toggle"
+            />
 
             <CardDivider />
 
-            <Pressable
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: theme.spacing.md,
-                paddingHorizontal: theme.spacing.md,
-                paddingVertical: theme.spacing.sm,
-                minHeight: theme.layout.touchMin,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: storageInput.is_fixed_weight }}
-              onPress={() =>
+            <SwitchRow
+              label="Fixed weight"
+              description="Ignores contents (e.g. Bag of Holding)"
+              value={storageInput.is_fixed_weight}
+              onValueChange={(value) =>
                 setStorageInput((prev) => ({
                   ...prev,
-                  is_fixed_weight: !prev.is_fixed_weight,
+                  is_fixed_weight: value,
                 }))
               }
-            >
-              <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                <ThemedText variant="body">Fixed weight</ThemedText>
-                <ThemedText variant="caption">
-                  Ignores contents (e.g. Bag of Holding)
-                </ThemedText>
-              </View>
-              <Switch
-                value={storageInput.is_fixed_weight}
-                onValueChange={(value) =>
-                  setStorageInput((prev) => ({
-                    ...prev,
-                    is_fixed_weight: value,
-                  }))
-                }
-                trackColor={{
-                  false: theme.colors.border,
-                  true: theme.colors.accent,
-                }}
-                testID="fixed-weight-toggle"
-              />
-            </Pressable>
+              switchTestID="fixed-weight-toggle"
+            />
           </DisclosureCard>
         </View>
 

@@ -1,14 +1,7 @@
 import { INVENTORY_DISPLAY_PREFS } from "@/constants/CacheKeys";
+import { usePersistedState } from "@/stores/usePersistedState";
 import Storage from "expo-sqlite/kv-store";
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { createContext, useCallback, useContext, useMemo } from "react";
 
 export interface InventoryDisplayPrefs {
   showQuantity: boolean;
@@ -75,34 +68,25 @@ const loadStoredPrefs = (): InventoryDisplayPrefs => {
 export const InventoryDisplayProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
-  const [prefs, setPrefs] = useState<InventoryDisplayPrefs>(loadStoredPrefs);
-  const didMountRef = useRef(false);
-
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
-    try {
-      Storage.setItemSync(INVENTORY_DISPLAY_PREFS, JSON.stringify(prefs));
-    } catch (error) {
-      console.error(
-        "[InventoryDisplayContext]: Error persisting display prefs",
-        error,
-      );
-    }
-  }, [prefs]);
+  const [prefs, setPrefs] = usePersistedState<InventoryDisplayPrefs>(
+    INVENTORY_DISPLAY_PREFS,
+    loadStoredPrefs,
+    "[InventoryDisplayContext]: Error persisting display prefs",
+  );
 
   const setPref = useCallback(
     (key: keyof InventoryDisplayPrefs, value: boolean) => {
       setPrefs((prev) => ({ ...prev, [key]: value }));
     },
-    [],
+    [setPrefs],
   );
 
-  const togglePref = useCallback((key: keyof InventoryDisplayPrefs) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
+  const togglePref = useCallback(
+    (key: keyof InventoryDisplayPrefs) => {
+      setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+    },
+    [setPrefs],
+  );
 
   const value = useMemo(
     () => ({ prefs, togglePref, setPref }),

@@ -11,7 +11,7 @@ import {
 type ButtonVariant = "primary" | "secondary";
 type ButtonSize = "sm" | "md";
 
-export interface ButtonProps {
+interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: ButtonVariant;

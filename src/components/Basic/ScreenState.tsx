@@ -1,5 +1,6 @@
 import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
+import type { QueryState } from "@/hooks/queryState";
 import { useTheme } from "@/stores/ThemeContext";
 import { ActivityIndicator, View } from "react-native";
 
@@ -57,6 +58,42 @@ const ScreenState: React.FC<ScreenStateProps> = ({
         />
       )}
     </View>
+  );
+};
+
+type QueryScreenStatus = Exclude<QueryState<unknown>["status"], "ready">;
+
+interface QueryScreenStateProps {
+  /** Non-ready `QueryState` status; render the ready branch in the caller. */
+  status: QueryScreenStatus;
+  errorMessage: string;
+  missingMessage: string;
+  onBack: () => void;
+  actionTestID?: string;
+}
+
+/**
+ * Renders the loading / error / missing fallback for a `QueryState` hook.
+ */
+export const QueryScreenState: React.FC<QueryScreenStateProps> = ({
+  status,
+  errorMessage,
+  missingMessage,
+  onBack,
+  actionTestID,
+}) => {
+  if (status === "loading") {
+    return <ScreenState kind="loading" />;
+  }
+
+  return (
+    <ScreenState
+      kind="message"
+      message={status === "error" ? errorMessage : missingMessage}
+      actionLabel="Back"
+      onAction={onBack}
+      actionTestID={actionTestID}
+    />
   );
 };
 

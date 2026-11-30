@@ -1,9 +1,9 @@
 import { readableTextColor } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
-export type BadgeTone = "success" | "warning" | "error";
+type BadgeTone = "success" | "warning" | "error";
 
 interface BadgeProps {
   text: string;
@@ -52,4 +52,50 @@ const Badge: React.FC<BadgeProps> = ({
   );
 };
 
-export default Badge;
+interface BadgeChipProps {
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+  filled?: boolean;
+  color?: string;
+  tone?: BadgeTone;
+  testID?: string;
+  accessibilityLabel?: string;
+}
+
+/**
+ * Selectable badge rendered as a button. `selected` doubles as the default
+ * fill state so pickers only describe selection once.
+ */
+export const BadgeChip: React.FC<BadgeChipProps> = ({
+  label,
+  onPress,
+  selected,
+  filled,
+  color,
+  tone,
+  testID,
+  accessibilityLabel,
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
+      testID={testID}
+      style={({ pressed }) => ({
+        opacity: pressed ? theme.opacity.pressed : 1,
+      })}
+    >
+      <Badge
+        text={label}
+        color={color}
+        tone={tone}
+        filled={filled ?? selected ?? true}
+      />
+    </Pressable>
+  );
+};

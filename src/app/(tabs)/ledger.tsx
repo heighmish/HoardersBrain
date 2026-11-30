@@ -1,4 +1,4 @@
-import { AntDesign, Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useIsFocused } from "expo-router";
 import React, {
   useDeferredValue,
@@ -8,13 +8,19 @@ import React, {
   useState,
 } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import Button from "@/components/Basic/Button";
-import Input from "@/components/Basic/Input";
+import RowActionPill from "@/components/Basic/RowActionPill";
 import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
 import { SectionLabel } from "@/components/Basic/DisclosureSection";
+import FloatingSearchDock, {
+  SEARCH_PILL_MIN_HEIGHT,
+} from "@/components/FloatingSearchDock";
+import {
+  CharacterSwitcherButton,
+  SettingsHeaderButton,
+} from "@/components/TabHeaderActions";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
 import { Ledger, LedgerKind } from "@/db/schema";
@@ -40,7 +46,6 @@ import {
 } from "@/utils/ledger";
 
 const DEFAULT_DOCK_CLEARANCE = 76; // Initial bottom clearance before floating dock onLayout measures it
-const SEARCH_PILL_MIN_HEIGHT = 48; // Floating search pill minimum touch height
 
 type LedgerUiState = {
   query: string;
@@ -300,8 +305,8 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             </ThemedText>
           ) : null}
           {showItemRestore || showContainerRestore ? (
-            <Pressable
-              accessibilityRole="button"
+            <RowActionPill
+              label="Restore"
               accessibilityLabel="Restore"
               disabled={restoreAction.submitting}
               hitSlop={8}
@@ -309,31 +314,12 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 event.stopPropagation();
                 handleRestore(entry);
               }}
-              style={({ pressed }) => ({
-                borderWidth: 1,
-                borderColor: theme.colors.accent,
-                borderRadius: theme.radius.full,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-                opacity: restoreAction.submitting
-                  ? theme.opacity.disabled
-                  : pressed
-                    ? theme.opacity.pressed
-                    : 1,
-              })}
               testID={
                 showItemRestore
                   ? `ledger-restore-item-${entry.item_id}`
                   : `ledger-restore-container-${entry.storage_location_id}`
               }
-            >
-              <ThemedText
-                variant="caption"
-                style={{ color: theme.colors.accent, fontWeight: "600" }}
-              >
-                Restore
-              </ThemedText>
-            </Pressable>
+            />
           ) : null}
         </View>
       </View>
@@ -366,54 +352,14 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
       <Stack.Screen
         options={{
           headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={character.name}
+            <CharacterSwitcherButton
+              characterName={character.name}
               testID="ledger-character-switcher"
-              onPress={() => {
-                router.push("/ChangeCharacterSheet");
-              }}
-              style={({ pressed }) => ({
-                paddingLeft: theme.spacing.sm,
-                maxWidth: 220, // Keeps switcher clear of headerRight icons on narrow screens
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-            >
-              <ThemedText
-                variant="headline"
-                numberOfLines={1}
-                // Cap Dynamic Type inside the fixed-height native nav bar to prevent vertical clipping.
-                maxFontSizeMultiplier={1.35}
-                style={{ color: theme.colors.accent, flexShrink: 1 }}
-              >
-                {character.name}
-              </ThemedText>
-              <AntDesign
-                name="down"
-                size={theme.layout.icon.xs}
-                color={theme.colors.accent}
-              />
-            </Pressable>
+            />
           ),
           headerTitle: () => <></>,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              testID="ledger-settings-button"
-              onPress={() => {
-                router.push("/Settings");
-              }}
-              style={({ pressed }) => ({
-                padding: theme.spacing.sm,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-            >
-              <AntDesign name="setting" size={22} color={theme.colors.accent} />
-            </Pressable>
+            <SettingsHeaderButton testID="ledger-settings-button" />
           ),
         }}
       />
@@ -513,122 +459,61 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             }
           />
 
-          <KeyboardStickyView
+          <FloatingSearchDock
             enabled={isFocused}
-            pointerEvents="box-none"
-            offset={{ closed: 0, opened: tabBarHeight }}
-            onLayout={(event) => {
-              const measured = Math.ceil(event.nativeEvent.layout.height);
-              if (measured > 0 && measured !== dockHeight) {
-                setDockHeight(measured);
-              }
-            }}
-            style={{
-              position: "absolute",
-              left: theme.spacing.sm,
-              right: theme.spacing.sm,
-              bottom: theme.spacing.md,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: theme.spacing.sm,
-            }}
-          >
-            <View
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                paddingHorizontal: theme.spacing.md,
-                minHeight: SEARCH_PILL_MIN_HEIGHT,
-                boxShadow: theme.shadows.raised,
-              }}
-            >
-              <Ionicons
-                name="search-outline"
-                size={18}
-                color={theme.colors.textMuted}
-              />
-              <Input
-                placeholder="Search ledger"
-                value={ui.query}
-                onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
-                returnKeyType="search"
-                testID="ledger-search-input"
-                style={{
-                  flex: 1,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  paddingHorizontal: 0,
-                  paddingVertical: theme.spacing.xs,
+            tabBarOffset={tabBarHeight}
+            onHeightChange={setDockHeight}
+            placeholder="Search ledger"
+            value={ui.query}
+            onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
+            searchTestID="ledger-search-input"
+            showClear={ui.query.length > 0}
+            clearTestID="ledger-search-clear"
+            onClear={() => dispatch({ type: "CLEAR_QUERY" })}
+            trailingSlot={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  ui.sortOrder === "desc"
+                    ? "Sort oldest first"
+                    : "Sort newest first"
+                }
+                onPress={() => {
+                  dispatch({ type: "TOGGLE_SORT" });
+                  listRef.current?.scrollToOffset({
+                    offset: 0,
+                    animated: true,
+                  });
                 }}
-              />
-              {ui.query.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                  hitSlop={8}
-                  onPress={() => dispatch({ type: "CLEAR_QUERY" })}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
-                  testID="ledger-search-clear"
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={18}
-                    color={theme.colors.textMuted}
-                  />
-                </Pressable>
-              ) : null}
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                ui.sortOrder === "desc"
-                  ? "Sort oldest first"
-                  : "Sort newest first"
-              }
-              onPress={() => {
-                dispatch({ type: "TOGGLE_SORT" });
-                listRef.current?.scrollToOffset({
-                  offset: 0,
-                  animated: true,
-                });
-              }}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                paddingHorizontal: theme.spacing.md,
-                minHeight: SEARCH_PILL_MIN_HEIGHT,
-                borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                boxShadow: theme.shadows.raised,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-              testID="ledger-sort-toggle"
-            >
-              <Ionicons
-                name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
-                size={14}
-                color={theme.colors.accent}
-              />
-              <ThemedText
-                variant="caption"
-                style={{ color: theme.colors.accent, fontWeight: "600" }}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: theme.spacing.xs,
+                  paddingHorizontal: theme.spacing.md,
+                  minHeight: SEARCH_PILL_MIN_HEIGHT,
+                  borderRadius: theme.radius.full,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                  boxShadow: theme.shadows.raised,
+                  opacity: pressed ? theme.opacity.pressed : 1,
+                })}
+                testID="ledger-sort-toggle"
               >
-                {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
-              </ThemedText>
-            </Pressable>
-          </KeyboardStickyView>
+                <Ionicons
+                  name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
+                  size={14}
+                  color={theme.colors.accent}
+                />
+                <ThemedText
+                  variant="caption"
+                  style={{ color: theme.colors.accent, fontWeight: "600" }}
+                >
+                  {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
+                </ThemedText>
+              </Pressable>
+            }
+          />
         </>
       )}
     </View>

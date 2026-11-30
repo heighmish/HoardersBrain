@@ -4,11 +4,31 @@ export type QueryState<T> =
   | { status: "missing" }
   | { status: "ready"; data: T };
 
+export type LiveListResult<T> = {
+  data: T[];
+  isReady: boolean;
+  error: Error | undefined;
+};
+
 type LiveQueryLike<T> = {
   data: T | undefined;
   error?: Error;
   updatedAt?: Date;
 };
+
+type LiveListQueryLike<T> = {
+  data: T[];
+  error?: Error;
+  updatedAt?: Date;
+};
+
+export const toLiveListResult = <T>(
+  query: LiveListQueryLike<T>,
+): LiveListResult<T> => ({
+  data: query.data,
+  isReady: query.updatedAt !== undefined,
+  error: query.error,
+});
 
 /**
  * Maps a Drizzle live query result onto an explicit state machine.

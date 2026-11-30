@@ -33,22 +33,19 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
     keepBusyOnSuccess: true,
   });
 
-  const sheetGap = {
+  const sheetContainerStyle = {
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing.md,
     paddingBottom: insets.bottom + theme.spacing.lg,
   };
+  const sheetStackStyle = { ...sheetContainerStyle, gap: theme.spacing.md };
+  const sheetMenuStyle = { ...sheetContainerStyle, gap: theme.spacing.xs };
 
   const storage = useContainer(storageId);
 
   if (storage.status === "error") {
     return (
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          padding: theme.spacing.md,
-          ...sheetGap,
-          gap: theme.spacing.md,
-        }}
-      >
+      <View style={sheetStackStyle}>
         <ThemedText variant="body">Failed to load storage container</ThemedText>
         <Button
           title="Close"
@@ -108,14 +105,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
 
   if (confirming) {
     return (
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          padding: theme.spacing.md,
-          ...sheetGap,
-          gap: theme.spacing.md,
-        }}
-      >
+      <View style={sheetStackStyle}>
         <ThemedText variant="headline">Delete container?</ThemedText>
         <ThemedText variant="subhead">
           Type the container name to confirm.
@@ -155,14 +145,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
   }
 
   return (
-    <View
-      style={{
-        backgroundColor: theme.colors.surface,
-        padding: theme.spacing.md,
-        ...sheetGap,
-        gap: theme.spacing.xs,
-      }}
-    >
+    <View style={sheetMenuStyle}>
       <ThemedText variant="headline">{container.name}</ThemedText>
       {menuRow(
         "Edit",

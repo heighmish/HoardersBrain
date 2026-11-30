@@ -1,6 +1,5 @@
 import React, { useDeferredValue, useMemo, useReducer, useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import type { Item, Storage } from "@/db/schema";
 import {
@@ -17,8 +16,12 @@ import {
   useCharacterContext,
 } from "@/stores/CharacterContext";
 import InventorySummaryStrip from "@/components/InventorySummaryStrip";
-import Input from "@/components/Basic/Input";
+import FloatingSearchDock from "@/components/FloatingSearchDock";
 import ThemedText from "@/components/Basic/ThemedText";
+import {
+  CharacterSwitcherButton,
+  SettingsHeaderButton,
+} from "@/components/TabHeaderActions";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
@@ -27,7 +30,6 @@ import { itemMatchesFilter, TagFilter } from "@/utils/inventoryFilter";
 
 const DEFAULT_DOCK_CLEARANCE = 96; // Initial bottom clearance before floating dock onLayout measures it
 const FAB_SIZE = 52; // Floating action button and Add Container row height
-const SEARCH_PILL_MIN_HEIGHT = 48; // Floating search pill minimum touch height
 
 type InventoryRow =
   | {
@@ -115,6 +117,13 @@ const inventoryUiReducer = (
   }
 };
 
+interface TagFilterChip {
+  key: string;
+  label: string;
+  testID: string;
+  value: Exclude<TagFilter, null>;
+}
+
 const Inventory = () => {
   const { state } = useCharacterContext();
 
@@ -164,6 +173,26 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     }
     return tagById.get(effectiveTagFilter)?.name ?? null;
   }, [effectiveTagFilter, tagById]);
+
+  const tagFilterChips = useMemo<TagFilterChip[]>(() => {
+    const chips: TagFilterChip[] = [
+      {
+        key: "filter-tag-usable",
+        label: "Usable",
+        testID: "filter-tag-usable",
+        value: "usable",
+      },
+    ];
+    for (const tag of allTags) {
+      chips.push({
+        key: `filter-tag-${tag.tag_id}`,
+        label: tag.name,
+        testID: `filter-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`,
+        value: tag.tag_id,
+      });
+    }
+    return chips;
+  }, [allTags]);
 
   const itemsByContainer = useMemo(() => {
     const grouped = new Map<number, Item[]>();
@@ -277,37 +306,10 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       <Stack.Screen
         options={{
           headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={character.name}
+            <CharacterSwitcherButton
+              characterName={character.name}
               testID="character-switcher"
-              onPress={() => {
-                router.push("/ChangeCharacterSheet");
-              }}
-              style={({ pressed }) => ({
-                paddingLeft: theme.spacing.sm,
-                maxWidth: 220, // Keeps switcher clear of headerRight icons on narrow screens
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                opacity: pressed ? theme.opacity.pressed : 1,
-              })}
-            >
-              <ThemedText
-                variant="headline"
-                numberOfLines={1}
-                // Cap Dynamic Type inside the fixed-height native nav bar to prevent vertical clipping.
-                maxFontSizeMultiplier={1.35}
-                style={{ color: theme.colors.accent, flexShrink: 1 }}
-              >
-                {character.name}
-              </ThemedText>
-              <AntDesign
-                name="down"
-                size={theme.layout.icon.xs}
-                color={theme.colors.accent}
-              />
-            </Pressable>
+            />
           ),
           headerTitle: () => <></>,
           headerRight: () => (
@@ -336,24 +338,10 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   color={theme.colors.accent}
                 />
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
+              <SettingsHeaderButton
                 testID="settings-button"
-                onPress={() => {
-                  router.push("/Settings");
-                }}
-                style={({ pressed }) => ({
-                  padding: theme.spacing.sm,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <AntDesign
-                  name="setting"
-                  size={22}
-                  color={theme.colors.accent}
-                />
-              </Pressable>
+                pressedOpacity={0.6}
+              />
             </View>
           ),
         }}
@@ -480,209 +468,112 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }
       />
 
-      <KeyboardStickyView
+      <FloatingSearchDock
         enabled={isFocused}
-        pointerEvents="box-none"
-        offset={{ closed: 0, opened: tabBarHeight }}
-        onLayout={(event) => {
-          const measured = Math.ceil(event.nativeEvent.layout.height);
-          if (measured > 0 && measured !== dockHeight) {
-            setDockHeight(measured);
-          }
-        }}
-        style={{
-          position: "absolute",
-          left: theme.spacing.sm,
-          right: theme.spacing.sm,
-          bottom: theme.spacing.md,
-          gap: theme.spacing.sm,
-        }}
-      >
-        {ui.focused ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            contentContainerStyle={{
-              gap: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.xs,
-            }}
-          >
+        tabBarOffset={tabBarHeight}
+        onHeightChange={setDockHeight}
+        placeholder={
+          activeTagLabel !== null ? "Filter..." : "Search items or tags"
+        }
+        value={ui.query}
+        onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
+        onFocus={() => dispatch({ type: "SET_FOCUSED", focused: true })}
+        onBlur={() => dispatch({ type: "SET_FOCUSED", focused: false })}
+        searchTestID="inventory-search-input"
+        showClear={hasSearchInput}
+        clearTestID="inventory-search-clear"
+        clearPressedOpacity={0.6}
+        onClear={() => dispatch({ type: "CLEAR_ALL" })}
+        leadingSlot={
+          activeTagLabel !== null ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ selected: ui.tagFilter === "usable" }}
-              onPress={() => dispatch({ type: "TOGGLE_TAG", tag: "usable" })}
+              accessibilityLabel={`Clear ${activeTagLabel} filter`}
+              onPress={() => dispatch({ type: "CLEAR_TAG" })}
               style={({ pressed }) => ({
-                backgroundColor:
-                  ui.tagFilter === "usable"
-                    ? theme.colors.accent
-                    : theme.colors.surface,
-                borderColor:
-                  ui.tagFilter === "usable"
-                    ? theme.colors.accent
-                    : theme.colors.border,
-                borderWidth: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.xs,
+                backgroundColor: theme.colors.accent,
                 borderRadius: theme.radius.full,
-                paddingHorizontal: theme.spacing.md,
-                paddingVertical: theme.spacing.xs,
-                boxShadow: theme.shadows.card,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: 2, // Compact active chip inside pill
                 opacity: pressed ? 0.7 : 1,
               })}
-              testID="filter-tag-usable"
+              testID="active-tag-filter-chip"
             >
               <ThemedText
                 variant="caption"
                 style={{
-                  color:
-                    ui.tagFilter === "usable"
-                      ? theme.colors.accentText
-                      : theme.colors.text,
+                  color: theme.colors.accentText,
                   fontWeight: "600",
                 }}
               >
-                Usable
+                {activeTagLabel}
               </ThemedText>
+              <AntDesign
+                name="close"
+                size={10}
+                color={theme.colors.accentText}
+              />
             </Pressable>
-            {allTags.map((tag) => {
-              const selected = ui.tagFilter === tag.tag_id;
-              return (
-                <Pressable
-                  key={`filter-tag-${tag.tag_id}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() =>
-                    dispatch({ type: "TOGGLE_TAG", tag: tag.tag_id })
-                  }
-                  style={({ pressed }) => ({
-                    backgroundColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.surface,
-                    borderColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.border,
-                    borderWidth: 1,
-                    borderRadius: theme.radius.full,
-                    paddingHorizontal: theme.spacing.md,
-                    paddingVertical: theme.spacing.xs,
-                    boxShadow: theme.shadows.card,
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                  testID={`filter-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
-                >
-                  <ThemedText
-                    variant="caption"
-                    style={{
-                      color: selected
-                        ? theme.colors.accentText
-                        : theme.colors.text,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {tag.name}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : null}
-
-        <View
-          pointerEvents="box-none"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.spacing.sm,
-          }}
-        >
-          <View
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: theme.spacing.xs,
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              borderWidth: 1,
-              borderRadius: theme.radius.full,
-              paddingHorizontal: theme.spacing.md,
-              minHeight: SEARCH_PILL_MIN_HEIGHT,
-              boxShadow: theme.shadows.raised,
-            }}
-          >
-            <Ionicons
-              name="search-outline"
-              size={18}
-              color={theme.colors.textMuted}
-            />
-            {activeTagLabel !== null ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Clear ${activeTagLabel} filter`}
-                onPress={() => dispatch({ type: "CLEAR_TAG" })}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: theme.spacing.xs,
-                  backgroundColor: theme.colors.accent,
-                  borderRadius: theme.radius.full,
-                  paddingHorizontal: theme.spacing.sm,
-                  paddingVertical: 2, // Compact active chip inside pill
-                  opacity: pressed ? 0.7 : 1,
-                })}
-                testID="active-tag-filter-chip"
-              >
-                <ThemedText
-                  variant="caption"
-                  style={{
-                    color: theme.colors.accentText,
-                    fontWeight: "600",
-                  }}
-                >
-                  {activeTagLabel}
-                </ThemedText>
-                <AntDesign
-                  name="close"
-                  size={10}
-                  color={theme.colors.accentText}
-                />
-              </Pressable>
-            ) : null}
-            <Input
-              placeholder={
-                activeTagLabel !== null ? "Filter..." : "Search items or tags"
-              }
-              value={ui.query}
-              onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
-              onFocus={() => dispatch({ type: "SET_FOCUSED", focused: true })}
-              onBlur={() => dispatch({ type: "SET_FOCUSED", focused: false })}
-              returnKeyType="search"
-              testID="inventory-search-input"
-              style={{
-                flex: 1,
-                borderWidth: 0,
-                backgroundColor: "transparent",
-                paddingHorizontal: 0,
-                paddingVertical: theme.spacing.xs,
+          ) : null
+        }
+        topSlot={
+          ui.focused ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              contentContainerStyle={{
+                gap: theme.spacing.xs,
+                paddingHorizontal: theme.spacing.xs,
               }}
-            />
-            {hasSearchInput ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                onPress={() => dispatch({ type: "CLEAR_ALL" })}
-                hitSlop={8}
-                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-                testID="inventory-search-clear"
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={theme.colors.textMuted}
-                />
-              </Pressable>
-            ) : null}
-          </View>
-
+            >
+              {tagFilterChips.map((chip) => {
+                const selected = ui.tagFilter === chip.value;
+                return (
+                  <Pressable
+                    key={chip.key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() =>
+                      dispatch({ type: "TOGGLE_TAG", tag: chip.value })
+                    }
+                    style={({ pressed }) => ({
+                      backgroundColor: selected
+                        ? theme.colors.accent
+                        : theme.colors.surface,
+                      borderColor: selected
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                      borderWidth: 1,
+                      borderRadius: theme.radius.full,
+                      paddingHorizontal: theme.spacing.md,
+                      paddingVertical: theme.spacing.xs,
+                      boxShadow: theme.shadows.card,
+                      opacity: pressed ? 0.7 : 1,
+                    })}
+                    testID={chip.testID}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{
+                        color: selected
+                          ? theme.colors.accentText
+                          : theme.colors.text,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {chip.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null
+        }
+        trailingSlot={
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add Item"
@@ -707,8 +598,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
               color={theme.colors.accentText}
             />
           </Pressable>
-        </View>
-      </KeyboardStickyView>
+        }
+      />
     </View>
   );
 };

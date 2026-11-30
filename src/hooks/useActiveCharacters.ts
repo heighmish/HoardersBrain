@@ -1,13 +1,10 @@
 import { useDatabase } from "@/db/DatabaseProvider";
 import { Character, charactersTable } from "@/db/schema";
+import { LiveListResult, toLiveListResult } from "@/hooks/queryState";
 import { asc, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 
-export const useActiveCharacters = (): {
-  data: Character[];
-  isReady: boolean;
-  error: Error | undefined;
-} => {
+export const useActiveCharacters = (): LiveListResult<Character> => {
   const db = useDatabase();
   const query = useLiveQuery(
     db.query.charactersTable.findMany({
@@ -17,9 +14,5 @@ export const useActiveCharacters = (): {
     [],
   );
 
-  return {
-    data: query.data,
-    isReady: query.updatedAt !== undefined,
-    error: query.error,
-  };
+  return toLiveListResult(query);
 };

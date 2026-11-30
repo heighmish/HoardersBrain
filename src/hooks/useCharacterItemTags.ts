@@ -1,6 +1,6 @@
 import { useDatabase } from "@/db/DatabaseProvider";
-import { Tag, tagsTable } from "@/db/schema";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { Tag } from "@/db/schema";
+import { activeCharacterTagsQuery } from "@/hooks/useCharacterTags";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo } from "react";
 
@@ -12,13 +12,7 @@ export const useCharacterItemTags = (
   const db = useDatabase();
 
   const tags = useLiveQuery(
-    db.query.tagsTable.findMany({
-      where: and(
-        or(eq(tagsTable.character_id, characterId), isNull(tagsTable.character_id)),
-        isNull(tagsTable.deleted_at),
-      ),
-      orderBy: [asc(tagsTable.sort_order), asc(tagsTable.tag_id)],
-    }),
+    db.query.tagsTable.findMany(activeCharacterTagsQuery(characterId)),
     [characterId],
   );
 

@@ -1,15 +1,8 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import {
-  charactersTable,
-  itemTagsTable,
-  Tag,
-  tagsTable,
-} from "@/db/schema";
+import { itemTagsTable, Tag, tagsTable } from "@/db/schema";
 import { and, eq, isNull, or } from "drizzle-orm";
-
-type RepositoryTransaction = Parameters<
-  Parameters<AppDatabase["transaction"]>[0]
->[0];
+import { findActiveCharacterInTx } from "./txHelpers";
+import type { RepositoryTransaction } from "./txHelpers";
 
 type DefaultTagSeed = {
   name: string;
@@ -38,6 +31,26 @@ const DEFAULT_TAG_TREE: readonly DefaultTagSeed[] = [
 
 const ensuredCharacterTagIds = new Set<number>();
 
+const insertSeedTag = (
+  tx: RepositoryTransaction,
+  characterId: number,
+  name: string,
+  parentTagId: number | null,
+  isUsable: boolean,
+  sortOrder: number,
+): Tag =>
+  tx
+    .insert(tagsTable)
+    .values({
+      character_id: characterId,
+      name,
+      parent_tag_id: parentTagId,
+      is_usable: isUsable,
+      sort_order: sortOrder,
+    })
+    .returning()
+    .get();
+
 export const clearEnsuredTagsCache = (characterId?: number): void => {
   if (characterId === undefined) {
     ensuredCharacterTagIds.clear();
@@ -54,31 +67,25 @@ export const seedDefaultTagsInTransaction = (
   let order = 0;
 
   for (const root of DEFAULT_TAG_TREE) {
-    const parent = tx
-      .insert(tagsTable)
-      .values({
-        character_id: characterId,
-        name: root.name,
-        parent_tag_id: null,
-        is_usable: root.is_usable ?? false,
-        sort_order: order++,
-      })
-      .returning()
-      .get();
+    const parent = insertSeedTag(
+      tx,
+      characterId,
+      root.name,
+      null,
+      root.is_usable ?? false,
+      order++,
+    );
     byName.set(parent.name, parent.tag_id);
 
     for (const child of root.children ?? []) {
-      const inserted = tx
-        .insert(tagsTable)
-        .values({
-          character_id: characterId,
-          name: child.name,
-          parent_tag_id: parent.tag_id,
-          is_usable: child.is_usable ?? root.is_usable ?? false,
-          sort_order: order++,
-        })
-        .returning()
-        .get();
+      const inserted = insertSeedTag(
+        tx,
+        characterId,
+        child.name,
+        parent.tag_id,
+        child.is_usable ?? root.is_usable ?? false,
+        order++,
+      );
       byName.set(inserted.name, inserted.tag_id);
     }
   }
@@ -91,16 +98,7 @@ const ensureDefaultTagsInTransaction = (
   tx: RepositoryTransaction,
   characterId: number,
 ): void => {
-  const character = tx
-    .select({ character_id: charactersTable.character_id })
-    .from(charactersTable)
-    .where(
-      and(
-        eq(charactersTable.character_id, characterId),
-        isNull(charactersTable.deleted_at),
-      ),
-    )
-    .get();
+  const character = findActiveCharacterInTx(tx, characterId);
 
   if (character === undefined) {
     return;
