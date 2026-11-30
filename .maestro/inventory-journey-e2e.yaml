@@ -48,6 +48,7 @@ name: Inventory, containers, items, and transfer end to end
 - tapOn:
     id: storage-name-input
 - inputText: "Bag of Holding"
+- hideKeyboard
 - tapOn:
     id: storage-rarity-row
 - tapOn: "Uncommon"
@@ -97,7 +98,8 @@ name: Inventory, containers, items, and transfer end to end
 - assertVisible: "Quantity"
 - assertVisible: ".*Bag of Holding.*"
 
-# Inline edit: the name field lives on ItemDetail, save sits in the header.
+# Inline edit: the name field lives on ItemDetail, Save sits in the pinned
+# bottom footer; saving returns to Inventory with the updated name.
 - tapOn:
     id: item-name-input
 - eraseText
@@ -110,6 +112,13 @@ name: Inventory, containers, items, and transfer end to end
 - extendedWaitUntil:
     notVisible:
       id: save-item-button
+    timeout: 30000
+
+# Reopen the item so the drop and delete steps run on ItemDetail.
+- tapOn: "Rope of Climbing II"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
     timeout: 30000
 
 # Drop 1 of 3 (qty 3 -> 2)
@@ -131,6 +140,7 @@ name: Inventory, containers, items, and transfer end to end
     element:
       id: confirm-drop-button
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn:
     id: confirm-drop-button
@@ -162,6 +172,7 @@ name: Inventory, containers, items, and transfer end to end
     element:
       id: delete-item-button
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn:
     id: delete-item-button
@@ -248,6 +259,7 @@ name: Inventory, containers, items, and transfer end to end
     element:
       id: confirm-transfer-button
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn:
     id: confirm-transfer-button

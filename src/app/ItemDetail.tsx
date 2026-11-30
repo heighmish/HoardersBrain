@@ -7,6 +7,7 @@ import {
   DisclosureRow,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
+import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
@@ -57,16 +58,8 @@ import {
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useReducer, useRef, useState } from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Keyboard, Pressable, Switch, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ExpandedSection =
   "container" | "tags" | "value" | "rarity" | "remove" | null;
@@ -196,7 +189,8 @@ const detailReducer = (
       }
       const maxQty = action.quantity > 1 ? action.quantity : 1;
       const maxSplit = action.quantity > 1 ? action.quantity - 1 : 1;
-      const prevMaxSplit = state.syncedItemQty > 1 ? state.syncedItemQty - 1 : 1;
+      const prevMaxSplit =
+        state.syncedItemQty > 1 ? state.syncedItemQty - 1 : 1;
       // Only follow live quantity updates while the field still shows the
       // value it was last synced to, so unsaved typing is never overwritten.
       return {
@@ -254,7 +248,9 @@ const detailReducer = (
         // Keep quick-picked (100% or 50%) prices in step with quantity without
         // overwriting a custom price the user typed themselves.
         for (const ratio of [1, 0.5] as const) {
-          if (trimmedAmount === formatDecimal(unitValue * previousQty * ratio)) {
+          if (
+            trimmedAmount === formatDecimal(unitValue * previousQty * ratio)
+          ) {
             nextAmount = formatDecimal(unitValue * nextQty * ratio);
             break;
           }
@@ -432,7 +428,6 @@ interface ItemDetailBodyProps {
 
 const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const db = useDatabase();
 
   const [draft, dispatch] = useReducer(
@@ -703,6 +698,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           },
           visibleSelectedTagIds,
         );
+        return true;
       },
       "Failed to save item.",
     );
@@ -914,675 +910,661 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   return (
     <View style={{ flex: 1 }}>
-      <AppHeader
-        title="Item"
-        rightAction={
-          isDirty ? (
-            <Button
-              title="Save"
-              size="sm"
-              onPress={handleSave}
-              loading={saveAction.submitting}
-              disabled={!canSave}
-              testID="save-item-button"
-            />
-          ) : undefined
-        }
-      />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      <AppHeader title="Item" />
+      <KeyboardAwareScrollView
         style={{ flex: 1 }}
+        bottomOffset={FORM_FOOTER_OFFSET}
+        testID="item-detail-screen"
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: theme.spacing.md,
+          paddingBottom: theme.spacing.lg,
+          gap: theme.spacing.md,
+        }}
       >
-        <ScrollView
-          testID="item-detail-screen"
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            padding: theme.spacing.md,
-            paddingBottom:
-              theme.spacing.lg +
-              (Platform.OS === "android" ? insets.bottom : 0),
-            gap: theme.spacing.md,
-          }}
-        >
-          <View style={{ gap: theme.spacing.xs }}>
-            <Input
-              value={draft.name}
-              onChangeText={(text) =>
-                dispatch({ type: "SET_NAME", value: text })
-              }
-              placeholder="Name"
-              accessibilityLabel="Item name"
-              testID="item-name-input"
-              style={[theme.type.title, heroInputStyle]}
-            />
-            <Input
-              value={draft.description}
-              onChangeText={(text) =>
-                dispatch({ type: "SET_DESCRIPTION", value: text })
-              }
-              placeholder="Add description"
-              accessibilityLabel="Description"
-              multiline
-              textAlignVertical="top"
-              testID="item-description-input"
-              style={[
-                theme.type.body,
-                heroInputStyle,
-                {
-                  minHeight: theme.layout.touchMin,
-                  paddingVertical: theme.spacing.xs,
-                },
-              ]}
-            />
-            {draft.rarity !== "Common" || activeSelectedTags.length > 0 ? (
-              <View style={chipRow}>
-                {draft.rarity !== "Common" ? (
-                  <Chip
-                    label={draft.rarity}
-                    onPress={() => toggleSection("rarity")}
-                    selected
-                    color={rarityColors[draft.rarity]}
-                    testID="item-rarity-badge"
-                  />
-                ) : null}
-                {activeSelectedTags.map((tag) => (
-                  <Chip
-                    key={`item-hero-tag-${tag.tag_id}`}
-                    label={tag.name}
-                    onPress={() => toggleSection("tags")}
-                    selected
-                    filled={false}
-                    color={theme.colors.accent}
-                    testID={`item-hero-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-
-          <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
-              <SectionLabel label="Quantity" />
-              <NumericInput
-                keyboardType="number-pad"
-                value={draft.quantityText}
-                testID="item-quantity-input"
-                onChangeText={(text) =>
-                  dispatch({ type: "SET_QUANTITY_TEXT", value: text })
-                }
-                buttonDecrement={() => adjustQuantity(-1)}
-                buttonIncrement={() => adjustQuantity(1)}
-              />
-            </View>
-            {showWeight ? (
-              <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                <SectionLabel label="Weight" />
-                <NumericInput
-                  value={draft.weightText}
-                  testID="item-weight-input"
-                  onChangeText={(text) =>
-                    dispatch({ type: "SET_WEIGHT_TEXT", value: text })
-                  }
-                  buttonDecrement={() => adjustWeight(-0.5)}
-                  buttonIncrement={() => adjustWeight(0.5)}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Input
+            value={draft.name}
+            onChangeText={(text) => dispatch({ type: "SET_NAME", value: text })}
+            placeholder="Name"
+            accessibilityLabel="Item name"
+            testID="item-name-input"
+            style={[theme.type.title, heroInputStyle]}
+          />
+          <Input
+            value={draft.description}
+            onChangeText={(text) =>
+              dispatch({ type: "SET_DESCRIPTION", value: text })
+            }
+            placeholder="Add description"
+            accessibilityLabel="Description"
+            multiline
+            textAlignVertical="top"
+            testID="item-description-input"
+            style={[
+              theme.type.body,
+              heroInputStyle,
+              {
+                minHeight: theme.layout.touchMin,
+                paddingVertical: theme.spacing.xs,
+              },
+            ]}
+          />
+          {draft.rarity !== "Common" || activeSelectedTags.length > 0 ? (
+            <View style={chipRow}>
+              {draft.rarity !== "Common" ? (
+                <Chip
+                  label={draft.rarity}
+                  onPress={() => toggleSection("rarity")}
+                  selected
+                  color={rarityColors[draft.rarity]}
+                  testID="item-rarity-badge"
                 />
-                {parsedQuantity > 1 ? (
-                  <ThemedText
-                    variant="caption"
-                    style={{ fontVariant: ["tabular-nums"] }}
-                  >
-                    {formatWeight(parsedWeight * parsedQuantity)} total
-                  </ThemedText>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-
-          {canUse ? (
-            <Button
-              title="Use 1"
-              testID="use-item-button"
-              onPress={handleUseOne}
-              loading={useAction.submitting}
-              disabled={busy}
-              fullWidth
-            />
+              ) : null}
+              {activeSelectedTags.map((tag) => (
+                <Chip
+                  key={`item-hero-tag-${tag.tag_id}`}
+                  label={tag.name}
+                  onPress={() => toggleSection("tags")}
+                  selected
+                  filled={false}
+                  color={theme.colors.accent}
+                  testID={`item-hero-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
+                />
+              ))}
+            </View>
           ) : null}
+        </View>
 
-          <View style={{ gap: theme.spacing.xs }}>
-            <SectionLabel label="Details" />
-            <DisclosureCard>
-              <DisclosureRow
-                label="Container"
-                summary={currentContainer?.name ?? "None"}
-                highlighted
-                isOpen={draft.expanded === "container"}
-                onPress={() => toggleSection("container")}
-                testID="item-container-row"
+        <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+          <View style={{ flex: 1, gap: theme.spacing.xs }}>
+            <SectionLabel label="Quantity" />
+            <NumericInput
+              keyboardType="number-pad"
+              value={draft.quantityText}
+              testID="item-quantity-input"
+              onChangeText={(text) =>
+                dispatch({ type: "SET_QUANTITY_TEXT", value: text })
+              }
+              buttonDecrement={() => adjustQuantity(-1)}
+              buttonIncrement={() => adjustQuantity(1)}
+            />
+          </View>
+          {showWeight ? (
+            <View style={{ flex: 1, gap: theme.spacing.xs }}>
+              <SectionLabel label="Weight" />
+              <NumericInput
+                value={draft.weightText}
+                testID="item-weight-input"
+                onChangeText={(text) =>
+                  dispatch({ type: "SET_WEIGHT_TEXT", value: text })
+                }
+                buttonDecrement={() => adjustWeight(-0.5)}
+                buttonIncrement={() => adjustWeight(0.5)}
               />
-              {draft.expanded === "container" ? (
-                <View style={expandedBody}>
-                  {item.quantity > 1 && otherContainers.length > 0 ? (
+              {parsedQuantity > 1 ? (
+                <ThemedText
+                  variant="caption"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {formatWeight(parsedWeight * parsedQuantity)} total
+                </ThemedText>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        {canUse ? (
+          <Button
+            title="Use 1"
+            testID="use-item-button"
+            onPress={handleUseOne}
+            loading={useAction.submitting}
+            disabled={busy}
+            fullWidth
+          />
+        ) : null}
+
+        <View style={{ gap: theme.spacing.xs }}>
+          <SectionLabel label="Details" />
+          <DisclosureCard>
+            <DisclosureRow
+              label="Container"
+              summary={currentContainer?.name ?? "None"}
+              highlighted
+              isOpen={draft.expanded === "container"}
+              onPress={() => toggleSection("container")}
+              testID="item-container-row"
+            />
+            {draft.expanded === "container" ? (
+              <View style={expandedBody}>
+                {item.quantity > 1 && otherContainers.length > 0 ? (
+                  <View style={chipRow}>
+                    <Chip
+                      label={`Move all (${item.quantity})`}
+                      onPress={() =>
+                        dispatch({ type: "SET_MOVE_MODE", value: "all" })
+                      }
+                      selected={draft.moveMode === "all"}
+                      color={unitChipColor(draft.moveMode === "all")}
+                      testID="move-mode-all"
+                    />
+                    <Chip
+                      label="Split stack"
+                      onPress={() =>
+                        dispatch({ type: "SET_MOVE_MODE", value: "split" })
+                      }
+                      selected={draft.moveMode === "split"}
+                      color={unitChipColor(draft.moveMode === "split")}
+                      testID="move-mode-split"
+                    />
+                  </View>
+                ) : null}
+                {splitMode ? (
+                  <View style={{ gap: theme.spacing.sm }}>
+                    <NumericInput
+                      keyboardType="number-pad"
+                      value={draft.splitAmountText}
+                      testID="split-amount-input"
+                      onChangeText={(text) =>
+                        dispatch({
+                          type: "SET_SPLIT_AMOUNT_TEXT",
+                          value: text,
+                        })
+                      }
+                      buttonDecrement={() => adjustSplitAmount(-1)}
+                      buttonIncrement={() => adjustSplitAmount(1)}
+                    />
+                    <ThemedText variant="caption">
+                      {`Choose 1 to ${item.quantity - 1}`}
+                    </ThemedText>
                     <View style={chipRow}>
-                      <Chip
-                        label={`Move all (${item.quantity})`}
-                        onPress={() =>
-                          dispatch({ type: "SET_MOVE_MODE", value: "all" })
-                        }
-                        selected={draft.moveMode === "all"}
-                        color={unitChipColor(draft.moveMode === "all")}
-                        testID="move-mode-all"
-                      />
-                      <Chip
-                        label="Split stack"
-                        onPress={() =>
-                          dispatch({ type: "SET_MOVE_MODE", value: "split" })
-                        }
-                        selected={draft.moveMode === "split"}
-                        color={unitChipColor(draft.moveMode === "split")}
-                        testID="move-mode-split"
-                      />
-                    </View>
-                  ) : null}
-                  {splitMode ? (
-                    <View style={{ gap: theme.spacing.sm }}>
-                      <NumericInput
-                        keyboardType="number-pad"
-                        value={draft.splitAmountText}
-                        testID="split-amount-input"
-                        onChangeText={(text) =>
-                          dispatch({
-                            type: "SET_SPLIT_AMOUNT_TEXT",
-                            value: text,
-                          })
-                        }
-                        buttonDecrement={() => adjustSplitAmount(-1)}
-                        buttonIncrement={() => adjustSplitAmount(1)}
-                      />
-                      <ThemedText variant="caption">
-                        {`Choose 1 to ${item.quantity - 1}`}
-                      </ThemedText>
-                      <View style={chipRow}>
-                        {otherContainers.map((container) => {
-                          const selected =
-                            draft.splitDestinationId ===
-                            container.storage_location_id;
-                          return (
-                            <Chip
-                              key={`split-destination-${container.storage_location_id}`}
-                              label={container.name}
-                              onPress={() =>
-                                dispatch({
-                                  type: "SET_SPLIT_DESTINATION",
-                                  value: container.storage_location_id,
-                                })
-                              }
-                              selected={selected}
-                              color={unitChipColor(selected)}
-                              testID={`split-destination-${container.storage_location_id}`}
-                            />
-                          );
-                        })}
-                      </View>
-                      <Button
-                        title="Split"
-                        size="sm"
-                        testID="confirm-split-button"
-                        onPress={handleSplit}
-                        loading={splitAction.submitting}
-                        disabled={
-                          busy ||
-                          !splitAmountValid ||
-                          validSplitDestinationId === null
-                        }
-                        fullWidth
-                      />
-                    </View>
-                  ) : (
-                    <View style={chipRow}>
-                      {containerList.map((container) => {
+                      {otherContainers.map((container) => {
                         const selected =
-                          container.storage_location_id ===
-                          item.storage_location_id;
+                          draft.splitDestinationId ===
+                          container.storage_location_id;
                         return (
                           <Chip
-                            key={`item-container-${container.storage_location_id}`}
+                            key={`split-destination-${container.storage_location_id}`}
                             label={container.name}
                             onPress={() =>
-                              handleMoveTo(container.storage_location_id)
+                              dispatch({
+                                type: "SET_SPLIT_DESTINATION",
+                                value: container.storage_location_id,
+                              })
                             }
                             selected={selected}
                             color={unitChipColor(selected)}
-                            testID={`item-container-${container.storage_location_id}`}
+                            testID={`split-destination-${container.storage_location_id}`}
                           />
                         );
                       })}
                     </View>
-                  )}
-                </View>
-              ) : null}
-              <CardDivider />
-              <DisclosureRow
-                label="Tags"
-                summary={
-                  activeSelectedTags.length > 0
-                    ? activeSelectedTags.map((tag) => tag.name).join(", ")
-                    : "Add"
-                }
-                highlighted={activeSelectedTags.length > 0}
-                isOpen={draft.expanded === "tags"}
-                onPress={() => toggleSection("tags")}
-                testID="item-tags-row"
-              />
-              {draft.expanded === "tags" ? (
-                <View style={expandedBody}>
+                    <Button
+                      title="Split"
+                      size="sm"
+                      testID="confirm-split-button"
+                      onPress={handleSplit}
+                      loading={splitAction.submitting}
+                      disabled={
+                        busy ||
+                        !splitAmountValid ||
+                        validSplitDestinationId === null
+                      }
+                      fullWidth
+                    />
+                  </View>
+                ) : (
                   <View style={chipRow}>
-                    {allTags.map((tag) => {
-                      const children = childrenByParent.get(tag.tag_id) ?? [];
-                      const childSelected = children.some((child) =>
-                        visibleSelectedTagIds.includes(child.tag_id),
-                      );
-                      const selected = visibleSelectedTagIds.includes(
-                        tag.tag_id,
-                      );
+                    {containerList.map((container) => {
+                      const selected =
+                        container.storage_location_id ===
+                        item.storage_location_id;
                       return (
                         <Chip
-                          key={`item-tag-${tag.tag_id}`}
-                          label={tag.name}
+                          key={`item-container-${container.storage_location_id}`}
+                          label={container.name}
                           onPress={() =>
-                            dispatch({ type: "TOGGLE_TAG", tagId: tag.tag_id })
+                            handleMoveTo(container.storage_location_id)
                           }
-                          selected={selected || childSelected}
-                          filled={selected}
-                          color={
-                            selected || childSelected
-                              ? theme.colors.accent
-                              : theme.colors.border
-                          }
-                          testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
+                          selected={selected}
+                          color={unitChipColor(selected)}
+                          testID={`item-container-${container.storage_location_id}`}
                         />
                       );
                     })}
                   </View>
-                </View>
-              ) : null}
-              <CardDivider />
-              <DisclosureRow
-                label="Value"
-                summary={
-                  draft.valueText.trim().length > 0
-                    ? `${draft.valueText.trim()} ${draft.valueCurrency}`
-                    : "Add"
-                }
-                highlighted={draft.valueText.trim().length > 0}
-                isOpen={draft.expanded === "value"}
-                onPress={() => toggleSection("value")}
-                testID="item-value-row"
-              />
-              {draft.expanded === "value" ? (
-                <View style={expandedBody}>
-                  <CoinInput
-                    amountText={draft.valueText}
-                    onChangeAmountText={(text) =>
-                      dispatch({ type: "SET_VALUE_TEXT", value: text })
-                    }
-                    currency={draft.valueCurrency}
-                    onChangeCurrency={(value) =>
-                      dispatch({ type: "SET_VALUE_CURRENCY", value })
-                    }
-                    placeholder="Value"
-                    testIdPrefix="item-value"
-                  />
-                </View>
-              ) : null}
-              <CardDivider />
-              <DisclosureRow
-                label="Rarity"
-                summary={draft.rarity}
-                highlighted={draft.rarity !== "Common"}
-                isOpen={draft.expanded === "rarity"}
-                onPress={() => toggleSection("rarity")}
-                testID="item-rarity-row"
-              />
-              {draft.expanded === "rarity" ? (
-                <View style={expandedBody}>
-                  <RarityPicker
-                    value={draft.rarity}
-                    onChange={(rarity) =>
-                      dispatch({ type: "SET_RARITY", value: rarity })
-                    }
-                    testIdPrefix="item-rarity"
-                  />
-                </View>
-              ) : null}
-            </DisclosureCard>
-          </View>
-
-          <View style={{ gap: theme.spacing.xs }}>
-            <SectionLabel label="Actions" />
-            <DisclosureCard>
-              <DisclosureRow
-                label="Remove item"
-                summary={removeSummary}
-                highlighted={draft.expanded === "remove"}
-                isOpen={draft.expanded === "remove"}
-                onPress={handleToggleRemoveSection}
-                testID="item-remove-row"
-              />
-              {draft.expanded === "remove" ? (
-                <View style={expandedBody}>
-                  <View style={chipRow}>
-                    <Chip
-                      label="Sell"
-                      onPress={() => handleSelectRemoveKind("sell")}
-                      selected={removeKind === "sell"}
-                      color={unitChipColor(removeKind === "sell")}
-                      testID="item-remove-sell"
-                    />
-                    <Chip
-                      label="Drop"
-                      onPress={() => handleSelectRemoveKind("drop")}
-                      selected={removeKind === "drop"}
-                      color={unitChipColor(removeKind === "drop")}
-                      testID="item-remove-drop"
-                    />
-                    {hasOtherCharacters ? (
+                )}
+              </View>
+            ) : null}
+            <CardDivider />
+            <DisclosureRow
+              label="Tags"
+              summary={
+                activeSelectedTags.length > 0
+                  ? activeSelectedTags.map((tag) => tag.name).join(", ")
+                  : "Add"
+              }
+              highlighted={activeSelectedTags.length > 0}
+              isOpen={draft.expanded === "tags"}
+              onPress={() => toggleSection("tags")}
+              testID="item-tags-row"
+            />
+            {draft.expanded === "tags" ? (
+              <View style={expandedBody}>
+                <View style={chipRow}>
+                  {allTags.map((tag) => {
+                    const children = childrenByParent.get(tag.tag_id) ?? [];
+                    const childSelected = children.some((child) =>
+                      visibleSelectedTagIds.includes(child.tag_id),
+                    );
+                    const selected = visibleSelectedTagIds.includes(tag.tag_id);
+                    return (
                       <Chip
-                        label="Transfer"
-                        onPress={() => handleSelectRemoveKind("transfer")}
-                        selected={removeKind === "transfer"}
-                        color={unitChipColor(removeKind === "transfer")}
-                        testID="item-remove-transfer"
+                        key={`item-tag-${tag.tag_id}`}
+                        label={tag.name}
+                        onPress={() =>
+                          dispatch({ type: "TOGGLE_TAG", tagId: tag.tag_id })
+                        }
+                        selected={selected || childSelected}
+                        filled={selected}
+                        color={
+                          selected || childSelected
+                            ? theme.colors.accent
+                            : theme.colors.border
+                        }
+                        testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
                       />
-                    ) : null}
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+            <CardDivider />
+            <DisclosureRow
+              label="Value"
+              summary={
+                draft.valueText.trim().length > 0
+                  ? `${draft.valueText.trim()} ${draft.valueCurrency}`
+                  : "Add"
+              }
+              highlighted={draft.valueText.trim().length > 0}
+              isOpen={draft.expanded === "value"}
+              onPress={() => toggleSection("value")}
+              testID="item-value-row"
+            />
+            {draft.expanded === "value" ? (
+              <View style={expandedBody}>
+                <CoinInput
+                  amountText={draft.valueText}
+                  onChangeAmountText={(text) =>
+                    dispatch({ type: "SET_VALUE_TEXT", value: text })
+                  }
+                  currency={draft.valueCurrency}
+                  onChangeCurrency={(value) =>
+                    dispatch({ type: "SET_VALUE_CURRENCY", value })
+                  }
+                  placeholder="Value"
+                  testIdPrefix="item-value"
+                />
+              </View>
+            ) : null}
+            <CardDivider />
+            <DisclosureRow
+              label="Rarity"
+              summary={draft.rarity}
+              highlighted={draft.rarity !== "Common"}
+              isOpen={draft.expanded === "rarity"}
+              onPress={() => toggleSection("rarity")}
+              testID="item-rarity-row"
+            />
+            {draft.expanded === "rarity" ? (
+              <View style={expandedBody}>
+                <RarityPicker
+                  value={draft.rarity}
+                  onChange={(rarity) =>
+                    dispatch({ type: "SET_RARITY", value: rarity })
+                  }
+                  testIdPrefix="item-rarity"
+                />
+              </View>
+            ) : null}
+          </DisclosureCard>
+        </View>
+
+        <View style={{ gap: theme.spacing.xs }}>
+          <SectionLabel label="Actions" />
+          <DisclosureCard>
+            <DisclosureRow
+              label="Remove item"
+              summary={removeSummary}
+              highlighted={draft.expanded === "remove"}
+              isOpen={draft.expanded === "remove"}
+              onPress={handleToggleRemoveSection}
+              testID="item-remove-row"
+            />
+            {draft.expanded === "remove" ? (
+              <View style={expandedBody}>
+                <View style={chipRow}>
+                  <Chip
+                    label="Sell"
+                    onPress={() => handleSelectRemoveKind("sell")}
+                    selected={removeKind === "sell"}
+                    color={unitChipColor(removeKind === "sell")}
+                    testID="item-remove-sell"
+                  />
+                  <Chip
+                    label="Drop"
+                    onPress={() => handleSelectRemoveKind("drop")}
+                    selected={removeKind === "drop"}
+                    color={unitChipColor(removeKind === "drop")}
+                    testID="item-remove-drop"
+                  />
+                  {hasOtherCharacters ? (
                     <Chip
-                      label="Delete"
-                      onPress={() => handleSelectRemoveKind("delete")}
-                      selected={removeKind === "delete"}
-                      color={theme.colors.error}
-                      filled={removeKind === "delete"}
-                      testID="item-remove-delete"
+                      label="Transfer"
+                      onPress={() => handleSelectRemoveKind("transfer")}
+                      selected={removeKind === "transfer"}
+                      color={unitChipColor(removeKind === "transfer")}
+                      testID="item-remove-transfer"
                     />
-                  </View>
+                  ) : null}
+                  <Chip
+                    label="Delete"
+                    onPress={() => handleSelectRemoveKind("delete")}
+                    selected={removeKind === "delete"}
+                    color={theme.colors.error}
+                    filled={removeKind === "delete"}
+                    testID="item-remove-delete"
+                  />
+                </View>
 
-                  {removeKind === "sell" ? (
-                    <View style={{ gap: theme.spacing.sm }}>
-                      {item.quantity > 1 ? (
-                        <View style={{ gap: theme.spacing.sm }}>
-                          <NumericInput
-                            keyboardType="number-pad"
-                            value={draft.sellQtyText}
-                            testID="sell-quantity-input"
-                            onChangeText={setSellQtyText}
-                            buttonDecrement={() => adjustSellQty(-1)}
-                            buttonIncrement={() => adjustSellQty(1)}
-                          />
-                          <View style={chipRow}>
-                            <Chip
-                              label="1"
-                              onPress={() => setSellQtyText("1")}
-                              selected={sellQty === 1}
-                              color={unitChipColor(sellQty === 1)}
-                              testID="sell-qty-one"
-                            />
-                            <Chip
-                              label={`All (${item.quantity})`}
-                              onPress={() =>
-                                setSellQtyText(String(item.quantity))
-                              }
-                              selected={sellQty === item.quantity}
-                              color={unitChipColor(sellQty === item.quantity)}
-                              testID="sell-qty-all"
-                            />
-                          </View>
-                        </View>
-                      ) : null}
-                      <CoinInput
-                        amountText={draft.sellAmountText}
-                        onChangeAmountText={(value) =>
-                          dispatch({ type: "SET_SELL_AMOUNT_TEXT", value })
-                        }
-                        currency={draft.sellCurrency}
-                        onChangeCurrency={(value) =>
-                          dispatch({ type: "SET_SELL_CURRENCY", value })
-                        }
-                        placeholder="Sale price"
-                        testIdPrefix="sell"
-                      />
-                      {quickAmounts.length > 0 ? (
-                        <View style={chipRow}>
-                          {quickAmounts.map((option) => {
-                            const selected =
-                              draft.sellAmountText.trim() === option.amount &&
-                              draft.sellCurrency === option.currency;
-                            return (
-                              <Chip
-                                key={`sell-quick-${option.label}`}
-                                label={option.label}
-                                onPress={() => {
-                                  dispatch({
-                                    type: "SET_SELL_AMOUNT_TEXT",
-                                    value: option.amount,
-                                  });
-                                  dispatch({
-                                    type: "SET_SELL_CURRENCY",
-                                    value: option.currency,
-                                  });
-                                }}
-                                selected={selected}
-                                color={unitChipColor(selected)}
-                              />
-                            );
-                          })}
-                        </View>
-                      ) : null}
-                      {purse !== null ? (
-                        <ThemedText
-                          variant="caption"
-                          style={{ fontVariant: ["tabular-nums"] }}
-                        >
-                          Purse: {formatPurseSummary(purse)}
-                        </ThemedText>
-                      ) : null}
-                      {sellCopper > 0 ? (
-                        <Pressable
-                          style={({ pressed }) => ({
-                            flexDirection: "row",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: theme.spacing.md,
-                            opacity: pressed ? theme.opacity.pressed : 1,
-                          })}
-                          accessibilityRole="switch"
-                          accessibilityState={{ checked: draft.addToPurse }}
-                          onPress={() =>
-                            dispatch({
-                              type: "SET_ADD_TO_PURSE",
-                              value: !draft.addToPurse,
-                            })
-                          }
-                          testID="sell-add-purse-toggle"
-                        >
-                          <View style={{ flex: 1, gap: theme.spacing.xs }}>
-                            <ThemedText variant="body">Add to purse</ThemedText>
-                            <ThemedText variant="caption">
-                              Turn off if coins go to party loot
-                            </ThemedText>
-                          </View>
-                          <Switch
-                            accessible={false}
-                            value={draft.addToPurse}
-                            onValueChange={(value) =>
-                              dispatch({ type: "SET_ADD_TO_PURSE", value })
-                            }
-                            trackColor={{
-                              false: theme.colors.border,
-                              true: theme.colors.accent,
-                            }}
-                          />
-                        </Pressable>
-                      ) : null}
-                      {draft.addToPurse && purse !== null ? (
-                        <PursePreview
-                          purse={purse}
-                          direction="receive"
-                          amountText={draft.sellAmountText}
-                          currency={draft.sellCurrency}
-                          label="After sale"
+                {removeKind === "sell" ? (
+                  <View style={{ gap: theme.spacing.sm }}>
+                    {item.quantity > 1 ? (
+                      <View style={{ gap: theme.spacing.sm }}>
+                        <NumericInput
+                          keyboardType="number-pad"
+                          value={draft.sellQtyText}
+                          testID="sell-quantity-input"
+                          onChangeText={setSellQtyText}
+                          buttonDecrement={() => adjustSellQty(-1)}
+                          buttonIncrement={() => adjustSellQty(1)}
                         />
-                      ) : null}
-                      <Input
-                        placeholder="Buyer / note (optional)"
-                        value={draft.sellNote}
-                        onChangeText={(text) =>
-                          dispatch({ type: "SET_SELL_NOTE", value: text })
-                        }
-                        testID="sell-note-input"
-                      />
-                      <Button
-                        title={sellButtonTitle}
-                        testID="confirm-sell-button"
-                        onPress={handleSell}
-                        loading={removeAction.submitting}
-                        disabled={busy}
-                        fullWidth
-                      />
-                    </View>
-                  ) : null}
-
-                  {removeKind === "drop" ? (
-                    <View style={{ gap: theme.spacing.sm }}>
-                      {item.quantity > 1 ? (
-                        <View style={{ gap: theme.spacing.sm }}>
-                          <NumericInput
-                            keyboardType="number-pad"
-                            value={draft.dropQtyText}
-                            testID="drop-quantity-input"
-                            onChangeText={(text) =>
-                              dispatch({
-                                type: "SET_DROP_QTY_TEXT",
-                                value: text,
-                              })
-                            }
-                            buttonDecrement={() => adjustDropQty(-1)}
-                            buttonIncrement={() => adjustDropQty(1)}
+                        <View style={chipRow}>
+                          <Chip
+                            label="1"
+                            onPress={() => setSellQtyText("1")}
+                            selected={sellQty === 1}
+                            color={unitChipColor(sellQty === 1)}
+                            testID="sell-qty-one"
                           />
-                          <View style={chipRow}>
-                            <Chip
-                              label="1"
-                              onPress={() =>
-                                dispatch({
-                                  type: "SET_DROP_QTY_TEXT",
-                                  value: "1",
-                                })
-                              }
-                              selected={dropQty === 1}
-                              color={unitChipColor(dropQty === 1)}
-                              testID="drop-qty-one"
-                            />
-                            <Chip
-                              label={`All (${item.quantity})`}
-                              onPress={() =>
-                                dispatch({
-                                  type: "SET_DROP_QTY_TEXT",
-                                  value: String(item.quantity),
-                                })
-                              }
-                              selected={dropQty === item.quantity}
-                              color={unitChipColor(dropQty === item.quantity)}
-                              testID="drop-qty-all"
-                            />
-                          </View>
+                          <Chip
+                            label={`All (${item.quantity})`}
+                            onPress={() =>
+                              setSellQtyText(String(item.quantity))
+                            }
+                            selected={sellQty === item.quantity}
+                            color={unitChipColor(sellQty === item.quantity)}
+                            testID="sell-qty-all"
+                          />
                         </View>
-                      ) : null}
-                      <Input
-                        placeholder="Note (optional)"
-                        value={draft.dropNote}
-                        onChangeText={(text) =>
-                          dispatch({ type: "SET_DROP_NOTE", value: text })
-                        }
-                        testID="drop-note-input"
-                      />
-                      <Button
-                        title={dropButtonTitle}
-                        testID="confirm-drop-button"
-                        onPress={handleDrop}
-                        loading={removeAction.submitting}
-                        disabled={busy}
-                        fullWidth
-                      />
-                    </View>
-                  ) : null}
-
-                  {removeKind === "transfer" && hasOtherCharacters ? (
-                    <View style={{ gap: theme.spacing.sm }}>
+                      </View>
+                    ) : null}
+                    <CoinInput
+                      amountText={draft.sellAmountText}
+                      onChangeAmountText={(value) =>
+                        dispatch({ type: "SET_SELL_AMOUNT_TEXT", value })
+                      }
+                      currency={draft.sellCurrency}
+                      onChangeCurrency={(value) =>
+                        dispatch({ type: "SET_SELL_CURRENCY", value })
+                      }
+                      placeholder="Sale price"
+                      testIdPrefix="sell"
+                    />
+                    {quickAmounts.length > 0 ? (
                       <View style={chipRow}>
-                        {otherCharacters.map((character) => {
+                        {quickAmounts.map((option) => {
                           const selected =
-                            character.character_id ===
-                            effectiveTransferTargetId;
+                            draft.sellAmountText.trim() === option.amount &&
+                            draft.sellCurrency === option.currency;
                           return (
                             <Chip
-                              key={`transfer-target-${character.character_id}`}
-                              label={character.name}
-                              onPress={() =>
+                              key={`sell-quick-${option.label}`}
+                              label={option.label}
+                              onPress={() => {
                                 dispatch({
-                                  type: "SET_TRANSFER_TARGET",
-                                  value: character.character_id,
-                                })
-                              }
+                                  type: "SET_SELL_AMOUNT_TEXT",
+                                  value: option.amount,
+                                });
+                                dispatch({
+                                  type: "SET_SELL_CURRENCY",
+                                  value: option.currency,
+                                });
+                              }}
                               selected={selected}
                               color={unitChipColor(selected)}
-                              testID={`transfer-target-${character.character_id}`}
                             />
                           );
                         })}
                       </View>
-                      <Button
-                        title={
-                          selectedTransferTarget !== null
-                            ? `Transfer to ${selectedTransferTarget.name}`
-                            : "Transfer"
-                        }
-                        testID="confirm-transfer-button"
-                        onPress={handleTransfer}
-                        loading={transferAction.submitting}
-                        disabled={busy || validTransferTargetId === null}
-                        fullWidth
-                      />
-                    </View>
-                  ) : null}
-
-                  {removeKind === "delete" ? (
-                    <View style={{ gap: theme.spacing.sm }}>
-                      <ThemedText variant="caption">
-                        Removes this item without changing your purse.
+                    ) : null}
+                    {purse !== null ? (
+                      <ThemedText
+                        variant="caption"
+                        style={{ fontVariant: ["tabular-nums"] }}
+                      >
+                        Purse: {formatPurseSummary(purse)}
                       </ThemedText>
-                      <Button
-                        title="Delete item"
-                        testID="delete-item-button"
-                        variant="secondary"
-                        onPress={handleDelete}
-                        loading={deleteAction.submitting}
-                        disabled={busy}
-                        fullWidth
-                        style={{ borderColor: theme.colors.error }}
+                    ) : null}
+                    {sellCopper > 0 ? (
+                      <Pressable
+                        style={({ pressed }) => ({
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: theme.spacing.md,
+                          opacity: pressed ? theme.opacity.pressed : 1,
+                        })}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: draft.addToPurse }}
+                        onPress={() =>
+                          dispatch({
+                            type: "SET_ADD_TO_PURSE",
+                            value: !draft.addToPurse,
+                          })
+                        }
+                        testID="sell-add-purse-toggle"
+                      >
+                        <View style={{ flex: 1, gap: theme.spacing.xs }}>
+                          <ThemedText variant="body">Add to purse</ThemedText>
+                          <ThemedText variant="caption">
+                            Turn off if coins go to party loot
+                          </ThemedText>
+                        </View>
+                        <Switch
+                          accessible={false}
+                          value={draft.addToPurse}
+                          onValueChange={(value) =>
+                            dispatch({ type: "SET_ADD_TO_PURSE", value })
+                          }
+                          trackColor={{
+                            false: theme.colors.border,
+                            true: theme.colors.accent,
+                          }}
+                        />
+                      </Pressable>
+                    ) : null}
+                    {draft.addToPurse && purse !== null ? (
+                      <PursePreview
+                        purse={purse}
+                        direction="receive"
+                        amountText={draft.sellAmountText}
+                        currency={draft.sellCurrency}
+                        label="After sale"
                       />
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-            </DisclosureCard>
-          </View>
+                    ) : null}
+                    <Input
+                      placeholder="Buyer / note (optional)"
+                      value={draft.sellNote}
+                      onChangeText={(text) =>
+                        dispatch({ type: "SET_SELL_NOTE", value: text })
+                      }
+                      testID="sell-note-input"
+                    />
+                    <Button
+                      title={sellButtonTitle}
+                      testID="confirm-sell-button"
+                      onPress={handleSell}
+                      loading={removeAction.submitting}
+                      disabled={busy}
+                      fullWidth
+                    />
+                  </View>
+                ) : null}
 
-          {actionError !== null ? (
-            <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-              {actionError}
-            </ThemedText>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+                {removeKind === "drop" ? (
+                  <View style={{ gap: theme.spacing.sm }}>
+                    {item.quantity > 1 ? (
+                      <View style={{ gap: theme.spacing.sm }}>
+                        <NumericInput
+                          keyboardType="number-pad"
+                          value={draft.dropQtyText}
+                          testID="drop-quantity-input"
+                          onChangeText={(text) =>
+                            dispatch({
+                              type: "SET_DROP_QTY_TEXT",
+                              value: text,
+                            })
+                          }
+                          buttonDecrement={() => adjustDropQty(-1)}
+                          buttonIncrement={() => adjustDropQty(1)}
+                        />
+                        <View style={chipRow}>
+                          <Chip
+                            label="1"
+                            onPress={() =>
+                              dispatch({
+                                type: "SET_DROP_QTY_TEXT",
+                                value: "1",
+                              })
+                            }
+                            selected={dropQty === 1}
+                            color={unitChipColor(dropQty === 1)}
+                            testID="drop-qty-one"
+                          />
+                          <Chip
+                            label={`All (${item.quantity})`}
+                            onPress={() =>
+                              dispatch({
+                                type: "SET_DROP_QTY_TEXT",
+                                value: String(item.quantity),
+                              })
+                            }
+                            selected={dropQty === item.quantity}
+                            color={unitChipColor(dropQty === item.quantity)}
+                            testID="drop-qty-all"
+                          />
+                        </View>
+                      </View>
+                    ) : null}
+                    <Input
+                      placeholder="Note (optional)"
+                      value={draft.dropNote}
+                      onChangeText={(text) =>
+                        dispatch({ type: "SET_DROP_NOTE", value: text })
+                      }
+                      testID="drop-note-input"
+                    />
+                    <Button
+                      title={dropButtonTitle}
+                      testID="confirm-drop-button"
+                      onPress={handleDrop}
+                      loading={removeAction.submitting}
+                      disabled={busy}
+                      fullWidth
+                    />
+                  </View>
+                ) : null}
+
+                {removeKind === "transfer" && hasOtherCharacters ? (
+                  <View style={{ gap: theme.spacing.sm }}>
+                    <View style={chipRow}>
+                      {otherCharacters.map((character) => {
+                        const selected =
+                          character.character_id === effectiveTransferTargetId;
+                        return (
+                          <Chip
+                            key={`transfer-target-${character.character_id}`}
+                            label={character.name}
+                            onPress={() =>
+                              dispatch({
+                                type: "SET_TRANSFER_TARGET",
+                                value: character.character_id,
+                              })
+                            }
+                            selected={selected}
+                            color={unitChipColor(selected)}
+                            testID={`transfer-target-${character.character_id}`}
+                          />
+                        );
+                      })}
+                    </View>
+                    <Button
+                      title={
+                        selectedTransferTarget !== null
+                          ? `Transfer to ${selectedTransferTarget.name}`
+                          : "Transfer"
+                      }
+                      testID="confirm-transfer-button"
+                      onPress={handleTransfer}
+                      loading={transferAction.submitting}
+                      disabled={busy || validTransferTargetId === null}
+                      fullWidth
+                    />
+                  </View>
+                ) : null}
+
+                {removeKind === "delete" ? (
+                  <View style={{ gap: theme.spacing.sm }}>
+                    <ThemedText variant="caption">
+                      Removes this item without changing your purse.
+                    </ThemedText>
+                    <Button
+                      title="Delete item"
+                      testID="delete-item-button"
+                      variant="secondary"
+                      onPress={handleDelete}
+                      loading={deleteAction.submitting}
+                      disabled={busy}
+                      fullWidth
+                      style={{ borderColor: theme.colors.error }}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </DisclosureCard>
+        </View>
+
+        {actionError !== null ? (
+          <ThemedText variant="caption" style={{ color: theme.colors.error }}>
+            {actionError}
+          </ThemedText>
+        ) : null}
+      </KeyboardAwareScrollView>
+      <FormFooter>
+        <Button
+          title="Save"
+          onPress={handleSave}
+          loading={saveAction.submitting}
+          disabled={!canSave || !isDirty}
+          testID="save-item-button"
+          fullWidth
+        />
+      </FormFooter>
     </View>
   );
 };

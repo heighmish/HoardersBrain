@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { DatabaseProvider } from "@/db/DatabaseProvider";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { CharacterProvider } from "@/stores/CharacterContext";
 import { InventoryDisplayProvider } from "@/stores/InventoryDisplayContext";
 import {
@@ -156,13 +157,19 @@ export default function RootLayout() {
     <AppThemeProvider>
       <ErrorBoundary>
         <SafeAreaProvider>
-          <DatabaseProvider>
-            <CharacterProvider>
-              <InventoryDisplayProvider>
-                <RootNavigator />
-              </InventoryDisplayProvider>
-            </CharacterProvider>
-          </DatabaseProvider>
+          <KeyboardProvider
+            statusBarTranslucent
+            navigationBarTranslucent
+            preserveEdgeToEdge
+          >
+            <DatabaseProvider>
+              <CharacterProvider>
+                <InventoryDisplayProvider>
+                  <RootNavigator />
+                </InventoryDisplayProvider>
+              </CharacterProvider>
+            </DatabaseProvider>
+          </KeyboardProvider>
         </SafeAreaProvider>
       </ErrorBoundary>
     </AppThemeProvider>

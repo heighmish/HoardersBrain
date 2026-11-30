@@ -7,6 +7,7 @@ import {
   DisclosureRow,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
+import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import CoinInput from "@/components/CoinInput";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
@@ -39,14 +40,8 @@ import {
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from "react-native";
+import { Keyboard, Pressable, Switch, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ItemInput = Omit<
   Item,
@@ -72,20 +67,19 @@ const ACQUISITION_OPTIONS: readonly {
   { id: "bought", label: "Bought" },
 ];
 
+const returnToInventory = () =>
+  router.canGoBack() ? router.back() : router.replace("/(tabs)");
+
 const CreateItemForm = () => {
-  const theme = useTheme();
   const character = useSelectedCharacter();
   const { storageId } = useLocalSearchParams<{ storageId?: string }>();
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <AppHeader title="New item" />
-      <ItemFormBody
-        key={character.id}
-        characterId={character.id}
-        storageId={parseIdParam(storageId) ?? undefined}
-      />
-    </View>
+    <ItemFormBody
+      key={character.id}
+      characterId={character.id}
+      storageId={parseIdParam(storageId) ?? undefined}
+    />
   );
 };
 
@@ -150,8 +144,8 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
 
   const defaultContainerId =
     selectedContainerId === null
-      ? (containerList.find((entry) => entry.carrying) ?? containerList[0])
-          ?.storage_location_id ?? null
+      ? ((containerList.find((entry) => entry.carrying) ?? containerList[0])
+          ?.storage_location_id ?? null)
       : null;
   const containerId = selectedContainerId ?? defaultContainerId;
 
@@ -223,6 +217,8 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
       return;
     }
 
+    Keyboard.dismiss();
+
     const quantity = parseClampedPositiveInt(quantityText);
     const weight = weightTracking ? parseNonNegative(weightText) : ZERO;
     const { value, value_currency } = parseOptionalValue();
@@ -236,7 +232,8 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
         {
           ...itemInput,
           name: trimmedName,
-          description: trimmedDescription.length > 0 ? trimmedDescription : null,
+          description:
+            trimmedDescription.length > 0 ? trimmedDescription : null,
           quantity,
           storage_location_id: targetContainerId,
           weight,
@@ -246,22 +243,24 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
         visibleSelectedTagIds,
         acquisition,
       );
-      router.back();
+      returnToInventory();
     }, "Failed to save item.");
   };
 
   const valueSummary =
-    valueText.trim().length > 0 ? `${valueText.trim()} ${valueCurrency}` : "Add";
+    valueText.trim().length > 0
+      ? `${valueText.trim()} ${valueCurrency}`
+      : "Add";
   const acquisitionSummary =
     ACQUISITION_OPTIONS.find((option) => option.id === acquisitionKind)
       ?.label ?? "None";
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1 }}
-    >
-      <ScrollView
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <AppHeader title="New item" />
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        bottomOffset={FORM_FOOTER_OFFSET}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -515,7 +514,9 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                           opacity: pressed ? theme.opacity.pressed : 1,
                         })}
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: shouldDeductFromPurse }}
+                        accessibilityState={{
+                          checked: shouldDeductFromPurse,
+                        }}
                         onPress={() =>
                           setShouldDeductFromPurse(!shouldDeductFromPurse)
                         }
@@ -563,8 +564,7 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
                   </View>
                 ) : null}
 
-                {acquisitionKind === "looted" ||
-                acquisitionKind === "found" ? (
+                {acquisitionKind === "looted" || acquisitionKind === "found" ? (
                   <Input
                     placeholder="Source (optional)"
                     value={acquisitionNote}
@@ -608,7 +608,8 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
             {action.error}
           </ThemedText>
         ) : null}
-
+      </KeyboardAwareScrollView>
+      <FormFooter>
         <Button
           title="Create"
           onPress={submit}
@@ -621,8 +622,8 @@ const ItemFormBody = ({ characterId, storageId }: ItemFormBodyProps) => {
           testID="create-item-button"
           fullWidth
         />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormFooter>
+    </View>
   );
 };
 
