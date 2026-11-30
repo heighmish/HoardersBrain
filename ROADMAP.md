@@ -12,7 +12,7 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 - Items: create (with Looted / Found / Bought acquisition + purse deduction), unified `ItemDetail` inline editing, move/split stacks, transfer between characters, quick use (`-1` on rows, `Use 1` in detail), item value, Sell (50%/100% quick picks + purse credit), Drop, and instant soft-delete.
 - Hierarchical tags (global or character-scoped, one-level nesting, `is_usable` flag) managed in Settings → Tags.
 - Virtualized inventory list, floating search pill + `Usable` / tag filter chips, display column/row toggles (`InventoryDisplaySheet`), and side-by-side Currency & Encumbrance summary tiles.
-- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with shared `CoinAmountField` purse previews and ledger logging.
+- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with shared `CoinInput` / `PursePreview` primitives and ledger logging.
 - Ledger tab (second tab): day-grouped activity history with keyset cursor pagination, floating bottom search bar, newest/oldest time sort, signed coin deltas, and one-tap Restore for soft-deleted items and containers.
 - Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, and Maestro E2E coverage.
 
@@ -75,7 +75,7 @@ Core tabletop inventory ergonomics, hierarchical tags replacing `item_type`, ite
 
 Make spending and receiving coins at the table fast, especially for things that resolve immediately in play without creating an inventory item (inn rooms, tavern rounds, bribes, spellcasting services, quest rewards, looted coin piles).
 
-- [x] Re-use the Buy/Sell purse-preview pattern (`CoinAmountField`) inside `UpdateCurrencySheet` for **Spend** (services/expenses) and **Receive** (loot/rewards) with optional reason/source notes
+- [x] Re-use the Buy/Sell purse-preview pattern (`CoinInput` / `PursePreview`) inside `UpdateCurrencySheet` for **Spend** (services/expenses) and **Receive** (loot/rewards) with optional reason/source notes
 - [x] Keep direct exact-balance editing available alongside quick Spend / Receive
 - [x] Write ledger entries for all currency transactions and balance edits
 
@@ -157,19 +157,30 @@ Characters either own their definitions or inherit a campaign's. Balances and in
 
 ---
 
+## Potential features (ideation — to re-evaluate)
+
+Uncommitted ideas worth revisiting at the right checkpoint — not locked into a phase yet.
+
+- **Item abilities & inline dice formatting** *(re-evaluate before Phase 5 Item Library so templates can adopt it if kept)*:
+  - *Description vs. abilities:* consider separating flavor/appearance (e.g. *"Swirling buckler with an insignia of a snake"*) from mechanical rules/abilities (e.g. *"Add 1d6 on reflex saves"*). Needs a reality check on whether two fields is too heavy when many players leave both blank and just remember.
+  - *Inline auto-formatting (visual-only first):* parse dice notation (`1d6`, `2d4+2`, etc.) from plain text into subtle die-icon styling at render time. Non-interactive initially — hooking up tap-to-roll later is straightforward if we want in-game rolling. Note: rendering formatted tokens would mean revisiting `ItemDetail`'s always-editable `TextInput`.
+  - *Containers:* open question on whether containers would also carry abilities/effects and where that would appear, since specific cases like Bag of Holding are already partially covered by `is_fixed_weight` and planned capacity limits.
+
 ## Icebox
 
 - **5.1 SRD item catalog** — ship the 5.1 SRD (CC-BY-4.0, needs only attribution) as preloaded templates in the Item Library.
 - **Pathfinder 2e pack** — bulk instead of pounds, item levels, PF2e rarity semantics (common/uncommon/rare/unique), same base-10 coin chain; ships as a creation preset.
 - **Multiplayer campaign sync + party view** — needs a proper backend (API + auth); party view shows all characters in a campaign with combined carry capacity for dividing loot.
 - **Export/import** — JSON backup of a character or campaign; sharing between devices.
-- **Magic item charge tracking** (may end up covered by custom attributes), gems/art quick-add with value, dice roller, weight unit preference (lbs/kg).
+- **Magic item charge tracking** (may end up covered by custom attributes), gems/art quick-add with value, dice roller (could later hook into inline formatted dice tokens), weight unit preference (lbs/kg).
 
 ## Open design questions
 
 1. **Ledger granularity** — should direct quantity edits in `ItemDetail` write ledger rows, or only explicit actions (Buy, Sell, Drop, Use, Transfer, Spend/Receive)?
 2. **Inventory value total placement** — where does total item value fit best (inside the currency sheet/screen, as secondary info on the Currency tile, or elsewhere)?
 3. **Campaign timing** — before Phase 6 (data-driven currencies) starts, decide whether to keep character/global scoping first (matching tags) or introduce Campaigns earlier so the schema migration happens once.
+4. **Description vs. abilities split** — is separating flavor text from mechanical abilities worth an extra field when many players leave both blank, and if kept, should abilities be a single text block or a list of entries?
+5. **Container abilities** — should containers carry abilities/effects beyond existing flags (`is_fixed_weight`, planned capacity limits), and where in the UI would those be surfaced?
 
 ## Decisions
 
