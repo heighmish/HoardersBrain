@@ -1,7 +1,14 @@
 import { useTheme } from "@/stores/ThemeContext";
+import type { ComponentRef, Ref } from "react";
 import { TextInput, TextInputProps } from "react-native";
 
-const Input: React.FC<TextInputProps> = ({ style, ...props }) => {
+export type InputRef = ComponentRef<typeof TextInput>;
+
+interface InputProps extends TextInputProps {
+  ref?: Ref<InputRef>;
+}
+
+const Input: React.FC<InputProps> = ({ style, ...props }) => {
   const theme = useTheme();
 
   return (

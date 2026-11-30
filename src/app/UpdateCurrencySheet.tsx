@@ -1,6 +1,6 @@
 import Badge from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import Input from "@/components/Basic/Input";
+import Input, { type InputRef } from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import PursePreview from "@/components/PursePreview";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -31,7 +31,7 @@ import {
   toNonNegativeInt,
 } from "@/utils/numbers";
 import { router } from "expo-router";
-import React, { useReducer } from "react";
+import React, { useReducer, useRef } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -125,7 +125,7 @@ const SheetCoinInput: React.FC<SheetCoinInputProps> = ({
         style={{
           backgroundColor: theme.colors.background,
           minHeight: theme.layout.touchMin,
-          paddingVertical: 0,
+          paddingVertical: theme.spacing.xs,
           textAlignVertical: "center",
           fontVariant: ["tabular-nums"],
         }}
@@ -281,6 +281,9 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const db = useDatabase();
+  const editInputRefs = useRef<
+    Partial<Record<CoinDenomination, InputRef | null>>
+  >({});
   const [state, dispatch] = useReducer(
     currencyReducer,
     initial,
@@ -449,7 +452,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
             style={{
               backgroundColor: theme.colors.background,
               minHeight: theme.layout.touchMin,
-              paddingVertical: 0,
+              paddingVertical: theme.spacing.xs,
               textAlignVertical: "center",
             }}
           />
@@ -500,7 +503,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
             style={{
               backgroundColor: theme.colors.background,
               minHeight: theme.layout.touchMin,
-              paddingVertical: 0,
+              paddingVertical: theme.spacing.xs,
               textAlignVertical: "center",
             }}
           />
@@ -530,9 +533,11 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
                 {row.map((coin) => {
                   const isChanged = editedPurse[coin.key] !== purse[coin.key];
                   return (
-                    <View
+                    <Pressable
                       key={coin.unit}
-                      style={{
+                      accessible={false}
+                      onPress={() => editInputRefs.current[coin.unit]?.focus()}
+                      style={({ pressed }) => ({
                         flex: 1,
                         flexDirection: "row",
                         alignItems: "center",
@@ -546,9 +551,13 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
                         borderCurve: "continuous",
                         paddingHorizontal: theme.spacing.md,
                         minHeight: theme.layout.touchMin,
-                      }}
+                        opacity: pressed ? theme.opacity.pressed : 1,
+                      })}
                     >
                       <Input
+                        ref={(node) => {
+                          editInputRefs.current[coin.unit] = node;
+                        }}
                         keyboardType="number-pad"
                         value={state.editDraft[coin.unit]}
                         onChangeText={(value) =>
@@ -567,7 +576,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
                           borderWidth: 0,
                           backgroundColor: "transparent",
                           paddingHorizontal: 0,
-                          paddingVertical: 0,
+                          paddingVertical: theme.spacing.xs,
                           textAlignVertical: "center",
                           fontVariant: ["tabular-nums"],
                         }}
@@ -578,7 +587,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
                       >
                         {coin.unit}
                       </ThemedText>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -619,7 +628,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
             style={{
               backgroundColor: theme.colors.background,
               minHeight: theme.layout.touchMin,
-              paddingVertical: 0,
+              paddingVertical: theme.spacing.xs,
               textAlignVertical: "center",
             }}
           />

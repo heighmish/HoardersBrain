@@ -9,7 +9,7 @@ import {
   StorageContainerHeader,
   StorageContainerItemRow,
 } from "@/components/StorageContainer";
-import { router, Stack } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -129,6 +129,7 @@ const Inventory = () => {
 
 const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const [ui, dispatch] = useReducer(inventoryUiReducer, INITIAL_UI_STATE);
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
@@ -480,6 +481,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       />
 
       <KeyboardStickyView
+        enabled={isFocused}
         pointerEvents="box-none"
         offset={{ closed: 0, opened: tabBarHeight }}
         onLayout={(event) => {

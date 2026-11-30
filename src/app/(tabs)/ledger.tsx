@@ -1,5 +1,5 @@
 import { AntDesign, Ionicons } from "@expo/vector-icons";
-import { router, Stack } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import React, {
   useDeferredValue,
   useMemo,
@@ -105,6 +105,7 @@ const LedgerScreen = () => {
 
 const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const db = useDatabase();
   const [ui, dispatch] = useReducer(
@@ -513,6 +514,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           />
 
           <KeyboardStickyView
+            enabled={isFocused}
             pointerEvents="box-none"
             offset={{ closed: 0, opened: tabBarHeight }}
             onLayout={(event) => {

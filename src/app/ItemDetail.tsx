@@ -443,7 +443,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
 
-  const saveAction = useAsyncAction();
+  const saveAction = useAsyncAction({ keepBusyOnSuccess: true });
   const moveAction = useAsyncAction();
   const splitAction = useAsyncAction();
   const useAction = useAsyncAction();

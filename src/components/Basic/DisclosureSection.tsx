@@ -81,7 +81,9 @@ export const DisclosureRow = ({
         opacity: pressed ? theme.opacity.pressed : 1,
       })}
     >
-      <ThemedText variant="body">{label}</ThemedText>
+      <ThemedText variant="body" style={{ flexShrink: 1 }}>
+        {label}
+      </ThemedText>
       <View
         style={{
           flexDirection: "row",

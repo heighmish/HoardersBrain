@@ -40,6 +40,9 @@ const CreateStorageForm = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <AppHeader
+        title={editingId === null ? "New container" : "Edit container"}
+      />
       {editingId === null ? (
         <StorageForm initialStorage={null} />
       ) : (
@@ -54,38 +57,27 @@ const EditStorageLoader = ({ storageId }: { storageId: number }) => {
 
   if (storage.status === "error") {
     return (
-      <>
-        <AppHeader title="Edit container" />
-        <ScreenState
-          kind="message"
-          message="Failed to load storage container"
-          actionLabel="Back"
-          onAction={returnToInventory}
-        />
-      </>
+      <ScreenState
+        kind="message"
+        message="Failed to load storage container"
+        actionLabel="Back"
+        onAction={returnToInventory}
+      />
     );
   }
 
   if (storage.status === "loading") {
-    return (
-      <>
-        <AppHeader title="Edit container" />
-        <ScreenState kind="loading" />
-      </>
-    );
+    return <ScreenState kind="loading" />;
   }
 
   if (storage.status === "missing") {
     return (
-      <>
-        <AppHeader title="Edit container" />
-        <ScreenState
-          kind="message"
-          message="Storage container not found."
-          actionLabel="Back"
-          onAction={returnToInventory}
-        />
-      </>
+      <ScreenState
+        kind="message"
+        message="Storage container not found."
+        actionLabel="Back"
+        onAction={returnToInventory}
+      />
     );
   }
 
@@ -179,7 +171,6 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
 
   return (
     <View style={{ flex: 1 }}>
-      <AppHeader title={isEditing ? "Edit container" : "New container"} />
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
         bottomOffset={FORM_FOOTER_OFFSET}
