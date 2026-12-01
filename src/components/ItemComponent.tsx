@@ -133,12 +133,16 @@ export const InventoryColumnHeaderRow: React.FC<
             <ThemedText
               variant="caption"
               numberOfLines={1}
-              style={{
-                textTransform: "uppercase",
-                letterSpacing: 0.5,
-                color: isActive ? theme.colors.accent : undefined,
-                fontWeight: isActive ? "600" : undefined,
-              }}
+              style={[
+                {
+                  textTransform: "uppercase",
+                  letterSpacing: 0.5,
+                },
+                isActive && {
+                  color: theme.colors.accent,
+                  fontWeight: "600",
+                },
+              ]}
             >
               {column.label}
             </ThemedText>
