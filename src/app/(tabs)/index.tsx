@@ -18,6 +18,7 @@ import {
 } from "@/stores/CharacterContext";
 import InventorySummaryStrip from "@/components/InventorySummaryStrip";
 import FloatingSearchDock from "@/components/FloatingSearchDock";
+import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
 import {
   CharacterSwitcherButton,
@@ -29,7 +30,7 @@ import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { sumItemCopperValue } from "@/utils/currency";
-import { itemMatchesFilter, TagFilter } from "@/utils/inventoryFilter";
+import { itemMatchesFilter, TagFilterToken } from "@/utils/inventoryFilter";
 import {
   cycleInventorySort,
   InventorySortKey,
@@ -75,7 +76,7 @@ type InventoryRow =
 interface InventoryUiState {
   query: string;
   focused: boolean;
-  tagFilter: TagFilter;
+  tagFilters: TagFilterToken[];
   collapsed: Record<number, boolean>;
   expanded: Record<number, boolean>;
   sort: InventorySortState | null;
@@ -84,8 +85,8 @@ interface InventoryUiState {
 type InventoryUiAction =
   | { type: "SET_QUERY"; query: string }
   | { type: "SET_FOCUSED"; focused: boolean }
-  | { type: "TOGGLE_TAG"; tag: Exclude<TagFilter, null> }
-  | { type: "CLEAR_TAG" }
+  | { type: "TOGGLE_TAG"; tag: TagFilterToken }
+  | { type: "REMOVE_TAG"; tag: TagFilterToken }
   | { type: "CLEAR_ALL" }
   | { type: "TOGGLE_COLLAPSE"; storageId: number; currentCollapsed: boolean }
   | { type: "TOGGLE_EXPAND"; storageId: number }
@@ -94,7 +95,7 @@ type InventoryUiAction =
 const INITIAL_UI_STATE: InventoryUiState = {
   query: "",
   focused: false,
-  tagFilter: null,
+  tagFilters: [],
   collapsed: {},
   expanded: {},
   sort: null,
@@ -112,12 +113,17 @@ const inventoryUiReducer = (
     case "TOGGLE_TAG":
       return {
         ...state,
-        tagFilter: state.tagFilter === action.tag ? null : action.tag,
+        tagFilters: state.tagFilters.includes(action.tag)
+          ? state.tagFilters.filter((tag) => tag !== action.tag)
+          : [...state.tagFilters, action.tag],
       };
-    case "CLEAR_TAG":
-      return { ...state, tagFilter: null };
+    case "REMOVE_TAG":
+      return {
+        ...state,
+        tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
+      };
     case "CLEAR_ALL":
-      return { ...state, query: "", tagFilter: null };
+      return { ...state, query: "", tagFilters: [] };
     case "TOGGLE_COLLAPSE":
       return {
         ...state,
@@ -143,7 +149,7 @@ interface TagFilterChip {
   key: string;
   label: string;
   testID: string;
-  value: Exclude<TagFilter, null>;
+  value: TagFilterToken;
 }
 
 const Inventory = () => {
@@ -177,25 +183,31 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     [allTags],
   );
 
-  // Ignore a tag filter if that tag was deleted in settings.
-  const effectiveTagFilter: TagFilter =
-    typeof ui.tagFilter === "number" && !tagById.has(ui.tagFilter)
-      ? null
-      : ui.tagFilter;
+  // Ignore tag filters for tags that were deleted in settings.
+  const effectiveTagFilters = useMemo(
+    () =>
+      ui.tagFilters.filter((token) => token === "usable" || tagById.has(token)),
+    [ui.tagFilters, tagById],
+  );
 
   const isFiltering =
-    effectiveQuery.trim().length > 0 || effectiveTagFilter !== null;
-  const hasSearchInput = ui.query.length > 0 || effectiveTagFilter !== null;
+    effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
+  const hasSearchInput = ui.query.length > 0 || effectiveTagFilters.length > 0;
 
-  const activeTagLabel = useMemo(() => {
-    if (effectiveTagFilter === null) {
-      return null;
+  const activeTagChips = useMemo(() => {
+    const chips: { token: TagFilterToken; label: string }[] = [];
+    for (const token of effectiveTagFilters) {
+      if (token === "usable") {
+        chips.push({ token, label: "Usable" });
+        continue;
+      }
+      const tag = tagById.get(token);
+      if (tag !== undefined) {
+        chips.push({ token, label: tag.name });
+      }
     }
-    if (effectiveTagFilter === "usable") {
-      return "Usable";
-    }
-    return tagById.get(effectiveTagFilter)?.name ?? null;
-  }, [effectiveTagFilter, tagById]);
+    return chips;
+  }, [effectiveTagFilters, tagById]);
 
   const tagFilterChips = useMemo<TagFilterChip[]>(() => {
     const chips: TagFilterChip[] = [
@@ -225,14 +237,14 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       const itemTags = tagsByItemId.get(item.item_id) ?? [];
       return itemMatchesFilter(item, itemTags, tagById, {
         query: effectiveQuery,
-        tagFilter: effectiveTagFilter,
+        tagFilters: effectiveTagFilters,
       });
     });
   }, [
     allItems.data,
     isFiltering,
     effectiveQuery,
-    effectiveTagFilter,
+    effectiveTagFilters,
     tagById,
     tagsByItemId,
   ]);
@@ -370,6 +382,50 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     ui.expanded,
     visibleContainers,
   ]);
+
+  const singleActiveTagChip =
+    !ui.focused && activeTagChips.length === 1 ? activeTagChips[0] : undefined;
+
+  const renderActiveTagChip = (
+    chip: { token: TagFilterToken; label: string },
+    index: number,
+    compact: boolean,
+  ) => (
+    <Pressable
+      key={chip.token}
+      accessibilityRole="button"
+      accessibilityLabel={`Remove ${chip.label} filter`}
+      onPress={() => dispatch({ type: "REMOVE_TAG", tag: chip.token })}
+      hitSlop={compact ? 8 : undefined}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.xs,
+        backgroundColor: theme.colors.accent,
+        borderRadius: theme.radius.full,
+        paddingHorizontal: theme.spacing.sm,
+        // 2 is off-grid: a compact active chip must not grow the search pill.
+        paddingVertical: compact ? 2 : theme.spacing.xs,
+        opacity: pressed ? theme.opacity.pressed : 1,
+      })}
+      testID={
+        index === 0
+          ? "active-tag-filter-chip"
+          : `active-tag-filter-chip-${index}`
+      }
+    >
+      <ThemedText
+        variant="caption"
+        style={{
+          color: theme.colors.accentText,
+          fontWeight: "600",
+        }}
+      >
+        {chip.label}
+      </ThemedText>
+      <AntDesign name="close" size={10} color={theme.colors.accentText} />
+    </Pressable>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -522,15 +578,27 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         keyExtractor={(row) => row.key}
         ListEmptyComponent={
           isFiltering ? (
-            <ThemedText
-              variant="subhead"
+            <View
               style={{
-                textAlign: "center",
-                paddingVertical: theme.spacing.lg,
+                alignItems: "center",
+                gap: theme.spacing.sm,
+                paddingVertical: theme.spacing.xl,
               }}
             >
-              No matching items
-            </ThemedText>
+              <Ionicons
+                name="search-outline"
+                size={24}
+                color={theme.colors.textMuted}
+              />
+              <ThemedText variant="subhead">No matching items</ThemedText>
+              <Button
+                title="Clear filters"
+                variant="secondary"
+                size="sm"
+                onPress={() => dispatch({ type: "CLEAR_ALL" })}
+                testID="inventory-clear-filters-button"
+              />
+            </View>
           ) : undefined
         }
         ListFooterComponent={
@@ -579,7 +647,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         tabBarOffset={tabBarHeight}
         onHeightChange={setDockHeight}
         placeholder={
-          activeTagLabel !== null ? "Filter..." : "Search items or tags"
+          effectiveTagFilters.length > 0 ? "Filter..." : "Search items or tags"
         }
         value={ui.query}
         onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
@@ -591,39 +659,9 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         clearPressedOpacity={0.6}
         onClear={() => dispatch({ type: "CLEAR_ALL" })}
         leadingSlot={
-          activeTagLabel !== null ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Clear ${activeTagLabel} filter`}
-              onPress={() => dispatch({ type: "CLEAR_TAG" })}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: theme.spacing.xs,
-                backgroundColor: theme.colors.accent,
-                borderRadius: theme.radius.full,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: 2, // Compact active chip inside pill
-                opacity: pressed ? 0.7 : 1,
-              })}
-              testID="active-tag-filter-chip"
-            >
-              <ThemedText
-                variant="caption"
-                style={{
-                  color: theme.colors.accentText,
-                  fontWeight: "600",
-                }}
-              >
-                {activeTagLabel}
-              </ThemedText>
-              <AntDesign
-                name="close"
-                size={10}
-                color={theme.colors.accentText}
-              />
-            </Pressable>
-          ) : null
+          singleActiveTagChip !== undefined
+            ? renderActiveTagChip(singleActiveTagChip, 0, true)
+            : null
         }
         topSlot={
           ui.focused ? (
@@ -637,7 +675,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
               }}
             >
               {tagFilterChips.map((chip) => {
-                const selected = ui.tagFilter === chip.value;
+                const selected = effectiveTagFilters.includes(chip.value);
                 return (
                   <Pressable
                     key={chip.key}
@@ -658,7 +696,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                       paddingHorizontal: theme.spacing.md,
                       paddingVertical: theme.spacing.xs,
                       boxShadow: theme.shadows.card,
-                      opacity: pressed ? 0.7 : 1,
+                      opacity: pressed ? theme.opacity.pressed : 1,
                     })}
                     testID={chip.testID}
                   >
@@ -676,6 +714,20 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   </Pressable>
                 );
               })}
+            </ScrollView>
+          ) : activeTagChips.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              contentContainerStyle={{
+                gap: theme.spacing.xs,
+                paddingHorizontal: theme.spacing.xs,
+              }}
+            >
+              {activeTagChips.map((chip, index) =>
+                renderActiveTagChip(chip, index, false),
+              )}
             </ScrollView>
           ) : null
         }

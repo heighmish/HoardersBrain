@@ -61,7 +61,44 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
       return null;
     }
     if (itemCount === 0) {
-      return <ThemedText variant="subhead">No items</ThemedText>;
+      return (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: theme.spacing.sm,
+          }}
+        >
+          <ThemedText variant="subhead">No items</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add item to ${storage.name}`}
+            testID={`container-add-item-${storage.storage_location_id}`}
+            hitSlop={8}
+            onPress={() => {
+              router.push({
+                pathname: "/CreateItemForm",
+                params: { storageId: storage.storage_location_id },
+              });
+            }}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+          >
+            <AntDesign name="plus" size={14} color={theme.colors.accent} />
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent, fontWeight: "600" }}
+            >
+              Add item
+            </ThemedText>
+          </Pressable>
+        </View>
+      );
     }
     return <InventoryColumnHeaderRow sort={sort} onToggleSort={onToggleSort} />;
   };
@@ -214,7 +251,39 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
         </ThemedText>
       </View>
       {isStandaloneCard ? (
-        <ThemedText variant="subhead">No items</ThemedText>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: theme.spacing.sm,
+          }}
+        >
+          <ThemedText variant="subhead">No items</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add item"
+            testID="all-items-add-item"
+            hitSlop={8}
+            onPress={() => {
+              router.push("/CreateItemForm");
+            }}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+          >
+            <AntDesign name="plus" size={14} color={theme.colors.accent} />
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent, fontWeight: "600" }}
+            >
+              Add item
+            </ThemedText>
+          </Pressable>
+        </View>
       ) : (
         <InventoryColumnHeaderRow sort={sort} onToggleSort={onToggleSort} />
       )}

@@ -1,10 +1,10 @@
 import type { Item, Tag } from "@/db/schema";
 
-export type TagFilter = null | "usable" | number;
+export type TagFilterToken = "usable" | number;
 
 export interface InventoryFilterCriteria {
   query: string;
-  tagFilter: TagFilter;
+  tagFilters: readonly TagFilterToken[];
 }
 
 export const itemMatchesFilter = (
@@ -13,18 +13,17 @@ export const itemMatchesFilter = (
   tagById: ReadonlyMap<number, Tag>,
   criteria: InventoryFilterCriteria,
 ): boolean => {
-  const { tagFilter } = criteria;
-  if (tagFilter === "usable") {
-    if (!itemTags.some((tag) => tag.is_usable)) {
-      return false;
+  // AND semantics: every selected tag token must match the item.
+  const matchesTagToken = (token: TagFilterToken): boolean => {
+    if (token === "usable") {
+      return itemTags.some((tag) => tag.is_usable);
     }
-  } else if (typeof tagFilter === "number") {
-    const matchesSelected = itemTags.some(
-      (tag) => tag.tag_id === tagFilter || tag.parent_tag_id === tagFilter,
+    return itemTags.some(
+      (tag) => tag.tag_id === token || tag.parent_tag_id === token,
     );
-    if (!matchesSelected) {
-      return false;
-    }
+  };
+  if (!criteria.tagFilters.every(matchesTagToken)) {
+    return false;
   }
 
   const normalizedQuery = criteria.query.trim().toLowerCase();
