@@ -1,26 +1,20 @@
 import { useDatabase } from "@/db/DatabaseProvider";
 import { Tag } from "@/db/schema";
-import { activeCharacterTagsQuery } from "@/hooks/useCharacterTags";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo } from "react";
 
-// Separate single-table live queries: drizzle-orm/expo-sqlite only subscribes
-// to the primary table of a join, so edits to `tags` or `item_tags` both update.
+// The caller already subscribes to `tags` (useCharacterTags); subscribing here
+// again would open a second, identical live query on `tagsTable`.
 export const useCharacterItemTags = (
-  characterId: number,
+  characterTags: readonly Tag[],
 ): Map<number, Tag[]> => {
   const db = useDatabase();
-
-  const tags = useLiveQuery(
-    db.query.tagsTable.findMany(activeCharacterTagsQuery(characterId)),
-    [characterId],
-  );
 
   const links = useLiveQuery(db.query.itemTagsTable.findMany(), []);
 
   return useMemo(() => {
     const tagById = new Map<number, Tag>(
-      tags.data.map((tag) => [tag.tag_id, tag]),
+      characterTags.map((tag) => [tag.tag_id, tag]),
     );
 
     const byItem = new Map<number, Tag[]>();
@@ -39,5 +33,5 @@ export const useCharacterItemTags = (
     }
 
     return byItem;
-  }, [tags.data, links.data]);
+  }, [characterTags, links.data]);
 };

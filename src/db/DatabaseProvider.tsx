@@ -32,7 +32,11 @@ export const DatabaseProvider: React.FC<DatabaseProviderProps> = ({
     const sqliteDb = SQLite.openDatabaseSync("hoardersbrain.db", {
       enableChangeListener: true,
     });
-    sqliteDb.execSync("PRAGMA journal_mode = WAL;");
+    // WAL + synchronous=NORMAL avoids per-commit fsync overhead (crash-safe for
+    // app crashes; only sudden device power loss can lose the newest WAL frames).
+    sqliteDb.execSync(
+      "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -8000;",
+    );
     return {
       db: drizzle(sqliteDb, {
         schema: schema,

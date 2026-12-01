@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useEffect } from "react";
 
-export const activeCharacterTagsQuery = (characterId: number) => ({
+const activeCharacterTagsQuery = (characterId: number) => ({
   where: and(
     or(eq(tagsTable.character_id, characterId), isNull(tagsTable.character_id)),
     isNull(tagsTable.deleted_at),

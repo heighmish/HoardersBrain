@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode } from "react";
+import React, { Component, ErrorInfo, ReactNode, useMemo } from "react";
 import { View } from "react-native";
 import { DatabaseProvider } from "@/db/DatabaseProvider";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -15,19 +15,23 @@ import ThemedText from "@/components/Basic/ThemedText";
 
 const RootNavigator = () => {
   const theme = useTheme();
-  const baseNavTheme = theme.resolvedMode === "dark" ? DarkTheme : DefaultTheme;
-  const navTheme = {
-    ...baseNavTheme,
-    colors: {
-      ...baseNavTheme.colors,
-      primary: theme.colors.accent,
-      background: theme.colors.background,
-      card: theme.colors.surface,
-      text: theme.colors.text,
-      border: theme.colors.border,
-      notification: theme.colors.error,
-    },
-  };
+  const navTheme = useMemo(() => {
+    const baseNavTheme =
+      theme.resolvedMode === "dark" ? DarkTheme : DefaultTheme;
+
+    return {
+      ...baseNavTheme,
+      colors: {
+        ...baseNavTheme.colors,
+        primary: theme.colors.accent,
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.text,
+        border: theme.colors.border,
+        notification: theme.colors.error,
+      },
+    };
+  }, [theme.resolvedMode, theme.colors]);
 
   return (
     <ThemeProvider value={navTheme}>

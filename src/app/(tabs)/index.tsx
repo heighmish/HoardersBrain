@@ -147,7 +147,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const storageLocations = useCharacterContainers(character.id);
   const allItems = useCharacterItems(character.id);
   const allTags = useCharacterTags(character.id);
-  const tagsByItemId = useCharacterItemTags(character.id);
+  const tagsByItemId = useCharacterItemTags(allTags);
 
   const tagById = useMemo(
     () => new Map(allTags.map((tag) => [tag.tag_id, tag])),

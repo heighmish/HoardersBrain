@@ -39,7 +39,8 @@
       ],
       "expo-font",
       "expo-sqlite",
-      "expo-status-bar"
+      "expo-status-bar",
+      "./plugins/withFastSimulatorRelease"
     ],
     "experiments": {
       "typedRoutes": true,
