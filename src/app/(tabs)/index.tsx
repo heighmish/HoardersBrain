@@ -4,6 +4,7 @@ import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import type { Item, Storage } from "@/db/schema";
 import {
   DEFAULT_VISIBLE_LIMIT,
+  StorageAllItemsHeader,
   StorageContainerFooter,
   StorageContainerHeader,
   StorageContainerItemRow,
@@ -26,12 +27,24 @@ import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
+import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { itemMatchesFilter, TagFilter } from "@/utils/inventoryFilter";
+import {
+  cycleInventorySort,
+  InventorySortKey,
+  InventorySortState,
+  sortInventoryItems,
+} from "@/utils/inventorySort";
 
 const DEFAULT_DOCK_CLEARANCE = 96; // Initial bottom clearance before floating dock onLayout measures it
 const FAB_SIZE = 52; // Floating action button and Add Container row height
 
 type InventoryRow =
+  | {
+      key: string;
+      type: "all-items-header";
+      itemCount: number;
+    }
   | {
       key: string;
       type: "container-header";
@@ -46,6 +59,7 @@ type InventoryRow =
       item: Item;
       isLastItem: boolean;
       isCardEnd: boolean;
+      containerName?: string;
     }
   | {
       key: string;
@@ -61,6 +75,7 @@ interface InventoryUiState {
   tagFilter: TagFilter;
   collapsed: Record<number, boolean>;
   expanded: Record<number, boolean>;
+  sort: InventorySortState | null;
 }
 
 type InventoryUiAction =
@@ -70,7 +85,8 @@ type InventoryUiAction =
   | { type: "CLEAR_TAG" }
   | { type: "CLEAR_ALL" }
   | { type: "TOGGLE_COLLAPSE"; storageId: number; currentCollapsed: boolean }
-  | { type: "TOGGLE_EXPAND"; storageId: number };
+  | { type: "TOGGLE_EXPAND"; storageId: number }
+  | { type: "TOGGLE_SORT"; key: InventorySortKey };
 
 const INITIAL_UI_STATE: InventoryUiState = {
   query: "",
@@ -78,6 +94,7 @@ const INITIAL_UI_STATE: InventoryUiState = {
   tagFilter: null,
   collapsed: {},
   expanded: {},
+  sort: null,
 };
 
 const inventoryUiReducer = (
@@ -114,6 +131,8 @@ const inventoryUiReducer = (
           [action.storageId]: !state.expanded[action.storageId],
         },
       };
+    case "TOGGLE_SORT":
+      return { ...state, sort: cycleInventorySort(state.sort, action.key) };
   }
 };
 
@@ -140,6 +159,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const theme = useTheme();
   const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
+  const { prefs, togglePref } = useInventoryDisplay();
   const [ui, dispatch] = useReducer(inventoryUiReducer, INITIAL_UI_STATE);
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const effectiveQuery = useDeferredValue(ui.query);
@@ -194,26 +214,17 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     return chips;
   }, [allTags]);
 
-  const itemsByContainer = useMemo(() => {
-    const grouped = new Map<number, Item[]>();
-    for (const item of allItems.data) {
-      if (isFiltering) {
-        const itemTags = tagsByItemId.get(item.item_id) ?? [];
-        if (
-          !itemMatchesFilter(item, itemTags, tagById, {
-            query: effectiveQuery,
-            tagFilter: effectiveTagFilter,
-          })
-        ) {
-          continue;
-        }
-      }
-
-      const list = grouped.get(item.storage_location_id) ?? [];
-      list.push(item);
-      grouped.set(item.storage_location_id, list);
+  const filteredItems = useMemo(() => {
+    if (!isFiltering) {
+      return allItems.data;
     }
-    return grouped;
+    return allItems.data.filter((item) => {
+      const itemTags = tagsByItemId.get(item.item_id) ?? [];
+      return itemMatchesFilter(item, itemTags, tagById, {
+        query: effectiveQuery,
+        tagFilter: effectiveTagFilter,
+      });
+    });
   }, [
     allItems.data,
     isFiltering,
@@ -222,6 +233,27 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     tagById,
     tagsByItemId,
   ]);
+
+  const itemsByContainer = useMemo(() => {
+    const grouped = new Map<number, Item[]>();
+    for (const item of filteredItems) {
+      const list = grouped.get(item.storage_location_id) ?? [];
+      list.push(item);
+      grouped.set(item.storage_location_id, list);
+    }
+    return grouped;
+  }, [filteredItems]);
+
+  const containerById = useMemo(
+    () =>
+      new Map(
+        storageLocations.data.map((container) => [
+          container.storage_location_id,
+          container,
+        ]),
+      ),
+    [storageLocations.data],
+  );
 
   const visibleContainers = useMemo(() => {
     if (!isFiltering) {
@@ -236,9 +268,38 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const flatRows = useMemo<InventoryRow[]>(() => {
     const rows: InventoryRow[] = [];
 
+    if (prefs.flatView) {
+      const sortedItems = sortInventoryItems(filteredItems, ui.sort);
+      // A filtered empty list belongs to ListEmptyComponent; only an
+      // unfiltered empty inventory shows the "All items" card with "No items".
+      if (sortedItems.length === 0 && isFiltering) {
+        return rows;
+      }
+      rows.push({
+        key: "all-items-header",
+        type: "all-items-header",
+        itemCount: sortedItems.length,
+      });
+      sortedItems.forEach((item, i) => {
+        const isLastItem = i === sortedItems.length - 1;
+        rows.push({
+          key: `item-${item.item_id}`,
+          type: "item",
+          item,
+          isLastItem,
+          isCardEnd: isLastItem,
+          containerName: containerById.get(item.storage_location_id)?.name,
+        });
+      });
+      return rows;
+    }
+
     for (const storage of visibleContainers) {
       const storageId = storage.storage_location_id;
-      const items = itemsByContainer.get(storageId) ?? [];
+      const items = sortInventoryItems(
+        itemsByContainer.get(storageId) ?? [],
+        ui.sort,
+      );
       const isCollapsed =
         !isFiltering && (ui.collapsed[storageId] ?? !storage.carrying);
 
@@ -294,7 +355,11 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
 
     return rows;
   }, [
+    prefs.flatView,
+    filteredItems,
+    containerById,
     isFiltering,
+    ui.sort,
     itemsByContainer,
     ui.collapsed,
     ui.expanded,
@@ -338,6 +403,29 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   color={theme.colors.accent}
                 />
               </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  prefs.flatView ? "Group by container" : "Show flat list"
+                }
+                accessibilityState={{ selected: prefs.flatView }}
+                testID="inventory-view-mode-button"
+                onPress={() => togglePref("flatView")}
+                style={({ pressed }) => ({
+                  padding: theme.spacing.sm,
+                  borderRadius: theme.radius.sm,
+                  backgroundColor: prefs.flatView
+                    ? theme.colors.background
+                    : undefined,
+                  opacity: pressed ? theme.opacity.pressed : 1,
+                })}
+              >
+                <Ionicons
+                  name={prefs.flatView ? "list" : "list-outline"}
+                  size={22}
+                  color={theme.colors.accent}
+                />
+              </Pressable>
               <SettingsHeaderButton
                 testID="settings-button"
                 pressedOpacity={0.6}
@@ -366,6 +454,14 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }
         renderItem={({ item: row }) => {
           switch (row.type) {
+            case "all-items-header":
+              return (
+                <StorageAllItemsHeader
+                  itemCount={row.itemCount}
+                  sort={ui.sort}
+                  onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
+                />
+              );
             case "container-header":
               return (
                 <StorageContainerHeader
@@ -374,6 +470,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   effectiveWeight={row.effectiveWeight}
                   isCollapsed={row.isCollapsed}
                   isSearching={isFiltering}
+                  sort={ui.sort}
+                  onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
                   onToggleCollapse={() =>
                     dispatch({
                       type: "TOGGLE_COLLAPSE",
@@ -390,6 +488,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   tags={tagsByItemId.get(row.item.item_id)}
                   isLastItem={row.isLastItem}
                   isCardEnd={row.isCardEnd}
+                  containerName={row.containerName}
                 />
               );
             case "container-footer":

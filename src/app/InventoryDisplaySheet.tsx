@@ -49,6 +49,13 @@ const InventoryDisplaySheet = () => {
       <ThemedText variant="headline">Inventory display</ThemedText>
 
       <View style={{ gap: theme.spacing.xs }}>
+        <SectionLabel label="Layout" />
+        <DisclosureCard background="background">
+          {toggleRow("flatView", "Flat list", "Show all items in one list")}
+        </DisclosureCard>
+      </View>
+
+      <View style={{ gap: theme.spacing.xs }}>
         <SectionLabel label="Columns" />
         <DisclosureCard background="background">
           {toggleRow("showQuantity", "Quantity")}
