@@ -4,11 +4,11 @@ tags:
 name: Capture visual evidence across the core journey
 ---
 # Evidence flow for merge gates: captures the auto-seeded Sample Character
-# inventory first (a cleared database seeds on launch), then switches to a
-# fresh character and walks the create-storage and create-item journey, saving
-# a screenshot at each meaningful state, and finally flips the theme to dark.
-# Run it at gates after visual changes and attach the screenshots to the merge
-# report as the before/after evidence AGENTS.md requires.
+# inventory and its sheets, an item detail, the ledger, the character-creation
+# and form journey, the container menu, settings, and the same inventory in
+# dark mode. Run it through scripts/capture-ui-screenshots.sh, which compresses
+# the PNGs into docs/ui-reference/*.webp for the merge report as the
+# before/after evidence AGENTS.md requires.
 - launchApp:
     appId: com.heighmish.HoardersBrain
     clearState: true
@@ -17,7 +17,64 @@ name: Capture visual evidence across the core journey
     visible:
       id: currency-card
     timeout: 60000
-- takeScreenshot: 01-inventory-sample-light.png
+- takeScreenshot: 01-inventory-light
+
+- tapOn:
+    id: inventory-display-button
+- extendedWaitUntil:
+    visible:
+      id: inventory-display-sheet
+    timeout: 30000
+- takeScreenshot: 02-inventory-display-sheet
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 95%"
+- extendedWaitUntil:
+    notVisible:
+      id: inventory-display-sheet
+    timeout: 30000
+
+- tapOn:
+    id: currency-card
+- extendedWaitUntil:
+    visible:
+      id: currency-spend-amount-input
+    timeout: 30000
+- takeScreenshot: 03-currency-sheet
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 95%"
+- extendedWaitUntil:
+    notVisible:
+      id: currency-spend-amount-input
+    timeout: 30000
+
+- tapOn: "Breastplate"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- takeScreenshot: 04-item-detail
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible:
+      id: ledger-search-input
+    timeout: 30000
+- takeScreenshot: 05-ledger-light
+- tapOn:
+    id: tab-inventory
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
 
 - tapOn:
     id: character-switcher
@@ -28,7 +85,7 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Please create a character"
     timeout: 30000
-- takeScreenshot: 02-character-creation.png
+- takeScreenshot: 06-character-creation
 
 - tapOn:
     id: character-name-input
@@ -38,7 +95,7 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: ".*QA Hero.*"
     timeout: 30000
-- takeScreenshot: 03-inventory-empty-light.png
+- takeScreenshot: 07-inventory-empty-light
 
 - tapOn:
     id: add-container-button
@@ -46,7 +103,7 @@ name: Capture visual evidence across the core journey
     visible:
       id: storage-name-input
     timeout: 30000
-- takeScreenshot: 04-create-storage-form.png
+- takeScreenshot: 08-create-storage-form
 
 - tapOn:
     id: storage-name-input
@@ -61,7 +118,6 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: ".*Bag of Holding.*"
     timeout: 30000
-- takeScreenshot: 05-inventory-with-storage-light.png
 
 - tapOn:
     id: fab-add-item
@@ -70,7 +126,7 @@ name: Capture visual evidence across the core journey
       id: item-name-input
     timeout: 30000
 - tapOn: "Bag of Holding"
-- takeScreenshot: 06-create-item-form.png
+- takeScreenshot: 09-create-item-form
 
 - tapOn:
     id: item-name-input
@@ -81,7 +137,6 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Rope of Climbing"
     timeout: 30000
-- takeScreenshot: 07-inventory-with-item-light.png
 
 # QA Hero's default container is id 5, so the new container is id 6.
 - tapOn:
@@ -89,30 +144,62 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Edit"
     timeout: 30000
-- takeScreenshot: 08-container-menu.png
+- takeScreenshot: 10-container-menu
 - tapOn:
     id: container-edit-action-6
 - extendedWaitUntil:
     visible:
       id: save-storage-button
     timeout: 30000
-- takeScreenshot: 09-container-edit.png
 - tapOn:
     id: back-button
 
 - tapOn:
     id: settings-button
 - extendedWaitUntil:
-    visible: "Theme"
+    visible:
+      id: settings-theme-row
     timeout: 30000
+- takeScreenshot: 11-settings-light
+
 - tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
     visible: "Mind Flayer · System"
     timeout: 30000
-- takeScreenshot: 10-theme-screen.png
-
 - tapOn:
     id: theme-mode-dark
 - assertVisible: "Mind Flayer · Dark"
-- takeScreenshot: 11-theme-screen-dark.png
+- takeScreenshot: 12-theme-dark
+
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+- tapOn:
+    id: character-switcher
+- extendedWaitUntil:
+    visible: "Sample Character"
+    timeout: 30000
+- tapOn: "Sample Character"
+- extendedWaitUntil:
+    visible: "Breastplate"
+    timeout: 30000
+- takeScreenshot: 13-inventory-dark
+
+- tapOn:
+    id: tab-ledger
+- extendedWaitUntil:
+    visible:
+      id: ledger-search-input
+    timeout: 30000
+- takeScreenshot: 14-ledger-dark
