@@ -28,6 +28,7 @@ import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
+import { sumItemCopperValue } from "@/utils/currency";
 import { itemMatchesFilter, TagFilter } from "@/utils/inventoryFilter";
 import {
   cycleInventorySort,
@@ -44,6 +45,7 @@ type InventoryRow =
       key: string;
       type: "all-items-header";
       itemCount: number;
+      totalValueCopper: number;
     }
   | {
       key: string;
@@ -51,6 +53,7 @@ type InventoryRow =
       storage: Storage;
       itemCount: number;
       effectiveWeight: number;
+      totalValueCopper: number;
       isCollapsed: boolean;
     }
   | {
@@ -279,6 +282,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         key: "all-items-header",
         type: "all-items-header",
         itemCount: sortedItems.length,
+        totalValueCopper: sumItemCopperValue(sortedItems),
       });
       sortedItems.forEach((item, i) => {
         const isLastItem = i === sortedItems.length - 1;
@@ -317,6 +321,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         storage,
         itemCount: items.length,
         effectiveWeight,
+        totalValueCopper: sumItemCopperValue(items),
         isCollapsed,
       });
 
@@ -458,6 +463,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
               return (
                 <StorageAllItemsHeader
                   itemCount={row.itemCount}
+                  totalValueCopper={row.totalValueCopper}
                   sort={ui.sort}
                   onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
                 />
@@ -468,6 +474,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   storage={row.storage}
                   itemCount={row.itemCount}
                   effectiveWeight={row.effectiveWeight}
+                  totalValueCopper={row.totalValueCopper}
                   isCollapsed={row.isCollapsed}
                   isSearching={isFiltering}
                   sort={ui.sort}

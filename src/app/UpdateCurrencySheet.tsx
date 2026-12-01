@@ -11,11 +11,12 @@ import {
 } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
+import { useCharacterItems } from "@/hooks/useCharacterItems";
+import { useLayout } from "@/hooks/useLayout";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   amountToCopper,
-  calculateTotalGoldValue,
   COIN_DENOMINATIONS,
   CoinDenomination,
   CoinPurse,
@@ -23,6 +24,7 @@ import {
   formatCopperInDenomination,
   formatPurseSummary,
   purseToCopper,
+  sumItemCopperValue,
 } from "@/utils/currency";
 import { formatSignedCopper } from "@/utils/ledger";
 import {
@@ -269,6 +271,10 @@ const UpdateCurrencySheet = () => {
   const insets = useSafeAreaInsets();
   const character = useSelectedCharacter();
   const characterQuery = useCharacter(character.id);
+  const itemsQuery = useCharacterItems(character.id);
+  const gearCopper = itemsQuery.isReady
+    ? sumItemCopperValue(itemsQuery.data)
+    : 0;
 
   if (characterQuery.status === "error") {
     return (
@@ -295,6 +301,8 @@ const UpdateCurrencySheet = () => {
       key={character.id}
       initial={characterQuery.data}
       characterId={character.id}
+      gearCopper={gearCopper}
+      itemsReady={itemsQuery.isReady}
     />
   );
 };
@@ -302,13 +310,18 @@ const UpdateCurrencySheet = () => {
 interface CurrencyFormProps {
   initial: CurrencySheetInitial;
   characterId: number;
+  gearCopper: number;
+  itemsReady: boolean;
 }
 
 const CurrencyForm: React.FC<CurrencyFormProps> = ({
   initial,
   characterId,
+  gearCopper,
+  itemsReady,
 }) => {
   const theme = useTheme();
+  const { isLargeText } = useLayout();
   const insets = useSafeAreaInsets();
   const db = useDatabase();
   const editInputRefs = useRef<
@@ -329,6 +342,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     silver: initial.silver,
     copper: initial.copper,
   };
+  const purseCopper = purseToCopper(purse);
 
   const editedPurse = {
     platinum: parseNonNegativeInt(state.editDraft.pp),
@@ -341,7 +355,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     editedPurse.gold !== purse.gold ||
     editedPurse.silver !== purse.silver ||
     editedPurse.copper !== purse.copper;
-  const editCopperDelta = purseToCopper(editedPurse) - purseToCopper(purse);
+  const editCopperDelta = purseToCopper(editedPurse) - purseCopper;
 
   const updateTransaction = (
     direction: TransactionDirection,
@@ -455,6 +469,85 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     gap: theme.spacing.xs,
   } as const;
 
+  const wealthSummary = (
+    <View
+      testID="currency-wealth-summary"
+      style={{
+        backgroundColor: theme.colors.background,
+        borderColor: theme.colors.border,
+        borderWidth: theme.layout.hairline,
+        borderRadius: theme.radius.md,
+        borderCurve: "continuous",
+        padding: theme.spacing.sm,
+        flexDirection: isLargeText ? "column" : "row",
+        gap: theme.spacing.sm,
+      }}
+    >
+      {[
+        {
+          key: "purse",
+          label: "Purse",
+          value: formatCopperInDenomination(purseCopper, "gp"),
+          testID: "wealth-purse-value",
+          accent: false,
+        },
+        {
+          key: "gear",
+          label: "Gear",
+          value: itemsReady
+            ? formatCopperInDenomination(gearCopper, "gp")
+            : "—",
+          testID: "wealth-gear-value",
+          accent: false,
+        },
+        {
+          key: "net-worth",
+          label: "Net worth",
+          value: itemsReady
+            ? formatCopperInDenomination(purseCopper + gearCopper, "gp")
+            : "—",
+          testID: "wealth-net-worth-value",
+          accent: true,
+        },
+      ].map((cell) => (
+        <View
+          key={cell.key}
+          style={{
+            flex: isLargeText ? undefined : 1,
+            minWidth: 0,
+            gap: theme.spacing.xs,
+          }}
+        >
+          <ThemedText
+            variant="caption"
+            numberOfLines={1}
+            style={{
+              textTransform: "uppercase",
+              letterSpacing: 0.5,
+              fontWeight: "600",
+            }}
+          >
+            {cell.label}
+          </ThemedText>
+          <ThemedText
+            variant="subhead"
+            numberOfLines={1}
+            adjustsFontSizeToFit={!isLargeText}
+            minimumFontScale={0.75}
+            testID={cell.testID}
+            style={{
+              fontWeight: "600",
+              fontVariant: ["tabular-nums"],
+              color: cell.accent ? theme.colors.accent : theme.colors.text,
+            }}
+          >
+            {cell.value}
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+
   // On iOS, ScrollView must be the direct root of a fitToContents formSheet so
   // native detent sizing doesn't collapse behind a KeyboardAvoidingView wrapper.
   const sheetContent = (
@@ -471,10 +564,11 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
       <View style={{ gap: theme.spacing.xs }}>
         <ThemedText variant="headline">Currency</ThemedText>
         <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
-          Purse: {formatPurseSummary(purse)} ·{" "}
-          {calculateTotalGoldValue(purse).toFixed(2)} gp
+          {formatPurseSummary(purse)}
         </ThemedText>
       </View>
+
+      {wealthSummary}
 
       <View style={chipRow}>
         {MODE_OPTIONS.map((option) => {

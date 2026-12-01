@@ -2,6 +2,7 @@ import ThemedText from "@/components/Basic/ThemedText";
 import { Item, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { formatCopperInDenomination } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { AntDesign } from "@expo/vector-icons";
@@ -16,6 +17,7 @@ export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
   effectiveWeight: number;
+  totalValueCopper: number;
   isCollapsed: boolean;
   isSearching: boolean;
   sort: InventorySortState | null;
@@ -27,6 +29,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
   effectiveWeight,
+  totalValueCopper,
   isCollapsed,
   isSearching,
   sort,
@@ -45,6 +48,9 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   }
   if (!storage.carrying) {
     metaParts.push("Stowed");
+  }
+  if (prefs.showValue && totalValueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(totalValueCopper, "gp"));
   }
   metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
 
@@ -150,6 +156,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
 
 export interface StorageAllItemsHeaderProps {
   itemCount: number;
+  totalValueCopper: number;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
 }
@@ -157,11 +164,20 @@ export interface StorageAllItemsHeaderProps {
 /** Flat-view card header: one "All items" card spanning every container. */
 export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   itemCount,
+  totalValueCopper,
   sort,
   onToggleSort,
 }) => {
   const theme = useTheme();
+  const { prefs } = useInventoryDisplay();
   const isStandaloneCard = itemCount === 0;
+
+  const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
+  const metaParts: string[] = [];
+  if (prefs.showValue && totalValueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(totalValueCopper, "gp"));
+  }
+  metaParts.push(countLabel);
 
   return (
     <View
@@ -194,7 +210,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
           numberOfLines={1}
           style={{ fontVariant: ["tabular-nums"] }}
         >
-          {itemCount === 1 ? "1 item" : `${itemCount} items`}
+          {metaParts.join(" · ")}
         </ThemedText>
       </View>
       {isStandaloneCard ? (
