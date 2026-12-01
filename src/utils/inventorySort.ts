@@ -1,5 +1,5 @@
 import type { Item } from "@/db/schema";
-import { amountToCopper } from "@/utils/currency";
+import { amountToCopper, itemStackCopper } from "@/utils/currency";
 import { toNonNegative } from "@/utils/numbers";
 
 export type InventorySortKey = "name" | "quantity" | "weight" | "value";
@@ -45,15 +45,15 @@ const hasValue = (
 ): item is SortableItem & {
   value: number;
   value_currency: NonNullable<Item["value_currency"]>;
-} => item.value !== null && item.value_currency !== null;
+} =>
+  item.value !== null &&
+  Number.isFinite(item.value) &&
+  item.value_currency !== null;
 
 const unitCopper = (item: SortableItem): number =>
   hasValue(item)
     ? amountToCopper(toNonNegative(item.value), item.value_currency)
     : 0;
-
-const stackCopper = (item: SortableItem): number =>
-  hasValue(item) ? unitCopper(item) * item.quantity : 0;
 
 export const sortInventoryItems = <T extends SortableItem>(
   items: readonly T[],
@@ -106,7 +106,7 @@ export const sortInventoryItems = <T extends SortableItem>(
     if (unitDiff !== 0) {
       return direction * unitDiff;
     }
-    const stackDiff = stackCopper(a) - stackCopper(b);
+    const stackDiff = itemStackCopper(a) - itemStackCopper(b);
     if (stackDiff !== 0) {
       return direction * stackDiff;
     }

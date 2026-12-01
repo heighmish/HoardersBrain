@@ -11,7 +11,7 @@ import {
 } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const InventoryDisplaySheet = () => {
@@ -37,9 +37,9 @@ const InventoryDisplaySheet = () => {
   );
 
   return (
-    <View
-      style={{
-        backgroundColor: theme.colors.surface,
+    <ScrollView
+      style={{ backgroundColor: theme.colors.surface }}
+      contentContainerStyle={{
         padding: theme.spacing.md,
         paddingBottom: insets.bottom + theme.spacing.lg,
         gap: theme.spacing.md,
@@ -80,7 +80,7 @@ const InventoryDisplaySheet = () => {
           )}
         </DisclosureCard>
       </View>
-    </View>
+    </ScrollView>
   );
 };
 

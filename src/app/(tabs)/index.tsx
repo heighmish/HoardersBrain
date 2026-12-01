@@ -229,11 +229,50 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     return chips;
   }, [allTags]);
 
+  const containerById = useMemo(
+    () =>
+      new Map(
+        storageLocations.data.map((container) => [
+          container.storage_location_id,
+          container,
+        ]),
+      ),
+    [storageLocations.data],
+  );
+
+  // Exclude items inside soft-deleted containers (container soft-delete keeps
+  // item.deleted_at null so restoring the container restores its items).
+  const activeItems = useMemo(
+    () =>
+      allItems.data.filter((item) =>
+        containerById.has(item.storage_location_id),
+      ),
+    [allItems.data, containerById],
+  );
+
+  // Drop active sort when its column is hidden so rows never stay sorted by an
+  // invisible criterion with no indicator.
+  const effectiveSort: InventorySortState | null = useMemo(() => {
+    if (ui.sort === null) {
+      return null;
+    }
+    if (ui.sort.key === "quantity" && !prefs.showQuantity) {
+      return null;
+    }
+    if (ui.sort.key === "weight" && !prefs.showWeight) {
+      return null;
+    }
+    if (ui.sort.key === "value" && !prefs.showValue) {
+      return null;
+    }
+    return ui.sort;
+  }, [ui.sort, prefs.showQuantity, prefs.showWeight, prefs.showValue]);
+
   const filteredItems = useMemo(() => {
     if (!isFiltering) {
-      return allItems.data;
+      return activeItems;
     }
-    return allItems.data.filter((item) => {
+    return activeItems.filter((item) => {
       const itemTags = tagsByItemId.get(item.item_id) ?? [];
       return itemMatchesFilter(item, itemTags, tagById, {
         query: effectiveQuery,
@@ -241,7 +280,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       });
     });
   }, [
-    allItems.data,
+    activeItems,
     isFiltering,
     effectiveQuery,
     effectiveTagFilters,
@@ -259,17 +298,6 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     return grouped;
   }, [filteredItems]);
 
-  const containerById = useMemo(
-    () =>
-      new Map(
-        storageLocations.data.map((container) => [
-          container.storage_location_id,
-          container,
-        ]),
-      ),
-    [storageLocations.data],
-  );
-
   const visibleContainers = useMemo(() => {
     if (!isFiltering) {
       return storageLocations.data;
@@ -284,7 +312,10 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     const rows: InventoryRow[] = [];
 
     if (prefs.flatView) {
-      const sortedItems = sortInventoryItems(filteredItems, ui.sort);
+      if (!allItems.isReady || !storageLocations.isReady) {
+        return rows;
+      }
+      const sortedItems = sortInventoryItems(filteredItems, effectiveSort);
       // A filtered empty list belongs to ListEmptyComponent; only an
       // unfiltered empty inventory shows the "All items" card with "No items".
       if (sortedItems.length === 0 && isFiltering) {
@@ -314,7 +345,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       const storageId = storage.storage_location_id;
       const items = sortInventoryItems(
         itemsByContainer.get(storageId) ?? [],
-        ui.sort,
+        effectiveSort,
       );
       const isCollapsed =
         !isFiltering && (ui.collapsed[storageId] ?? !storage.carrying);
@@ -373,10 +404,12 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     return rows;
   }, [
     prefs.flatView,
+    allItems.isReady,
+    storageLocations.isReady,
     filteredItems,
     containerById,
     isFiltering,
-    ui.sort,
+    effectiveSort,
     itemsByContainer,
     ui.collapsed,
     ui.expanded,
@@ -396,11 +429,13 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       accessibilityRole="button"
       accessibilityLabel={`Remove ${chip.label} filter`}
       onPress={() => dispatch({ type: "REMOVE_TAG", tag: chip.token })}
-      hitSlop={compact ? 8 : undefined}
+      hitSlop={8}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
         gap: theme.spacing.xs,
+        // Cap compact pill width so long tag names leave room for search text.
+        maxWidth: compact ? 160 : undefined,
         backgroundColor: theme.colors.accent,
         borderRadius: theme.radius.full,
         paddingHorizontal: theme.spacing.sm,
@@ -416,9 +451,11 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     >
       <ThemedText
         variant="caption"
+        numberOfLines={1}
         style={{
           color: theme.colors.accentText,
           fontWeight: "600",
+          flexShrink: 1,
         }}
       >
         {chip.label}
@@ -520,7 +557,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                 <StorageAllItemsHeader
                   itemCount={row.itemCount}
                   totalValueCopper={row.totalValueCopper}
-                  sort={ui.sort}
+                  sort={effectiveSort}
                   onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
                 />
               );
@@ -533,7 +570,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   totalValueCopper={row.totalValueCopper}
                   isCollapsed={row.isCollapsed}
                   isSearching={isFiltering}
-                  sort={ui.sort}
+                  sort={effectiveSort}
                   onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
                   onToggleCollapse={() =>
                     dispatch({

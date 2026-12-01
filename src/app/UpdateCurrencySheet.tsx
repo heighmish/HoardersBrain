@@ -11,6 +11,7 @@ import {
 } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
+import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useLayout } from "@/hooks/useLayout";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
@@ -33,7 +34,7 @@ import {
   toNonNegativeInt,
 } from "@/utils/numbers";
 import { router } from "expo-router";
-import React, { useReducer, useRef } from "react";
+import React, { useMemo, useReducer, useRef } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -272,9 +273,20 @@ const UpdateCurrencySheet = () => {
   const character = useSelectedCharacter();
   const characterQuery = useCharacter(character.id);
   const itemsQuery = useCharacterItems(character.id);
-  const gearCopper = itemsQuery.isReady
-    ? sumItemCopperValue(itemsQuery.data)
-    : 0;
+  const containersQuery = useCharacterContainers(character.id);
+  const itemsReady = itemsQuery.isReady && containersQuery.isReady;
+  const gearCopper = useMemo(() => {
+    if (!itemsReady) {
+      return 0;
+    }
+    const activeContainerIds = new Set(
+      containersQuery.data.map((container) => container.storage_location_id),
+    );
+    const activeItems = itemsQuery.data.filter((item) =>
+      activeContainerIds.has(item.storage_location_id),
+    );
+    return sumItemCopperValue(activeItems);
+  }, [itemsReady, containersQuery.data, itemsQuery.data]);
 
   if (characterQuery.status === "error") {
     return (
@@ -302,7 +314,7 @@ const UpdateCurrencySheet = () => {
       initial={characterQuery.data}
       characterId={character.id}
       gearCopper={gearCopper}
-      itemsReady={itemsQuery.isReady}
+      itemsReady={itemsReady}
     />
   );
 };
@@ -321,7 +333,8 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
   itemsReady,
 }) => {
   const theme = useTheme();
-  const { isLargeText } = useLayout();
+  const { isCompactWidth, isLargeText, fontScale } = useLayout();
+  const stackWealth = isLargeText || (isCompactWidth && fontScale > 1.1);
   const insets = useSafeAreaInsets();
   const db = useDatabase();
   const editInputRefs = useRef<
@@ -479,7 +492,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         borderRadius: theme.radius.md,
         borderCurve: "continuous",
         padding: theme.spacing.sm,
-        flexDirection: isLargeText ? "column" : "row",
+        flexDirection: stackWealth ? "column" : "row",
         gap: theme.spacing.sm,
       }}
     >
@@ -513,7 +526,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         <View
           key={cell.key}
           style={{
-            flex: isLargeText ? undefined : 1,
+            flex: stackWealth ? undefined : 1,
             minWidth: 0,
             gap: theme.spacing.xs,
           }}
@@ -532,7 +545,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
           <ThemedText
             variant="subhead"
             numberOfLines={1}
-            adjustsFontSizeToFit={!isLargeText}
+            adjustsFontSizeToFit={!stackWealth}
             minimumFontScale={0.75}
             testID={cell.testID}
             style={{

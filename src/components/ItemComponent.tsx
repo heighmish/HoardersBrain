@@ -116,7 +116,7 @@ export const InventoryColumnHeaderRow: React.FC<
                 ? `Sort by ${column.label}, currently ${directionLabel}`
                 : `Sort by ${column.label}`
             }
-            hitSlop={6}
+            hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
             onPress={() => onToggleSort(column.key)}
             testID={`sort-col-${column.key}`}
             style={({ pressed }) => ({
@@ -137,6 +137,7 @@ export const InventoryColumnHeaderRow: React.FC<
                 {
                   textTransform: "uppercase",
                   letterSpacing: 0.5,
+                  flexShrink: 1,
                 },
                 isActive && {
                   color: theme.colors.accent,

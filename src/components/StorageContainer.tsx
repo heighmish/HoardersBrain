@@ -236,7 +236,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
       <View
         style={{
           gap: theme.spacing.xs,
-          marginBottom: isStandaloneCard ? 0 : theme.spacing.sm,
+          marginBottom: theme.spacing.sm,
         }}
       >
         <ThemedText variant="headline" numberOfLines={1}>

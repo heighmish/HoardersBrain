@@ -136,7 +136,7 @@ fi
 SCREENSHOTS=()
 while IFS= read -r shot; do
   SCREENSHOTS+=("$shot")
-done < <(find "$TMP_DIR" -type f -name '[0-9][0-9]-*.png' | LC_ALL=C sort)
+done < <(find "$TMP_DIR" -not -path "$TMP_DIR/debug/*" -type f -name '[0-9][0-9]-*.png' | LC_ALL=C sort)
 
 if [ "${#SCREENSHOTS[@]}" -eq 0 ]; then
   echo "No screenshots matching [0-9][0-9]-*.png were produced under $TMP_DIR." >&2
