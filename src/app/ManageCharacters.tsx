@@ -32,7 +32,6 @@ const ManageCharacters = () => {
     { kind: "default" },
   );
   const action = useAsyncAction();
-  const [leaving, setLeaving] = useState(false);
 
   const selectedCharacterId =
     state.status === "characterSelected" ? state.character.id : null;
@@ -52,7 +51,7 @@ const ManageCharacters = () => {
       : null;
   }
 
-  const busy = leaving || action.submitting;
+  const busy = action.submitting;
 
   const saveRename = (
     target: Character,
@@ -80,10 +79,9 @@ const ManageCharacters = () => {
       const next = await softDeleteCharacter(db, target.character_id);
 
       if (next === undefined) {
-        setLeaving(true);
         clearCharacter();
         router.replace("/");
-        return;
+        return "exit";
       }
 
       const deletedSelected = target.character_id === selectedCharacterId;
@@ -108,7 +106,7 @@ const ManageCharacters = () => {
         onAction={returnToInventory}
       />
     );
-  } else if (leaving) {
+  } else if (action.isExiting) {
     content = null;
   } else if (!characters.isReady) {
     content = <ScreenState kind="loading" />;

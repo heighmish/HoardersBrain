@@ -1,47 +1,73 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 type AsyncActionOptions = {
   keepBusyOnSuccess?: boolean;
 };
 
-// `lockRef` blocks same-frame double-taps before React commits `submitting`.
-export const useAsyncAction = (options?: AsyncActionOptions) => {
+export type AsyncActionOutcome = "exit" | void;
+
+export type AsyncActionState<K extends string = string> =
+  | { status: "idle"; error: string | null }
+  | { status: "running"; kind: K | undefined }
+  | { status: "exiting"; kind: K | undefined };
+
+// `lockRef` blocks same-frame double-taps before React commits the state change.
+export const useAsyncAction = <K extends string = string>(
+  options?: AsyncActionOptions,
+) => {
   const lockRef = useRef(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<AsyncActionState<K>>({
+    status: "idle",
+    error: null,
+  });
   const keepBusyOnSuccess = options?.keepBusyOnSuccess === true;
 
-  const run = useCallback(
-    async (action: () => Promise<void>, fallbackMessage = "Action failed.") => {
-      if (lockRef.current) {
-        return false;
-      }
+  const run = (
+    action: () => Promise<AsyncActionOutcome>,
+    fallbackMessage = "Action failed.",
+    kind?: K,
+  ): Promise<boolean> => {
+    if (lockRef.current) {
+      return Promise.resolve(false);
+    }
 
-      lockRef.current = true;
-      setSubmitting(true);
-      setError(null);
+    lockRef.current = true;
+    setState({ status: "running", kind });
 
-      try {
-        await action();
-        if (!keepBusyOnSuccess) {
-          lockRef.current = false;
-          setSubmitting(false);
-        }
-        return true;
-      } catch (err) {
-        console.error(err);
-        setError(fallbackMessage);
+    const onSuccess = (outcome: AsyncActionOutcome) => {
+      if (outcome === "exit" || keepBusyOnSuccess) {
+        lockRef.current = true;
+        setState({ status: "exiting", kind });
+      } else {
         lockRef.current = false;
-        setSubmitting(false);
-        return false;
+        setState({ status: "idle", error: null });
       }
-    },
-    [keepBusyOnSuccess],
-  );
+      return true;
+    };
 
-  const clearError = useCallback(() => {
-    setError(null);
-  }, []);
+    const onError = (err: unknown) => {
+      console.error(err);
+      lockRef.current = false;
+      setState({ status: "idle", error: fallbackMessage });
+      return false;
+    };
 
-  return { submitting, error, run, clearError };
+    return action().then(onSuccess, onError);
+  };
+
+  const clearError = () => {
+    setState((prev) =>
+      prev.status === "idle" ? { status: "idle", error: null } : prev,
+    );
+  };
+
+  return {
+    state,
+    submitting: state.status !== "idle",
+    isExiting: state.status === "exiting",
+    error: state.status === "idle" ? state.error : null,
+    isLoading: (kind: K) => state.status !== "idle" && state.kind === kind,
+    run,
+    clearError,
+  };
 };
