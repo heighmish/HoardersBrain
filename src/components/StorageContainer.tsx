@@ -18,6 +18,7 @@ export interface StorageContainerHeaderProps {
   valueCopper: number;
   isCollapsed: boolean;
   sort: InventorySortState | null;
+  hasTemplates?: boolean;
   onToggleSort: (key: InventorySortKey) => void;
   onToggleCollapse: () => void;
 }
@@ -29,6 +30,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   valueCopper,
   isCollapsed,
   sort,
+  hasTemplates = false,
   onToggleSort,
   onToggleCollapse,
 }) => {
@@ -74,7 +76,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             hitSlop={8}
             onPress={() => {
               router.push({
-                pathname: "/CreateItemForm",
+                pathname: hasTemplates ? "/AddFromLibrary" : "/CreateItemForm",
                 params: { storageId: storage.storage_location_id },
               });
             }}
@@ -190,6 +192,7 @@ export interface StorageAllItemsHeaderProps {
   itemCount: number;
   valueCopper: number;
   sort: InventorySortState | null;
+  hasTemplates?: boolean;
   onToggleSort: (key: InventorySortKey) => void;
 }
 
@@ -198,6 +201,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   itemCount,
   valueCopper,
   sort,
+  hasTemplates = false,
   onToggleSort,
 }) => {
   const theme = useTheme();
@@ -261,7 +265,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
             testID="all-items-add-item"
             hitSlop={8}
             onPress={() => {
-              router.push("/CreateItemForm");
+              router.push(hasTemplates ? "/AddFromLibrary" : "/CreateItemForm");
             }}
             style={({ pressed }) => ({
               flexDirection: "row",

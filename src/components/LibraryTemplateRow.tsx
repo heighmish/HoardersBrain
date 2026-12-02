@@ -1,0 +1,92 @@
+import ThemedText from "@/components/Basic/ThemedText";
+import { rarityColors } from "@/constants/rarity";
+import type { ItemTemplate } from "@/db/schema";
+import { useTheme } from "@/stores/ThemeContext";
+import { formatTemplateMetadata } from "@/utils/itemTemplates";
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
+
+// Off-grid 3px accent bar matching ItemComponent's rarity indicator.
+const RARITY_BAR_WIDTH = 3;
+
+interface LibraryTemplateRowProps {
+  template: ItemTemplate;
+  onPress: () => void;
+  showWeight?: boolean;
+  trailing?: ReactNode;
+  testID?: string;
+}
+
+const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
+  template,
+  onPress,
+  showWeight = true,
+  trailing,
+  testID,
+}) => {
+  const theme = useTheme();
+  const metadata = formatTemplateMetadata(template, { showWeight });
+  const hasTags = template.default_tags.length > 0;
+  const subtitle = [
+    metadata,
+    hasTags ? template.default_tags.join(", ") : "",
+  ]
+    .filter((part) => part.length > 0)
+    .join(" · ");
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingRight: theme.spacing.md,
+        gap: theme.spacing.sm,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={template.name}
+        testID={testID}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          minHeight: theme.layout.touchMin,
+          paddingLeft: theme.spacing.md,
+          paddingVertical: theme.spacing.sm,
+          gap: theme.spacing.sm,
+          opacity: pressed ? theme.opacity.pressed : 1,
+        })}
+      >
+        {template.rarity !== "Common" ? (
+          <View
+            style={{
+              width: RARITY_BAR_WIDTH,
+              alignSelf: "stretch",
+              borderRadius: theme.radius.full,
+              backgroundColor: rarityColors[template.rarity],
+            }}
+          />
+        ) : null}
+        <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.xs }}>
+          <ThemedText variant="body" numberOfLines={1}>
+            {template.name}
+          </ThemedText>
+          {subtitle.length > 0 ? (
+            <ThemedText
+              variant="caption"
+              numberOfLines={1}
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
+              {subtitle}
+            </ThemedText>
+          ) : null}
+        </View>
+      </Pressable>
+      {trailing != null ? <View style={{ flexShrink: 0 }}>{trailing}</View> : null}
+    </View>
+  );
+};
+
+export default LibraryTemplateRow;

@@ -46,43 +46,43 @@ const Settings = () => {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <AppHeader title="Settings" />
       <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: theme.spacing.md,
-        gap: theme.spacing.lg,
-      }}
-    >
-      <View style={{ gap: theme.spacing.xs }}>
-        <SectionLabel label="Character customization" />
-        {linkRow(
-          "dashboard",
-          "Encumbrance & weight",
-          "settings-encumbrance-row",
-          () => router.push("/CharacterSettings"),
-        )}
-        {linkRow("tag", "Tags", "settings-tags-row", () =>
-          router.push("/TagSettings"),
-        )}
-      </View>
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: theme.spacing.md,
+          gap: theme.spacing.lg,
+        }}
+      >
+        <View style={{ gap: theme.spacing.xs }}>
+          <SectionLabel label="Character customization" />
+          {linkRow(
+            "dashboard",
+            "Encumbrance & weight",
+            "settings-encumbrance-row",
+            () => router.push("/CharacterSettings"),
+          )}
+          {linkRow("tag", "Tags", "settings-tags-row", () =>
+            router.push("/TagSettings"),
+          )}
+        </View>
 
-      <View style={{ gap: theme.spacing.xs }}>
-        <SectionLabel label="App customization" />
-        {linkRow("skin", "Theme", "settings-theme-row", () =>
-          router.push("/ThemeSettings"),
-        )}
-      </View>
+        <View style={{ gap: theme.spacing.xs }}>
+          <SectionLabel label="App customization" />
+          {linkRow("skin", "Theme", "settings-theme-row", () =>
+            router.push("/ThemeSettings"),
+          )}
+          {linkRow("book", "Item Library", "settings-item-library-row", () =>
+            router.push("/ItemLibrary"),
+          )}
+        </View>
 
-      <View style={{ gap: theme.spacing.xs }}>
-        <SectionLabel label="Character management" />
-        {linkRow(
-          "team",
-          "Rename or delete",
-          "manage-characters-row",
-          () => router.push("/ManageCharacters"),
-        )}
-      </View>
-    </ScrollView>
+        <View style={{ gap: theme.spacing.xs }}>
+          <SectionLabel label="Character management" />
+          {linkRow("team", "Rename or delete", "manage-characters-row", () =>
+            router.push("/ManageCharacters"),
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 };

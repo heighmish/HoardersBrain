@@ -26,6 +26,7 @@ interface InventorySearchDockProps {
   hasSearchInput: boolean;
   activeTagChips: ActiveTagChip[];
   tagFilterChips: TagFilterChip[];
+  hasTemplates: boolean;
 }
 
 const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
@@ -37,6 +38,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
   hasSearchInput,
   activeTagChips,
   tagFilterChips,
+  hasTemplates,
 }) => {
   const theme = useTheme();
 
@@ -132,7 +134,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
           accessibilityLabel="Add Item"
           testID="fab-add-item"
           onPress={() => {
-            router.push("/CreateItemForm");
+            router.push(hasTemplates ? "/AddFromLibrary" : "/CreateItemForm");
           }}
           style={{
             width: SEARCH_PILL_MIN_HEIGHT,

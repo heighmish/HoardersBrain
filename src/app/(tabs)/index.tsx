@@ -12,6 +12,7 @@ import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useInventoryUiState } from "@/hooks/useInventoryUiState";
 import { useInventoryView } from "@/hooks/useInventoryView";
+import { useItemTemplates } from "@/hooks/useItemTemplates";
 import {
   SelectedCharacter,
   useCharacterContext,
@@ -51,6 +52,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const allItems = useCharacterItems(character.id);
   const allTags = useCharacterTags(character.id);
   const tagsByItemId = useCharacterItemTags(character.id, allTags);
+  const itemTemplates = useItemTemplates();
+  const hasTemplates = itemTemplates.data.length > 0;
 
   const {
     rows,
@@ -112,6 +115,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
             sort={effectiveSort}
             scope={scope}
             tagsByItemId={tagsByItemId}
+            hasTemplates={hasTemplates}
             dispatch={dispatch}
           />
         )}
@@ -133,6 +137,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         hasSearchInput={hasSearchInput}
         activeTagChips={activeTagChips}
         tagFilterChips={tagFilterChips}
+        hasTemplates={hasTemplates}
       />
     </View>
   );

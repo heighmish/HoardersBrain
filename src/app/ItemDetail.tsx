@@ -31,6 +31,7 @@ import {
   splitItemStack,
   transferItemToCharacter,
   updateItemDetails,
+  upsertItemTemplate,
   useOneFromItem,
 } from "@/db/repositories";
 import type { ItemRemoval } from "@/db/repositories";
@@ -47,15 +48,17 @@ import {
   useItemDetailState,
 } from "@/hooks/useItemDetailState";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
+import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
 import { CoinPurse, toCoinPurse } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
+import { findTemplateByName } from "@/utils/itemTemplates";
 import { returnToInventory } from "@/utils/navigation";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Keyboard, View } from "react-native";
+import { Keyboard, Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 // `useOneFromItem` is a repository call, not a hook; the Compiler's hook
@@ -135,13 +138,16 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const db = useDatabase();
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [savedSnapshotKey, setSavedSnapshotKey] = useState<string | null>(null);
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
+  const templates = useItemTemplates();
 
   const action = useAsyncAction<ActionKind>();
+  const libraryAction = useAsyncAction();
 
   const busy = action.submitting;
   const actionError = action.error;
@@ -188,6 +194,21 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
 
   const canSave = !busy && name.trim().length > 0;
+
+  const matchingTemplate = findTemplateByName(templates.data, name);
+  const currentSnapshotKey = [
+    name.trim(),
+    normalizedDescription ?? "",
+    String(parsedWeight),
+    rarity,
+    String(parsedDraftValue ?? ""),
+    parsedDraftValue === null ? "" : valueCurrency,
+    activeSelectedTags.map((tag) => tag.name).join(","),
+  ].join("\u0000");
+  const justSaved =
+    savedSnapshotKey !== null && savedSnapshotKey === currentSnapshotKey;
+  const libraryDisabled =
+    busy || libraryAction.submitting || name.trim().length === 0;
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     if (section !== "value") {
@@ -237,6 +258,24 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
       },
       "Failed to save item.",
     );
+  };
+
+  const handleSaveToLibrary = () => {
+    if (name.trim().length === 0) {
+      return;
+    }
+    void libraryAction.run(async () => {
+      await upsertItemTemplate(db, {
+        name: name.trim(),
+        description: normalizedDescription,
+        weight: parsedWeight,
+        rarity,
+        value: parsedDraftValue,
+        value_currency: parsedDraftValue === null ? null : valueCurrency,
+        default_tags: activeSelectedTags.map((tag) => tag.name),
+      });
+      setSavedSnapshotKey(currentSnapshotKey);
+    }, "Failed to save template.");
   };
 
   const handleUseOne = () => {
@@ -523,6 +562,57 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Actions" />
+          <DisclosureCard>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: libraryDisabled }}
+              disabled={libraryDisabled}
+              onPress={handleSaveToLibrary}
+              testID="item-save-to-library-row"
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: theme.spacing.sm,
+                minHeight: theme.layout.touchMin,
+                paddingHorizontal: theme.spacing.md,
+                paddingVertical: theme.spacing.sm,
+                opacity: libraryDisabled
+                  ? theme.opacity.disabled
+                  : pressed
+                    ? theme.opacity.pressed
+                    : 1,
+              })}
+            >
+              <ThemedText variant="body" style={{ flexShrink: 1 }}>
+                {matchingTemplate !== undefined
+                  ? "Update library template"
+                  : "Save to library"}
+              </ThemedText>
+              <ThemedText
+                variant="subhead"
+                style={{
+                  color: justSaved
+                    ? theme.colors.textMuted
+                    : theme.colors.accent,
+                }}
+              >
+                {justSaved
+                  ? "Saved"
+                  : matchingTemplate !== undefined
+                    ? "Update"
+                    : "Save"}
+              </ThemedText>
+            </Pressable>
+          </DisclosureCard>
+          {libraryAction.error !== null ? (
+            <ThemedText
+              variant="caption"
+              style={{ color: theme.colors.error }}
+            >
+              {libraryAction.error}
+            </ThemedText>
+          ) : null}
           <ItemRemoveSection
             item={item}
             draftValue={parsedDraftValue}
