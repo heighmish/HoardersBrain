@@ -1,3 +1,4 @@
+import OverlineLabel from "@/components/Basic/OverlineLabel";
 import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText from "@/components/Basic/ThemedText";
 import {
@@ -131,23 +132,15 @@ export const InventoryColumnHeaderRow: React.FC<
               opacity: pressed ? theme.opacity.pressed : 1,
             })}
           >
-            <ThemedText
-              variant="caption"
-              numberOfLines={1}
+            <OverlineLabel
+              bold={isActive}
               style={[
-                {
-                  textTransform: "uppercase",
-                  letterSpacing: 0.5,
-                  flexShrink: 1,
-                },
-                isActive && {
-                  color: theme.colors.accent,
-                  fontWeight: "600",
-                },
+                isActive && { color: theme.colors.accent },
+                { flexShrink: 1 },
               ]}
             >
               {column.label}
-            </ThemedText>
+            </OverlineLabel>
             {isActive ? (
               <Ionicons
                 name={sort?.direction === "asc" ? "arrow-up" : "arrow-down"}
