@@ -16,7 +16,7 @@ import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -39,10 +39,7 @@ const TagSettings = () => {
   const createAction = useAsyncAction();
   const deleteAction = useAsyncAction();
 
-  const tagById = useMemo(
-    () => new Map(allTags.map((tag) => [tag.tag_id, tag])),
-    [allTags],
-  );
+  const tagById = new Map(allTags.map((tag) => [tag.tag_id, tag]));
 
   const globalTags = allTags.filter((tag) => tag.character_id === null);
   const characterTags = allTags.filter((tag) => tag.character_id !== null);
@@ -116,7 +113,7 @@ const TagSettings = () => {
                 onPress={() => handleDelete(tag.tag_id)}
                 style={({ pressed }) => ({
                   padding: theme.spacing.sm,
-                  opacity: pressed ? 0.6 : 1,
+                  opacity: pressed ? theme.opacity.pressed : 1,
                 })}
                 testID={`delete-tag-${tag.tag_id}`}
               >
@@ -203,9 +200,6 @@ const TagSettings = () => {
                           setParentTagId(selected ? null : candidate.tag_id)
                         }
                         selected={selected}
-                        color={
-                          selected ? theme.colors.accent : theme.colors.border
-                        }
                       />
                     );
                   })}
