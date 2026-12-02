@@ -80,6 +80,14 @@ const TemplateForm = () => {
   );
 };
 
+const leaveTemplateForm = () => {
+  if (router.canGoBack()) {
+    router.back();
+    return;
+  }
+  router.replace("/ItemLibrary");
+};
+
 const EditTemplateLoader = ({ templateId }: { templateId: number }) => {
   const template = useItemTemplate(templateId);
 
@@ -89,7 +97,7 @@ const EditTemplateLoader = ({ templateId }: { templateId: number }) => {
         status={template.status}
         errorMessage="Failed to load template"
         missingMessage="Template not found."
-        onBack={() => router.back()}
+        onBack={leaveTemplateForm}
       />
     );
   }
@@ -235,7 +243,7 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
       } else {
         await updateItemTemplate(db, initialTemplate.template_id, input);
       }
-      router.back();
+      leaveTemplateForm();
     }, "Failed to save template.");
   };
 
@@ -247,7 +255,7 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
     Keyboard.dismiss();
     void run(async () => {
       await deleteItemTemplate(db, initialTemplate.template_id);
-      router.back();
+      leaveTemplateForm();
     }, "Failed to delete template.");
   };
 

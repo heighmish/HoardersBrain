@@ -1,6 +1,7 @@
 import ThemedText from "@/components/Basic/ThemedText";
 import { rarityColors } from "@/constants/rarity";
 import type { ItemTemplate } from "@/db/schema";
+import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatTemplateMetadata } from "@/utils/itemTemplates";
 import type { ReactNode } from "react";
@@ -25,6 +26,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   testID,
 }) => {
   const theme = useTheme();
+  const { isLargeText } = useLayout();
   const metadata = formatTemplateMetadata(template, { showWeight });
   const hasTags = template.default_tags.length > 0;
   const subtitle = [
@@ -33,6 +35,8 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   ]
     .filter((part) => part.length > 0)
     .join(" · ");
+  const accessibilityLabel =
+    subtitle.length > 0 ? `${template.name}, ${subtitle}` : template.name;
 
   return (
     <View
@@ -45,7 +49,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={template.name}
+        accessibilityLabel={accessibilityLabel}
         testID={testID}
         onPress={onPress}
         style={({ pressed }) => ({
@@ -70,13 +74,13 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
           />
         ) : null}
         <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.xs }}>
-          <ThemedText variant="body" numberOfLines={1}>
+          <ThemedText variant="body" numberOfLines={isLargeText ? 3 : 2}>
             {template.name}
           </ThemedText>
           {subtitle.length > 0 ? (
             <ThemedText
               variant="caption"
-              numberOfLines={1}
+              numberOfLines={isLargeText ? 2 : 1}
               style={{ fontVariant: ["tabular-nums"] }}
             >
               {subtitle}

@@ -147,13 +147,12 @@ export const updateItemTemplate = async (
 export const deleteItemTemplate = async (
   db: AppDatabase,
   templateId: number,
-): Promise<void> => {
+): Promise<void> =>
   db.transaction((tx) => {
     tx.delete(itemTemplatesTable)
       .where(eq(itemTemplatesTable.template_id, templateId))
       .run();
   });
-};
 
 const activeTagScope = (characterId: number) =>
   and(

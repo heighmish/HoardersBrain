@@ -8,6 +8,7 @@ import {
   storageLocationsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
+import { upsertItemTemplateInTx } from "./itemTemplates";
 import {
   formatNoteSuffix,
   insertLedgerEntryInTransaction,
@@ -179,11 +180,23 @@ export const createItem = async (
   values: ItemCreateInput,
   tagIds?: readonly number[],
   acquisition?: ItemAcquisition,
+  options?: { saveToLibraryTagNames?: readonly string[] },
 ): Promise<Item> =>
   db.transaction((tx) => {
     const created = tx.insert(itemsTable).values(values).returning().get();
     if (tagIds !== undefined && tagIds.length > 0) {
       setItemTagsInTransaction(tx, created.item_id, tagIds);
+    }
+    if (options?.saveToLibraryTagNames !== undefined) {
+      upsertItemTemplateInTx(tx, {
+        name: values.name,
+        description: values.description ?? null,
+        weight: values.weight,
+        rarity: values.rarity ?? "Common",
+        value: values.value,
+        value_currency: values.value_currency ?? null,
+        default_tags: options.saveToLibraryTagNames,
+      });
     }
 
     if (acquisition !== undefined) {

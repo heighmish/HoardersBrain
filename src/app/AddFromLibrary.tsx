@@ -21,7 +21,7 @@ import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates, findTemplateByName } from "@/utils/itemTemplates";
-import { returnToInventory } from "@/utils/navigation";
+import { dismissToInventory } from "@/utils/navigation";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { Fragment, useState } from "react";
@@ -68,8 +68,15 @@ const AddFromLibraryBody = ({
 
   const fallbackContainer =
     containerList.find((entry) => entry.carrying) ?? containerList[0];
+  const validSelectedContainerId =
+    selectedContainerId !== null &&
+    containerList.some(
+      (entry) => entry.storage_location_id === selectedContainerId,
+    )
+      ? selectedContainerId
+      : null;
   const containerId =
-    selectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
+    validSelectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
 
   const busy = action.submitting;
   const totalAdded = Object.values(addedCounts).reduce(
@@ -197,7 +204,7 @@ const AddFromLibraryBody = ({
             <Button
               title="Create custom item"
               testID="library-create-custom-button"
-              onPress={() => router.push("/CreateItemForm")}
+              onPress={openCustom}
               fullWidth
             />
           </View>
@@ -247,7 +254,11 @@ const AddFromLibraryBody = ({
                       }
                       tabularNums
                       disabled={busy || containerId === null}
-                      accessibilityLabel={`Quick add ${template.name}`}
+                      accessibilityLabel={
+                        (addedCounts[template.template_id] ?? 0) > 0
+                          ? `Quick add ${template.name}, ${addedCounts[template.template_id]} added`
+                          : `Quick add ${template.name}`
+                      }
                       testID={`library-quick-add-${template.template_id}`}
                       onPress={() => handleQuickAdd(template)}
                     />
@@ -273,7 +284,7 @@ const AddFromLibraryBody = ({
             <Button
               title="Done"
               testID="library-done-button"
-              onPress={returnToInventory}
+              onPress={dismissToInventory}
               fullWidth
             />
           </View>

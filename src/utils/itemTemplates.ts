@@ -30,9 +30,21 @@ export const resolveTemplateTagIds = (
   availableTags: readonly Tag[],
 ): number[] => {
   const idByLowerName = new Map<string, number>();
+  // Character-scoped tags take precedence over global tags of the same name.
   for (const tag of availableTags) {
+    if (tag.character_id === null) {
+      continue;
+    }
     const key = tag.name.trim().toLowerCase();
-    // First match wins so a character tag shadows a global tag of the same name.
+    if (!idByLowerName.has(key)) {
+      idByLowerName.set(key, tag.tag_id);
+    }
+  }
+  for (const tag of availableTags) {
+    if (tag.character_id !== null) {
+      continue;
+    }
+    const key = tag.name.trim().toLowerCase();
     if (!idByLowerName.has(key)) {
       idByLowerName.set(key, tag.tag_id);
     }

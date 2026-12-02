@@ -19,7 +19,7 @@ import ItemAcquisitionSection, {
 } from "@/components/item-form/ItemAcquisitionSection";
 import { Rarity } from "@/constants/databaseTypes";
 import { useDatabase } from "@/db/DatabaseProvider";
-import { createItem, ItemAcquisition, upsertItemTemplate } from "@/db/repositories";
+import { createItem, ItemAcquisition } from "@/db/repositories";
 import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
@@ -31,7 +31,7 @@ import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { amountToCopper, CoinDenomination, toCoinPurse } from "@/utils/currency";
 import { findTemplateByName, resolveTemplateTagIds } from "@/utils/itemTemplates";
-import { returnToInventory } from "@/utils/navigation";
+import { dismissToInventory, returnToInventory } from "@/utils/navigation";
 import { parseClampedPositiveInt, parseNonNegative, parseOptionalNonNegative, ZERO } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
@@ -262,19 +262,9 @@ const ItemFormBody = ({
         },
         visibleSelectedTagIds,
         acquisitionInput,
+        saveToLibrary ? { saveToLibraryTagNames: selectedTagNames } : undefined,
       );
-      if (saveToLibrary) {
-        await upsertItemTemplate(db, {
-          name: trimmedName,
-          description: description.length > 0 ? description : null,
-          weight: weightTracking ? parseNonNegative(draft.weightText) : ZERO,
-          rarity: draft.rarity,
-          value,
-          value_currency: value === null ? null : draft.valueCurrency,
-          default_tags: selectedTagNames,
-        });
-      }
-      returnToInventory();
+      dismissToInventory();
     }, "Failed to save item.");
   };
 
@@ -433,7 +423,7 @@ const ItemFormBody = ({
               description={
                 matchingTemplate !== undefined
                   ? "Updates existing template"
-                  : "Reuse across characters"
+                  : undefined
               }
               value={saveToLibrary}
               onValueChange={setSaveToLibrary}
