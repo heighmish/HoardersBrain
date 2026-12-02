@@ -21,7 +21,7 @@ const NAME_COLUMN: InventoryColumnDef = {
   settingsLabel: "Name",
   prefKey: null,
   align: "start",
-  flex: 1,
+  flex: 2.4,
   minWidth: 0,
 };
 
@@ -55,10 +55,10 @@ const VALUE_COLUMN: InventoryColumnDef = {
   minWidth: 68,
 };
 
-// Metric flex weights stay conservative against Name (flex: 1) so the title
-// keeps the generous share of a 390pt row. Phase 8 custom attributes belong in
-// the secondary metadata line rather than a 5th/6th numeric column, which a
-// narrow phone has no width left to show.
+// Metric flex weights stay small against Name (flex: 2.4) so titles stay
+// single-line on 390pt phones while metric columns still scale on wider
+// screens via minWidth + flex. Phase 8 custom attributes belong in the
+// secondary metadata line rather than a 5th/6th numeric column.
 export const INVENTORY_COLUMNS: readonly InventoryColumnDef[] = [
   NAME_COLUMN,
   QUANTITY_COLUMN,
