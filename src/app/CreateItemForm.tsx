@@ -10,9 +10,11 @@ import ThemedText from "@/components/Basic/ThemedText";
 import RarityPicker from "@/components/RarityPicker";
 import TagPicker from "@/components/TagPicker";
 import ItemAcquisitionSection, {
-  AcquisitionChoice,
-  AcquisitionDraft,
   ACQUISITION_OPTIONS,
+  AcquisitionChoice,
+  AcquisitionState,
+  BoughtAcquisition,
+  selectAcquisitionChoice,
 } from "@/components/item-form/ItemAcquisitionSection";
 import { Rarity } from "@/constants/databaseTypes";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -28,14 +30,14 @@ import { returnToInventory } from "@/utils/navigation";
 import { parseClampedPositiveInt, parseNonNegative, parseOptionalNonNegative, ZERO } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
-import { useReducer } from "react";
+import { useState } from "react";
 import { Keyboard, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ExpandedSection = "value" | "acquisition" | "rarity" | null;
 type SectionId = Exclude<ExpandedSection, null>;
 
-interface ItemFormState {
+interface ItemDraft {
   name: string;
   description: string;
   rarity: Rarity;
@@ -44,19 +46,9 @@ interface ItemFormState {
   valueText: string;
   valueCurrency: CoinDenomination;
   selectedTagIds: number[];
-  selectedContainerId: number | null;
-  expanded: ExpandedSection;
-  acquisition: AcquisitionDraft;
 }
 
-type ItemFormAction =
-  | { type: "PATCH"; patch: Partial<ItemFormState> }
-  | { type: "PATCH_ACQUISITION"; patch: Partial<AcquisitionDraft> }
-  | { type: "TOGGLE_TAG"; tagId: number }
-  | { type: "TOGGLE_SECTION"; section: SectionId }
-  | { type: "SELECT_ACQUISITION"; choice: AcquisitionChoice };
-
-const createInitialState = (storageId?: number): ItemFormState => ({
+const createInitialDraft = (): ItemDraft => ({
   name: "",
   description: "",
   rarity: "Common",
@@ -65,51 +57,7 @@ const createInitialState = (storageId?: number): ItemFormState => ({
   valueText: "",
   valueCurrency: "gp",
   selectedTagIds: [],
-  selectedContainerId: storageId ?? null,
-  expanded: null,
-  acquisition: {
-    kind: "none",
-    paidAmountText: "",
-    paidCurrency: "gp",
-    shouldDeductFromPurse: true,
-    note: "",
-  },
 });
-
-const itemFormReducer = (state: ItemFormState, action: ItemFormAction): ItemFormState => {
-  switch (action.type) {
-    case "PATCH":
-      return { ...state, ...action.patch };
-    case "PATCH_ACQUISITION":
-      return { ...state, acquisition: { ...state.acquisition, ...action.patch } };
-    case "TOGGLE_TAG": {
-      const { selectedTagIds } = state;
-      return {
-        ...state,
-        selectedTagIds: selectedTagIds.includes(action.tagId)
-          ? selectedTagIds.filter((id) => id !== action.tagId)
-          : [...selectedTagIds, action.tagId],
-      };
-    }
-    case "TOGGLE_SECTION":
-      return { ...state, expanded: state.expanded === action.section ? null : action.section };
-    case "SELECT_ACQUISITION": {
-      const { acquisition, valueText, valueCurrency } = state;
-      const shouldPrefill =
-        action.choice === "bought" &&
-        acquisition.paidAmountText.trim().length === 0 &&
-        valueText.trim().length > 0;
-      return {
-        ...state,
-        acquisition: {
-          ...acquisition,
-          kind: action.choice,
-          ...(shouldPrefill && { paidAmountText: valueText.trim(), paidCurrency: valueCurrency }),
-        },
-      };
-    }
-  }
-};
 
 const CreateItemForm = () => {
   const character = useSelectedCharacter();
@@ -126,9 +74,21 @@ const ItemFormBody = ({
 }) => {
   const { colors, spacing } = useTheme();
   const db = useDatabase();
-  const [state, dispatch] = useReducer(itemFormReducer, storageId, createInitialState);
-  const patch = (next: Partial<ItemFormState>) => dispatch({ type: "PATCH", patch: next });
+  const [draft, setDraft] = useState<ItemDraft>(createInitialDraft);
+  const [selectedContainerId, setSelectedContainerId] = useState<number | null>(storageId ?? null);
+  const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [acquisition, setAcquisition] = useState<AcquisitionState>({ kind: "none" });
   const action = useAsyncAction({ keepBusyOnSuccess: true });
+
+  const patchDraft = (next: Partial<ItemDraft>) => setDraft((prev) => ({ ...prev, ...next }));
+  const toggleTag = (tagId: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      selectedTagIds: prev.selectedTagIds.includes(tagId)
+        ? prev.selectedTagIds.filter((id) => id !== tagId)
+        : [...prev.selectedTagIds, tagId],
+    }));
+  };
 
   const characterQuery = useCharacter(characterId);
   const weightTracking =
@@ -136,44 +96,49 @@ const ItemFormBody = ({
 
   const allTags = useCharacterTags(characterId);
   const activeTagIds = new Set(allTags.map((tag) => tag.tag_id));
-  const visibleSelectedTagIds = state.selectedTagIds.filter((id) => activeTagIds.has(id));
+  const visibleSelectedTagIds = draft.selectedTagIds.filter((id) => activeTagIds.has(id));
 
   const containerList = useCharacterContainers(characterId).data;
   const fallbackContainer = containerList.find((entry) => entry.carrying) ?? containerList[0];
-  const containerId = state.selectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
+  const containerId = selectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
   const purse = characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
 
-  const { acquisition } = state;
-  const paidAmount = parseNonNegative(acquisition.paidAmountText);
-  const paidCopper = amountToCopper(paidAmount, acquisition.paidCurrency);
-
   const buildAcquisition = (): ItemAcquisition | undefined => {
-    if (acquisition.kind === "none") {
-      return undefined;
+    switch (acquisition.kind) {
+      case "none":
+        return undefined;
+      case "looted":
+      case "found": {
+        const trimmedNote = acquisition.note.trim();
+        return {
+          kind: acquisition.kind,
+          note: trimmedNote.length > 0 ? trimmedNote : undefined,
+        };
+      }
+      case "bought": {
+        const paidAmount = parseNonNegative(acquisition.paidAmountText);
+        const paidCopper = amountToCopper(paidAmount, acquisition.paidCurrency);
+        const trimmedNote = acquisition.note.trim();
+        return {
+          kind: "bought",
+          amount: paidAmount,
+          denomination: acquisition.paidCurrency,
+          deductFromPurse: acquisition.shouldDeductFromPurse && paidCopper > 0,
+          note: trimmedNote.length > 0 ? trimmedNote : undefined,
+        };
+      }
     }
-    const trimmedNote = acquisition.note.trim();
-    const note = trimmedNote.length > 0 ? trimmedNote : undefined;
-    if (acquisition.kind === "looted" || acquisition.kind === "found") {
-      return { kind: acquisition.kind, note };
-    }
-    return {
-      kind: "bought",
-      amount: paidAmount,
-      denomination: acquisition.paidCurrency,
-      deductFromPurse: acquisition.shouldDeductFromPurse && paidCopper > 0,
-      note,
-    };
   };
 
   const submit = () => {
-    const trimmedName = state.name.trim();
+    const trimmedName = draft.name.trim();
     if (trimmedName.length === 0 || containerId === null) {
       return;
     }
     Keyboard.dismiss();
 
-    const value = parseOptionalNonNegative(state.valueText);
-    const description = state.description.trim();
+    const value = parseOptionalNonNegative(draft.valueText);
+    const description = draft.description.trim();
     const acquisitionInput = buildAcquisition();
 
     void action.run(async () => {
@@ -182,14 +147,14 @@ const ItemFormBody = ({
         {
           name: trimmedName,
           description: description.length > 0 ? description : null,
-          rarity: state.rarity,
+          rarity: draft.rarity,
           character_id: characterId,
           properties: null,
-          quantity: parseClampedPositiveInt(state.quantityText),
+          quantity: parseClampedPositiveInt(draft.quantityText),
           storage_location_id: containerId,
-          weight: weightTracking ? parseNonNegative(state.weightText) : ZERO,
+          weight: weightTracking ? parseNonNegative(draft.weightText) : ZERO,
           value,
-          value_currency: value === null ? null : state.valueCurrency,
+          value_currency: value === null ? null : draft.valueCurrency,
         },
         visibleSelectedTagIds,
         acquisitionInput,
@@ -198,9 +163,29 @@ const ItemFormBody = ({
     }, "Failed to save item.");
   };
 
-  const valueSummary = state.valueText.trim().length > 0 ? `${state.valueText.trim()} ${state.valueCurrency}` : "Add";
+  const selectChoice = (choice: AcquisitionChoice) => {
+    setAcquisition((prev) =>
+      selectAcquisitionChoice(prev, choice, {
+        text: draft.valueText,
+        currency: draft.valueCurrency,
+      }),
+    );
+  };
+
+  const changeAcquisitionNote = (note: string) => {
+    setAcquisition((prev) => (prev.kind === "none" ? prev : { ...prev, note }));
+  };
+
+  const patchBoughtAcquisition = (
+    patch: Partial<Omit<BoughtAcquisition, "kind">>,
+  ) => {
+    setAcquisition((prev) => (prev.kind === "bought" ? { ...prev, ...patch } : prev));
+  };
+
+  const valueSummary = draft.valueText.trim().length > 0 ? `${draft.valueText.trim()} ${draft.valueCurrency}` : "Add";
   const acquisitionSummary = ACQUISITION_OPTIONS.find((option) => option.id === acquisition.kind)?.label ?? "None";
-  const toggle = (section: SectionId) => dispatch({ type: "TOGGLE_SECTION", section });
+  const toggle = (section: SectionId) =>
+    setExpanded((prev) => (prev === section ? null : section));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -215,23 +200,23 @@ const ItemFormBody = ({
         <View style={{ gap: spacing.sm }}>
           <Input
             placeholder="Name"
-            value={state.name}
+            value={draft.name}
             testID="item-name-input"
-            onChangeText={(name) => patch({ name })}
+            onChangeText={(name) => patchDraft({ name })}
           />
           <Input
             placeholder="Description"
-            value={state.description}
+            value={draft.description}
             testID="item-description-input"
-            onChangeText={(description) => patch({ description })}
+            onChangeText={(description) => patchDraft({ description })}
           />
         </View>
 
         <ItemQuantityWeightRow
-          quantityText={state.quantityText}
-          onChangeQuantityText={(quantityText) => patch({ quantityText })}
-          weightText={state.weightText}
-          onChangeWeightText={(weightText) => patch({ weightText })}
+          quantityText={draft.quantityText}
+          onChangeQuantityText={(quantityText) => patchDraft({ quantityText })}
+          weightText={draft.weightText}
+          onChangeWeightText={(weightText) => patchDraft({ weightText })}
           showWeight={weightTracking}
         />
 
@@ -245,7 +230,7 @@ const ItemFormBody = ({
                 <BadgeChip
                   key={`item-container-${container.storage_location_id}`}
                   label={container.name}
-                  onPress={() => patch({ selectedContainerId: container.storage_location_id })}
+                  onPress={() => setSelectedContainerId(container.storage_location_id)}
                   selected={containerId === container.storage_location_id}
                   testID={`item-container-${container.storage_location_id}`}
                 />
@@ -258,8 +243,8 @@ const ItemFormBody = ({
           <SectionLabel label="Tags" />
           <TagPicker
             tags={allTags}
-            selectedTagIds={state.selectedTagIds}
-            onToggle={(tagId) => dispatch({ type: "TOGGLE_TAG", tagId })}
+            selectedTagIds={draft.selectedTagIds}
+            onToggle={toggleTag}
           />
         </View>
 
@@ -269,18 +254,18 @@ const ItemFormBody = ({
             <DisclosureRow
               label="Value"
               summary={valueSummary}
-              highlighted={state.valueText.trim().length > 0}
-              isOpen={state.expanded === "value"}
+              highlighted={draft.valueText.trim().length > 0}
+              isOpen={expanded === "value"}
               onPress={() => toggle("value")}
               testID="item-value-row"
             />
-            {state.expanded === "value" ? (
+            {expanded === "value" ? (
               <DisclosureBody gap="none">
                 <CoinInput
-                  amountText={state.valueText}
-                  onChangeAmountText={(valueText) => patch({ valueText })}
-                  currency={state.valueCurrency}
-                  onChangeCurrency={(valueCurrency) => patch({ valueCurrency })}
+                  amountText={draft.valueText}
+                  onChangeAmountText={(valueText) => patchDraft({ valueText })}
+                  currency={draft.valueCurrency}
+                  onChangeCurrency={(valueCurrency) => patchDraft({ valueCurrency })}
                   placeholder="Value"
                   testIdPrefix="item-value"
                 />
@@ -291,32 +276,33 @@ const ItemFormBody = ({
               label="Acquisition"
               summary={acquisitionSummary}
               highlighted={acquisition.kind !== "none"}
-              isOpen={state.expanded === "acquisition"}
+              isOpen={expanded === "acquisition"}
               onPress={() => toggle("acquisition")}
               testID="item-acquisition-row"
             />
-            {state.expanded === "acquisition" ? (
+            {expanded === "acquisition" ? (
               <ItemAcquisitionSection
-                draft={acquisition}
+                state={acquisition}
                 purse={purse}
-                onSelect={(choice) => dispatch({ type: "SELECT_ACQUISITION", choice })}
-                onPatch={(next) => dispatch({ type: "PATCH_ACQUISITION", patch: next })}
+                onSelect={selectChoice}
+                onChangeNote={changeAcquisitionNote}
+                onPatchBought={patchBoughtAcquisition}
               />
             ) : null}
             <CardDivider />
             <DisclosureRow
               label="Rarity"
-              summary={state.rarity}
-              highlighted={state.rarity !== "Common"}
-              isOpen={state.expanded === "rarity"}
+              summary={draft.rarity}
+              highlighted={draft.rarity !== "Common"}
+              isOpen={expanded === "rarity"}
               onPress={() => toggle("rarity")}
               testID="item-rarity-row"
             />
-            {state.expanded === "rarity" ? (
+            {expanded === "rarity" ? (
               <DisclosureBody gap="none">
                 <RarityPicker
-                  value={state.rarity}
-                  onChange={(rarity) => patch({ rarity })}
+                  value={draft.rarity}
+                  onChange={(rarity) => patchDraft({ rarity })}
                   testIdPrefix="item-rarity"
                 />
               </DisclosureBody>
@@ -335,7 +321,7 @@ const ItemFormBody = ({
           title="Create"
           onPress={submit}
           loading={action.submitting}
-          disabled={action.submitting || state.name.trim().length === 0 || containerId === null}
+          disabled={action.submitting || draft.name.trim().length === 0 || containerId === null}
           testID="create-item-button"
           fullWidth
         />
