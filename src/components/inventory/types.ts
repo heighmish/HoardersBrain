@@ -29,8 +29,9 @@ export type InventoryRow =
       key: string;
       type: "container-footer";
       storageId: number;
-      hiddenCount: number;
-      isExpanded: boolean;
+      remainingCount: number;
+      nextPageCount: number;
+      canCollapse: boolean;
     };
 
 export interface ActiveTagChip {

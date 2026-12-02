@@ -1,3 +1,4 @@
+import { CONTAINER_PAGE_SIZE } from "@/components/StorageContainer";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type {
   InventorySortKey,
@@ -12,7 +13,7 @@ export interface InventoryUiState {
   focused: boolean;
   tagFilters: TagFilterToken[];
   collapsed: Record<number, boolean>;
-  expanded: Record<number, boolean>;
+  visibleLimits: Record<number, number>;
   sort: InventorySortState | null;
 }
 
@@ -23,7 +24,8 @@ export type InventoryUiAction =
   | { type: "REMOVE_TAG"; tag: TagFilterToken }
   | { type: "CLEAR_ALL" }
   | { type: "TOGGLE_COLLAPSE"; storageId: number; currentCollapsed: boolean }
-  | { type: "TOGGLE_EXPAND"; storageId: number }
+  | { type: "SHOW_MORE_CONTAINER"; storageId: number; baseLimit: number }
+  | { type: "SHOW_FEWER_CONTAINER"; storageId: number }
   | { type: "TOGGLE_SORT"; key: InventorySortKey };
 
 const INITIAL_UI_STATE: InventoryUiState = {
@@ -31,7 +33,7 @@ const INITIAL_UI_STATE: InventoryUiState = {
   focused: false,
   tagFilters: [],
   collapsed: {},
-  expanded: {},
+  visibleLimits: {},
   sort: null,
 };
 
@@ -41,12 +43,13 @@ export const inventoryUiReducer = (
 ): InventoryUiState => {
   switch (action.type) {
     case "SET_QUERY":
-      return { ...state, query: action.query };
+      return { ...state, query: action.query, visibleLimits: {} };
     case "SET_FOCUSED":
       return { ...state, focused: action.focused };
     case "TOGGLE_TAG":
       return {
         ...state,
+        visibleLimits: {},
         tagFilters: state.tagFilters.includes(action.tag)
           ? state.tagFilters.filter((tag) => tag !== action.tag)
           : [...state.tagFilters, action.tag],
@@ -54,10 +57,11 @@ export const inventoryUiReducer = (
     case "REMOVE_TAG":
       return {
         ...state,
+        visibleLimits: {},
         tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
       };
     case "CLEAR_ALL":
-      return { ...state, query: "", tagFilters: [] };
+      return { ...state, query: "", tagFilters: [], visibleLimits: {} };
     case "TOGGLE_COLLAPSE":
       return {
         ...state,
@@ -66,14 +70,21 @@ export const inventoryUiReducer = (
           [action.storageId]: !action.currentCollapsed,
         },
       };
-    case "TOGGLE_EXPAND":
+    case "SHOW_MORE_CONTAINER":
       return {
         ...state,
-        expanded: {
-          ...state.expanded,
-          [action.storageId]: !state.expanded[action.storageId],
+        visibleLimits: {
+          ...state.visibleLimits,
+          [action.storageId]:
+            (state.visibleLimits[action.storageId] ?? action.baseLimit) +
+            CONTAINER_PAGE_SIZE,
         },
       };
+    case "SHOW_FEWER_CONTAINER": {
+      const visibleLimits = { ...state.visibleLimits };
+      delete visibleLimits[action.storageId];
+      return { ...state, visibleLimits };
+    }
     case "TOGGLE_SORT":
       return { ...state, sort: cycleInventorySort(state.sort, action.key) };
   }

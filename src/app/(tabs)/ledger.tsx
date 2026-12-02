@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useIsFocused } from "expo-router";
-import React, { useDeferredValue, useRef, useState } from "react";
+import React, { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import Button from "@/components/Basic/Button";
@@ -54,6 +54,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const listRef = useRef<FlatList<LedgerRow>>(null);
   const deferredQuery = useDeferredValue(query);
+
+  const didMountRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [deferredQuery]);
 
   const ledger = useCharacterLedger(character.id, {
     query: deferredQuery,
@@ -187,13 +196,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                     <ThemedText variant="subhead">
                       No matching entries
                     </ThemedText>
-                    <Button
-                      title="Clear search"
-                      variant="secondary"
-                      size="sm"
-                      onPress={() => setQuery("")}
-                      testID="ledger-clear-search-button"
-                    />
                   </>
                 ) : (
                   <ThemedText variant="subhead">No activity yet</ThemedText>

@@ -1,4 +1,6 @@
 import {
+  CONTAINER_PAGE_SIZE,
+  DEFAULT_VISIBLE_LIMIT,
   StorageAllItemsHeader,
   StorageContainerFooter,
   StorageContainerHeader,
@@ -69,10 +71,18 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
       return (
         <StorageContainerFooter
           storageId={row.storageId}
-          hiddenCount={row.hiddenCount}
-          isExpanded={row.isExpanded}
-          onToggleExpand={() =>
-            dispatch({ type: "TOGGLE_EXPAND", storageId: row.storageId })
+          remainingCount={row.remainingCount}
+          nextPageCount={row.nextPageCount}
+          canCollapse={row.canCollapse}
+          onShowMore={() =>
+            dispatch({
+              type: "SHOW_MORE_CONTAINER",
+              storageId: row.storageId,
+              baseLimit: isSearching ? CONTAINER_PAGE_SIZE : DEFAULT_VISIBLE_LIMIT,
+            })
+          }
+          onShowFewer={() =>
+            dispatch({ type: "SHOW_FEWER_CONTAINER", storageId: row.storageId })
           }
         />
       );

@@ -44,6 +44,13 @@ export const itemMatchesFilter = (
   if (rarityMatch) {
     return true;
   }
+  if (
+    normalizedQuery.length >= 3 &&
+    "usable".startsWith(normalizedQuery) &&
+    itemTags.some((tag) => tag.is_usable)
+  ) {
+    return true;
+  }
   if (item.description?.toLowerCase().includes(normalizedQuery)) {
     return true;
   }

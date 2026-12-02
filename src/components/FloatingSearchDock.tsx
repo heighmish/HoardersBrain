@@ -50,6 +50,8 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
 }) => {
   const theme = useTheme();
 
+  const hasTopSlot = topSlot != null;
+
   const rowStyle: ViewStyle = {
     flexDirection: "row",
     alignItems: "center",
@@ -140,11 +142,11 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
           right: theme.spacing.sm,
           bottom: theme.spacing.md,
         },
-        topSlot !== undefined ? { gap: theme.spacing.sm } : rowStyle,
+        hasTopSlot ? { gap: theme.spacing.sm } : rowStyle,
       ]}
     >
       {topSlot}
-      {topSlot !== undefined ? (
+      {hasTopSlot ? (
         <View pointerEvents="box-none" style={rowStyle}>
           {searchRow}
         </View>

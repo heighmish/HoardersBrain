@@ -12,6 +12,7 @@ import { Pressable, View } from "react-native";
 import ItemComponent, { InventoryColumnHeaderRow } from "./ItemComponent";
 
 export const DEFAULT_VISIBLE_LIMIT = 5;
+export const CONTAINER_PAGE_SIZE = 50;
 
 export interface StorageContainerHeaderProps {
   storage: Storage;
@@ -328,16 +329,20 @@ export const StorageContainerItemRow: React.FC<
 
 export interface StorageContainerFooterProps {
   storageId: number;
-  hiddenCount: number;
-  isExpanded: boolean;
-  onToggleExpand: () => void;
+  remainingCount: number;
+  nextPageCount: number;
+  canCollapse: boolean;
+  onShowMore: () => void;
+  onShowFewer: () => void;
 }
 
 export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
   storageId,
-  hiddenCount,
-  isExpanded,
-  onToggleExpand,
+  remainingCount,
+  nextPageCount,
+  canCollapse,
+  onShowMore,
+  onShowFewer,
 }) => {
   const theme = useTheme();
 
@@ -353,23 +358,50 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
         marginBottom: theme.spacing.sm,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          isExpanded ? "Show fewer items" : `Show ${hiddenCount} more items`
-        }
-        onPress={onToggleExpand}
-        style={({ pressed }) => ({
-          opacity: pressed ? 0.7 : 1,
-          alignSelf: "flex-start",
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: theme.spacing.md,
           paddingTop: theme.spacing.sm,
-        })}
-        testID={`container-expand-${storageId}`}
+        }}
       >
-        <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
-          {isExpanded ? "Show fewer" : `Show ${hiddenCount} more`}
-        </ThemedText>
-      </Pressable>
+        {remainingCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${nextPageCount} more items`}
+            onPress={onShowMore}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.7 : 1,
+            })}
+            testID={`container-expand-${storageId}`}
+          >
+            <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+              {`Show ${nextPageCount} more`}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {canCollapse ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show fewer items"
+            onPress={onShowFewer}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.7 : 1,
+            })}
+            testID={
+              remainingCount === 0
+                ? `container-expand-${storageId}`
+                : `container-collapse-${storageId}`
+            }
+          >
+            <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+              Show fewer
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 };

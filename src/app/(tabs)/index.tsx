@@ -3,6 +3,7 @@ import InventoryEmptyState from "@/components/inventory/InventoryEmptyState";
 import InventoryHeaderActions from "@/components/inventory/InventoryHeaderActions";
 import InventoryRowItem from "@/components/inventory/InventoryRowItem";
 import InventorySearchDock from "@/components/inventory/InventorySearchDock";
+import type { InventoryRow } from "@/components/inventory/types";
 import InventorySummaryStrip from "@/components/InventorySummaryStrip";
 import { CharacterSwitcherButton } from "@/components/TabHeaderActions";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
@@ -19,7 +20,7 @@ import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { Stack, useIsFocused } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 
 const DEFAULT_DOCK_CLEARANCE = 96; // Initial bottom clearance before floating dock onLayout measures it
@@ -44,6 +45,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const [ui, dispatch] = useInventoryUiState();
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const effectiveQuery = useDeferredValue(ui.query);
+  const listRef = useRef<FlatList<InventoryRow>>(null);
 
   const storageLocations = useCharacterContainers(character.id);
   const allItems = useCharacterItems(character.id);
@@ -67,6 +69,15 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     tagsByItemId,
   });
 
+  const didMountRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [effectiveQuery, ui.tagFilters, effectiveSort]);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Stack.Screen
@@ -82,6 +93,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }}
       />
       <FlatList
+        ref={listRef}
+        key={prefs.flatView ? "flat" : "grouped"}
         data={rows}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -114,11 +127,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }}
         keyExtractor={(row) => row.key}
         ListEmptyComponent={
-          isFiltering ? (
-            <InventoryEmptyState
-              onClearFilters={() => dispatch({ type: "CLEAR_ALL" })}
-            />
-          ) : undefined
+          isFiltering ? <InventoryEmptyState /> : undefined
         }
         ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
       />

@@ -1,5 +1,7 @@
 import Chip from "@/components/Basic/Chip";
-import FloatingSearchDock from "@/components/FloatingSearchDock";
+import FloatingSearchDock, {
+  SEARCH_PILL_MIN_HEIGHT,
+} from "@/components/FloatingSearchDock";
 import type {
   ActiveTagChip,
   TagFilterChip,
@@ -14,7 +16,7 @@ import { router } from "expo-router";
 import type { Dispatch } from "react";
 import { Pressable, ScrollView } from "react-native";
 
-const FAB_SIZE = 52;
+const FAB_SIZE = SEARCH_PILL_MIN_HEIGHT;
 
 interface InventorySearchDockProps {
   enabled: boolean;

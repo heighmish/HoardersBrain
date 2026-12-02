@@ -1,4 +1,7 @@
-import { DEFAULT_VISIBLE_LIMIT } from "@/components/StorageContainer";
+import {
+  CONTAINER_PAGE_SIZE,
+  DEFAULT_VISIBLE_LIMIT,
+} from "@/components/StorageContainer";
 import type {
   ActiveTagChip,
   InventoryRow,
@@ -123,10 +126,18 @@ const buildInventoryRows = ({
       continue;
     }
 
-    const isExpanded = Boolean(ui.expanded[storageId]);
-    const visibleItems =
-      isFiltering || isExpanded ? items : items.slice(0, DEFAULT_VISIBLE_LIMIT);
-    const hasFooter = !isFiltering && items.length > DEFAULT_VISIBLE_LIMIT;
+    const baseLimit = isFiltering ? CONTAINER_PAGE_SIZE : DEFAULT_VISIBLE_LIMIT;
+    const visibleLimit = Math.max(
+      baseLimit,
+      ui.visibleLimits[storageId] ?? baseLimit,
+    );
+    const visibleItems = items.slice(0, visibleLimit);
+    const remainingCount = Math.max(0, items.length - visibleItems.length);
+    const canCollapse =
+      !isFiltering &&
+      visibleLimit > DEFAULT_VISIBLE_LIMIT &&
+      items.length > DEFAULT_VISIBLE_LIMIT;
+    const hasFooter = remainingCount > 0 || canCollapse;
 
     visibleItems.forEach((item, i) => {
       const isLastItem = i === visibleItems.length - 1;
@@ -144,8 +155,9 @@ const buildInventoryRows = ({
         key: `footer-${storageId}`,
         type: "container-footer",
         storageId,
-        hiddenCount: items.length - DEFAULT_VISIBLE_LIMIT,
-        isExpanded,
+        remainingCount,
+        nextPageCount: Math.min(CONTAINER_PAGE_SIZE, remainingCount),
+        canCollapse,
       });
     }
   }
