@@ -49,6 +49,45 @@ export const CharacterSwitcherButton: React.FC<
   );
 };
 
+interface HeaderIconButtonProps {
+  accessibilityLabel: string;
+  testID: string;
+  onPress: () => void;
+  selected?: boolean;
+  pressedOpacity?: number;
+  children: React.ReactNode;
+}
+
+/** Shared hit area and pressed feedback for icon-only tab-header actions. */
+export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
+  accessibilityLabel,
+  testID,
+  onPress,
+  selected,
+  pressedOpacity,
+  children,
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        padding: theme.spacing.sm,
+        borderRadius: theme.radius.sm,
+        backgroundColor: selected ? theme.colors.background : undefined,
+        opacity: pressed ? (pressedOpacity ?? theme.opacity.pressed) : 1,
+      })}
+    >
+      {children}
+    </Pressable>
+  );
+};
+
 interface SettingsHeaderButtonProps {
   testID: string;
   pressedOpacity?: number;
@@ -61,19 +100,15 @@ export const SettingsHeaderButton: React.FC<SettingsHeaderButtonProps> = ({
   const theme = useTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <HeaderIconButton
       accessibilityLabel="Settings"
       testID={testID}
+      pressedOpacity={pressedOpacity}
       onPress={() => {
         router.push("/Settings");
       }}
-      style={({ pressed }) => ({
-        padding: theme.spacing.sm,
-        opacity: pressed ? (pressedOpacity ?? theme.opacity.pressed) : 1,
-      })}
     >
       <AntDesign name="setting" size={22} color={theme.colors.accent} />
-    </Pressable>
+    </HeaderIconButton>
   );
 };

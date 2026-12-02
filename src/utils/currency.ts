@@ -1,5 +1,10 @@
-import { formatDecimal, NonNegativeNumber } from "@/utils/numbers";
+import {
+  formatDecimal,
+  NonNegativeNumber,
+  toNonNegative,
+} from "@/utils/numbers";
 
+/** `*Copper` denotes integer copper amounts; `*Cp` is reserved for local loop variables. */
 export interface CoinPurse {
   platinum: number;
   gold: number;
@@ -52,6 +57,31 @@ export const amountToCopper = (
   amount: NonNegativeNumber,
   denomination: CoinDenomination,
 ): number => Math.round(amount * DENOMINATION_TO_COPPER[denomination]);
+
+export interface ItemValueLike {
+  value: number | null;
+  value_currency: CoinDenomination | null;
+  quantity: number;
+}
+
+/** Total copper for one item stack, or 0 when unpriced or empty. */
+export const itemStackCopper = (item: ItemValueLike): number => {
+  if (
+    item.value === null ||
+    item.value_currency === null ||
+    item.value <= 0 ||
+    item.quantity <= 0
+  ) {
+    return 0;
+  }
+  return amountToCopper(
+    toNonNegative(item.value * item.quantity),
+    item.value_currency,
+  );
+};
+
+export const sumItemCopperValue = (items: readonly ItemValueLike[]): number =>
+  items.reduce((sum, item) => sum + itemStackCopper(item), 0);
 
 export type PurseDeductionResult =
   | { status: "exact"; nextPurse: CoinPurse }

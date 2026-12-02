@@ -1,14 +1,15 @@
 import ThemedText from "@/components/Basic/ThemedText";
 import { Item, Storage, Tag } from "@/db/schema";
-import { useLayout } from "@/hooks/useLayout";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { formatCopperInDenomination } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
+import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import { Pressable, View } from "react-native";
-import ItemComponent, { getItemColumnWidths } from "./ItemComponent";
+import ItemComponent, { InventoryColumnHeaderRow } from "./ItemComponent";
 
 export const DEFAULT_VISIBLE_LIMIT = 5;
 
@@ -16,8 +17,11 @@ export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
   effectiveWeight: number;
+  valueCopper: number;
   isCollapsed: boolean;
   isSearching: boolean;
+  sort: InventorySortState | null;
+  onToggleSort: (key: InventorySortKey) => void;
   onToggleCollapse: () => void;
 }
 
@@ -25,14 +29,15 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
   effectiveWeight,
+  valueCopper,
   isCollapsed,
   isSearching,
+  sort,
+  onToggleSort,
   onToggleCollapse,
 }) => {
   const theme = useTheme();
   const { prefs } = useInventoryDisplay();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
-  const colWidths = getItemColumnWidths(isCompactWidth, fontScale);
 
   const metaParts: string[] = [];
   if (prefs.showWeight) {
@@ -44,28 +49,10 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   if (!storage.carrying) {
     metaParts.push("Stowed");
   }
+  if (prefs.showValue && valueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
+  }
   metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
-
-  const metricHeaders = [
-    {
-      key: "qty",
-      visible: prefs.showQuantity,
-      width: colWidths.qty,
-      label: "Qty",
-    },
-    {
-      key: "weight",
-      visible: prefs.showWeight,
-      width: colWidths.weight,
-      label: "Weight",
-    },
-    {
-      key: "value",
-      visible: prefs.showValue,
-      width: colWidths.value,
-      label: "Value",
-    },
-  ];
 
   const isStandaloneCard = isCollapsed || itemCount === 0;
 
@@ -74,52 +61,46 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
       return null;
     }
     if (itemCount === 0) {
-      return <ThemedText variant="subhead">No items</ThemedText>;
-    }
-    if (isLargeText) {
-      return null;
-    }
-    return (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.sm,
-          borderBottomWidth: theme.layout.hairline,
-          borderColor: theme.colors.border,
-          paddingBottom: theme.spacing.xs,
-        }}
-      >
-        <ThemedText
-          variant="caption"
-          numberOfLines={1}
+      return (
+        <View
           style={{
-            flex: 1,
-            textTransform: "uppercase",
-            letterSpacing: 0.5,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: theme.spacing.sm,
           }}
         >
-          Name
-        </ThemedText>
-        {metricHeaders.map((header) =>
-          header.visible ? (
+          <ThemedText variant="subhead">No items</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add item to ${storage.name}`}
+            testID={`container-add-item-${storage.storage_location_id}`}
+            hitSlop={8}
+            onPress={() => {
+              router.push({
+                pathname: "/CreateItemForm",
+                params: { storageId: storage.storage_location_id },
+              });
+            }}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+          >
+            <AntDesign name="plus" size={14} color={theme.colors.accent} />
             <ThemedText
-              key={header.key}
-              variant="caption"
-              numberOfLines={1}
-              style={{
-                width: header.width,
-                textAlign: "right",
-                textTransform: "uppercase",
-                letterSpacing: 0.5,
-              }}
+              variant="subhead"
+              style={{ color: theme.colors.accent, fontWeight: "600" }}
             >
-              {header.label}
+              Add item
             </ThemedText>
-          ) : null,
-        )}
-      </View>
-    );
+          </Pressable>
+        </View>
+      );
+    }
+    return <InventoryColumnHeaderRow sort={sort} onToggleSort={onToggleSort} />;
   };
 
   return (
@@ -152,9 +133,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
           accessibilityRole="button"
           accessibilityState={{ expanded: !isCollapsed }}
           accessibilityLabel={
-            isCollapsed
-              ? `Expand ${storage.name}`
-              : `Collapse ${storage.name}`
+            isCollapsed ? `Expand ${storage.name}` : `Collapse ${storage.name}`
           }
           disabled={isSearching}
           onPress={onToggleCollapse}
@@ -203,15 +182,111 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
           })}
           testID={`container-menu-${storage.storage_location_id}`}
         >
-          <AntDesign
-            name="ellipsis"
-            size={20}
-            color={theme.colors.textMuted}
-          />
+          <AntDesign name="ellipsis" size={20} color={theme.colors.textMuted} />
         </Pressable>
       </View>
 
       {renderHeaderBody()}
+    </View>
+  );
+};
+
+export interface StorageAllItemsHeaderProps {
+  itemCount: number;
+  valueCopper: number;
+  sort: InventorySortState | null;
+  onToggleSort: (key: InventorySortKey) => void;
+}
+
+/** Flat-view card header: one "All items" card spanning every container. */
+export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
+  itemCount,
+  valueCopper,
+  sort,
+  onToggleSort,
+}) => {
+  const theme = useTheme();
+  const { prefs } = useInventoryDisplay();
+  const isStandaloneCard = itemCount === 0;
+
+  const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
+  const metaParts: string[] = [];
+  if (prefs.showValue && valueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
+  }
+  metaParts.push(countLabel);
+
+  return (
+    <View
+      style={{
+        backgroundColor: theme.colors.surface,
+        boxShadow: isStandaloneCard ? theme.shadows.card : undefined,
+        borderTopLeftRadius: theme.radius.lg,
+        borderTopRightRadius: theme.radius.lg,
+        borderBottomLeftRadius: isStandaloneCard ? theme.radius.lg : 0,
+        borderBottomRightRadius: isStandaloneCard ? theme.radius.lg : 0,
+        borderCurve: "continuous",
+        paddingTop: theme.spacing.md,
+        paddingHorizontal: theme.spacing.md,
+        paddingBottom: isStandaloneCard ? theme.spacing.md : 0,
+        marginBottom: isStandaloneCard ? theme.spacing.sm : 0,
+      }}
+      testID="all-items-card"
+    >
+      <View
+        style={{
+          gap: theme.spacing.xs,
+          marginBottom: theme.spacing.sm,
+        }}
+      >
+        <ThemedText variant="headline" numberOfLines={1}>
+          All items
+        </ThemedText>
+        <ThemedText
+          variant="caption"
+          numberOfLines={1}
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {metaParts.join(" · ")}
+        </ThemedText>
+      </View>
+      {isStandaloneCard ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: theme.spacing.sm,
+          }}
+        >
+          <ThemedText variant="subhead">No items</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add item"
+            testID="all-items-add-item"
+            hitSlop={8}
+            onPress={() => {
+              router.push("/CreateItemForm");
+            }}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+          >
+            <AntDesign name="plus" size={14} color={theme.colors.accent} />
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent, fontWeight: "600" }}
+            >
+              Add item
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : (
+        <InventoryColumnHeaderRow sort={sort} onToggleSort={onToggleSort} />
+      )}
     </View>
   );
 };
@@ -221,11 +296,12 @@ export interface StorageContainerItemRowProps {
   tags?: readonly Tag[];
   isLastItem: boolean;
   isCardEnd: boolean;
+  containerName?: string;
 }
 
 export const StorageContainerItemRow: React.FC<
   StorageContainerItemRowProps
-> = ({ item, tags, isLastItem, isCardEnd }) => {
+> = ({ item, tags, isLastItem, isCardEnd, containerName }) => {
   const theme = useTheme();
 
   return (
@@ -240,7 +316,12 @@ export const StorageContainerItemRow: React.FC<
         marginBottom: isCardEnd ? theme.spacing.sm : 0,
       }}
     >
-      <ItemComponent item={item} tags={tags} isLast={isLastItem} />
+      <ItemComponent
+        item={item}
+        tags={tags}
+        isLast={isLastItem}
+        containerName={containerName}
+      />
     </View>
   );
 };

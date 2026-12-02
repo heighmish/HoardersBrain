@@ -1,0 +1,285 @@
+import { DEFAULT_VISIBLE_LIMIT } from "@/components/StorageContainer";
+import type {
+  ActiveTagChip,
+  InventoryRow,
+  TagFilterChip,
+} from "@/components/inventory/types";
+import {
+  INVENTORY_COLUMN_BY_KEY,
+  isColumnVisible,
+} from "@/constants/inventoryColumns";
+import type { Item, Storage, Tag } from "@/db/schema";
+import type { LiveListResult } from "@/hooks/queryState";
+import type { InventoryUiState } from "@/hooks/useInventoryUiState";
+import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
+import { sumItemCopperValue } from "@/utils/currency";
+import { itemMatchesFilter } from "@/utils/inventoryFilter";
+import type { TagFilterToken } from "@/utils/inventoryFilter";
+import type { InventorySortState } from "@/utils/inventorySort";
+import { sortInventoryItems } from "@/utils/inventorySort";
+
+export interface InventoryViewInput {
+  prefs: InventoryDisplayPrefs;
+  ui: InventoryUiState;
+  effectiveQuery: string;
+  storageLocations: LiveListResult<Storage>;
+  allItems: LiveListResult<Item>;
+  allTags: readonly Tag[];
+  tagsByItemId: ReadonlyMap<number, Tag[]>;
+}
+
+export interface InventoryViewModel {
+  rows: InventoryRow[];
+  effectiveSort: InventorySortState | null;
+  isFiltering: boolean;
+  hasSearchInput: boolean;
+  activeTagChips: ActiveTagChip[];
+  tagFilterChips: TagFilterChip[];
+}
+
+interface BuildRowsInput {
+  prefs: InventoryDisplayPrefs;
+  ui: InventoryUiState;
+  isFiltering: boolean;
+  effectiveSort: InventorySortState | null;
+  filteredItems: readonly Item[];
+  itemsByContainer: ReadonlyMap<number, Item[]>;
+  visibleContainers: readonly Storage[];
+  containerById: ReadonlyMap<number, Storage>;
+  isReady: boolean;
+}
+
+const buildInventoryRows = ({
+  prefs,
+  ui,
+  isFiltering,
+  effectiveSort,
+  filteredItems,
+  itemsByContainer,
+  visibleContainers,
+  containerById,
+  isReady,
+}: BuildRowsInput): InventoryRow[] => {
+  const rows: InventoryRow[] = [];
+
+  if (prefs.flatView) {
+    if (!isReady) {
+      return rows;
+    }
+    const sortedItems = sortInventoryItems(filteredItems, effectiveSort);
+    // A filtered empty list belongs to ListEmptyComponent; only an unfiltered
+    // empty inventory shows the "All items" card with "No items".
+    if (sortedItems.length === 0 && isFiltering) {
+      return rows;
+    }
+    rows.push({
+      key: "all-items-header",
+      type: "all-items-header",
+      itemCount: sortedItems.length,
+      valueCopper: sumItemCopperValue(sortedItems),
+    });
+    sortedItems.forEach((item, i) => {
+      const isLastItem = i === sortedItems.length - 1;
+      rows.push({
+        key: `item-${item.item_id}`,
+        type: "item",
+        item,
+        isLastItem,
+        isCardEnd: isLastItem,
+        containerName: containerById.get(item.storage_location_id)?.name,
+      });
+    });
+    return rows;
+  }
+
+  for (const storage of visibleContainers) {
+    const storageId = storage.storage_location_id;
+    const items = sortInventoryItems(
+      itemsByContainer.get(storageId) ?? [],
+      effectiveSort,
+    );
+    const isCollapsed =
+      !isFiltering && (ui.collapsed[storageId] ?? !storage.carrying);
+
+    const contentsWeight = items.reduce(
+      (sum, item) => sum + item.weight * item.quantity,
+      0,
+    );
+    const effectiveWeight = storage.is_fixed_weight
+      ? storage.weight
+      : storage.weight + contentsWeight;
+
+    rows.push({
+      key: `header-${storageId}`,
+      type: "container-header",
+      storage,
+      itemCount: items.length,
+      effectiveWeight,
+      valueCopper: sumItemCopperValue(items),
+      isCollapsed,
+    });
+
+    if (isCollapsed || items.length === 0) {
+      continue;
+    }
+
+    const isExpanded = Boolean(ui.expanded[storageId]);
+    const visibleItems =
+      isFiltering || isExpanded ? items : items.slice(0, DEFAULT_VISIBLE_LIMIT);
+    const hasFooter = !isFiltering && items.length > DEFAULT_VISIBLE_LIMIT;
+
+    visibleItems.forEach((item, i) => {
+      const isLastItem = i === visibleItems.length - 1;
+      rows.push({
+        key: `item-${item.item_id}`,
+        type: "item",
+        item,
+        isLastItem,
+        isCardEnd: isLastItem && !hasFooter,
+      });
+    });
+
+    if (hasFooter) {
+      rows.push({
+        key: `footer-${storageId}`,
+        type: "container-footer",
+        storageId,
+        hiddenCount: items.length - DEFAULT_VISIBLE_LIMIT,
+        isExpanded,
+      });
+    }
+  }
+
+  return rows;
+};
+
+const buildActiveTagChips = (
+  tagFilters: readonly TagFilterToken[],
+  tagById: ReadonlyMap<number, Tag>,
+): ActiveTagChip[] => {
+  const chips: ActiveTagChip[] = [];
+  for (const token of tagFilters) {
+    if (token === "usable") {
+      chips.push({ token, label: "Usable" });
+      continue;
+    }
+    const tag = tagById.get(token);
+    if (tag !== undefined) {
+      chips.push({ token, label: tag.name });
+    }
+  }
+  return chips;
+};
+
+const buildTagFilterChips = (allTags: readonly Tag[]): TagFilterChip[] => [
+  {
+    key: "filter-tag-usable",
+    label: "Usable",
+    testID: "filter-tag-usable",
+    value: "usable",
+  },
+  ...allTags.map((tag) => ({
+    key: `filter-tag-${tag.tag_id}`,
+    label: tag.name,
+    testID: `filter-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`,
+    value: tag.tag_id,
+  })),
+];
+
+/**
+ * Derives everything the inventory screen renders from raw live-query data.
+ * React Compiler memoizes the derived values, so this stays plain and direct.
+ */
+export const useInventoryView = ({
+  prefs,
+  ui,
+  effectiveQuery,
+  storageLocations,
+  allItems,
+  allTags,
+  tagsByItemId,
+}: InventoryViewInput): InventoryViewModel => {
+  // Pure hooks call no other hooks, so the compiler's inference skips them;
+  // this directive opts the derivation into its memo cache instead of useMemo.
+  "use memo";
+
+  const tagById = new Map(allTags.map((tag) => [tag.tag_id, tag]));
+
+  // Ignore tag filters for tags that were deleted in settings.
+  const effectiveTagFilters = ui.tagFilters.filter(
+    (token) => token === "usable" || tagById.has(token),
+  );
+
+  const isFiltering =
+    effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
+  const hasSearchInput = ui.query.length > 0 || effectiveTagFilters.length > 0;
+
+  const activeTagChips = buildActiveTagChips(effectiveTagFilters, tagById);
+  const tagFilterChips = buildTagFilterChips(allTags);
+
+  // Drop active sort when its column is hidden so rows never stay sorted by an
+  // invisible criterion with no indicator.
+  const effectiveSort: InventorySortState | null =
+    ui.sort !== null &&
+    isColumnVisible(INVENTORY_COLUMN_BY_KEY[ui.sort.key], prefs)
+      ? ui.sort
+      : null;
+
+  const containerById = new Map(
+    storageLocations.data.map((container) => [
+      container.storage_location_id,
+      container,
+    ]),
+  );
+
+  // Exclude items inside soft-deleted containers (container soft-delete keeps
+  // item.deleted_at null so restoring the container restores its items).
+  const activeItems = allItems.data.filter((item) =>
+    containerById.has(item.storage_location_id),
+  );
+
+  const filteredItems = !isFiltering
+    ? activeItems
+    : activeItems.filter((item) =>
+        itemMatchesFilter(item, tagsByItemId.get(item.item_id) ?? [], tagById, {
+          query: effectiveQuery,
+          tagFilters: effectiveTagFilters,
+        }),
+      );
+
+  const itemsByContainer = new Map<number, Item[]>();
+  for (const item of filteredItems) {
+    const list = itemsByContainer.get(item.storage_location_id) ?? [];
+    list.push(item);
+    itemsByContainer.set(item.storage_location_id, list);
+  }
+
+  const visibleContainers = !isFiltering
+    ? storageLocations.data
+    : storageLocations.data.filter(
+        (container) =>
+          (itemsByContainer.get(container.storage_location_id)?.length ?? 0) >
+          0,
+      );
+
+  const rows = buildInventoryRows({
+    prefs,
+    ui,
+    isFiltering,
+    effectiveSort,
+    filteredItems,
+    itemsByContainer,
+    visibleContainers,
+    containerById,
+    isReady: allItems.isReady && storageLocations.isReady,
+  });
+
+  return {
+    rows,
+    effectiveSort,
+    isFiltering,
+    hasSearchInput,
+    activeTagChips,
+    tagFilterChips,
+  };
+};

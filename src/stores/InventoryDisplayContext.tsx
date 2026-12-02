@@ -10,6 +10,7 @@ export interface InventoryDisplayPrefs {
   showTags: boolean;
   showRarity: boolean;
   showQuickUse: boolean;
+  flatView: boolean;
 }
 
 const DEFAULT_INVENTORY_DISPLAY_PREFS: InventoryDisplayPrefs = {
@@ -19,6 +20,7 @@ const DEFAULT_INVENTORY_DISPLAY_PREFS: InventoryDisplayPrefs = {
   showTags: true,
   showRarity: true,
   showQuickUse: true,
+  flatView: false,
 };
 
 const PREF_KEYS = Object.keys(

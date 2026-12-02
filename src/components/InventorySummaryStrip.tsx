@@ -1,3 +1,4 @@
+import OverlineLabel from "@/components/Basic/OverlineLabel";
 import ThemedText from "@/components/Basic/ThemedText";
 import type { Item, Storage } from "@/db/schema";
 import { useCharacter } from "@/hooks/useCharacter";
@@ -39,18 +40,7 @@ const TileHeader: React.FC<TileHeaderProps> = ({ label }) => {
         gap: theme.spacing.xs,
       }}
     >
-      <ThemedText
-        variant="caption"
-        numberOfLines={1}
-        style={{
-          textTransform: "uppercase",
-          letterSpacing: 0.5,
-          fontWeight: "600",
-          flexShrink: 1,
-        }}
-      >
-        {label}
-      </ThemedText>
+      <OverlineLabel style={{ flexShrink: 1 }}>{label}</OverlineLabel>
       <AntDesign
         name="right"
         size={theme.layout.icon.xs}

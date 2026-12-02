@@ -4,20 +4,19 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 
 **North star:** sensible defaults out of the box, deep customization underneath. A player creates a character and gets a working 5e-style inventory with no setup. We build and polish the core tabletop loop first (inventory, currency & services, ledger, sorting, templates), then layer deep homebrew customization (custom currencies, rarities, attributes, encumbrance bands, campaigns) underneath once the core experience is rock-solid.
 
-## Current state (Nov 2026)
+## Current state (Dec 2026)
 
 **Working end-to-end:**
 - Character create, switch, remember, rename, and soft-delete; auto-created "On Person" carrying container.
 - Containers: create, edit, soft-delete (with type-name confirmation), weight, rarity, carrying & fixed-weight flags, inline collapsible cards, and `ContainerMenuSheet`.
 - Items: create (with Looted / Found / Bought acquisition + purse deduction), unified `ItemDetail` inline editing, move/split stacks, transfer between characters, quick use (`-1` on rows, `Use 1` in detail), item value, Sell (50%/100% quick picks + purse credit), Drop, and instant soft-delete.
 - Hierarchical tags (global or character-scoped, one-level nesting, `is_usable` flag) managed in Settings → Tags.
-- Virtualized inventory list, floating search pill + `Usable` / tag filter chips, display column/row toggles (`InventoryDisplaySheet`), and side-by-side Currency & Encumbrance summary tiles.
-- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with shared `CoinInput` / `PursePreview` primitives and ledger logging.
+- Virtualized inventory list with tappable column sorting (`Name`, `Qty`, `Weight`, `Value`), `Flat list` toggle, floating search pill + multi-select `Usable`/tag filter chips, display column/row toggles (`InventoryDisplaySheet`), container value totals, inline empty-state actions, and side-by-side Currency & Encumbrance summary tiles.
+- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with a Purse / Gear / Net worth summary card, shared `CoinInput` / `PursePreview` primitives, and ledger logging.
 - Ledger tab (second tab): day-grouped activity history with keyset cursor pagination, floating bottom search bar, newest/oldest time sort, signed coin deltas, and one-tap Restore for soft-deleted items and containers.
-- Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, and Maestro E2E coverage.
+- Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, Maestro E2E coverage, and committed WebP UI reference snapshots (`docs/ui-reference/` via `npm run screenshots`).
 
 **Next up / missing:**
-- Inventory sorting (name, weight, value, rarity) and polish (Phase 4).
 - Item library / reusable templates (Phase 5).
 - Deep homebrew customization (data-driven currencies, rarities, custom attributes, configurable encumbrance, campaigns, creation presets) — intentionally sequenced later.
 
@@ -89,13 +88,14 @@ Surface the character's activity history with structured deltas and soft-delete 
 - [x] Soft-delete restore / undo flow (one-tap Restore in Ledger for deleted items and containers)
 - [ ] Group-by-session as a follow-up (day grouping shipped first)
 
-## Phase 4 — Sorting & Inventory Polish *(S–M)*
+## Phase 4 — Sorting & Inventory Polish *(S–M)* — Done
 
-- [ ] Sorting on the inventory list: name, weight, value, rarity (accessible via display options or search dock)
-- [ ] Re-evaluate icons used across the whole app for visual consistency (tab bar, headers, ledger rows, actions)
-- [ ] Optional filter refinements (e.g., rarity filter, multi-tag filtering, or flat all-items view if needed during play)
-- [ ] Total inventory value sum (sum of item values — pick the right placement once Currency/Ledger settles)
-- [ ] Empty states and first-run polish
+- [x] Sorting on the inventory list via tappable column headers (`Name`, `Qty`, `Weight`, `Value`, extensible to future columns; rarity sort skipped)
+- [x] Flat all-items view toggle (header button + `InventoryDisplaySheet` switch, showing container names inline)
+- [x] Unified Search Dock refinements: multi-tag filtering (AND semantics) and zero-match `Clear filters` / `Clear search` buttons (rarity chips skipped)
+- [x] Total inventory value: container value metadata (when `Value` column is on) + Purse / Gear / Net worth summary card in `UpdateCurrencySheet`
+- [x] Empty-state actions (inline `+ Add item` in empty containers & flat list; zero-match reset)
+- [ ] Fantasy/tabletop icon redesign — deferred to a dedicated visual asset pass (custom domain icons for tabs, bags, ledger, currency)
 
 ## Phase 5 — Item Library *(M)*
 
@@ -161,6 +161,10 @@ Characters either own their definitions or inherit a campaign's. Balances and in
 
 Uncommitted ideas worth revisiting at the right checkpoint — not locked into a phase yet.
 
+- **Wealth & spending graphs over time** *(powered by the Ledger)*:
+  - Track net worth over time with toggleable series by tag/category (e.g., gear value vs. liquid purse vs. amount spent on consumables and services).
+- **Fantasy/tabletop icon redesign**:
+  - Dedicated visual pass replacing generic vector icon packs with cohesive tabletop/fantasy domain icons (tabs, containers, ledger kinds, coins, weight), while keeping clean standard icons for navigation chrome.
 - **Item abilities & inline dice formatting** *(re-evaluate before Phase 5 Item Library so templates can adopt it if kept)*:
   - *Description vs. abilities:* consider separating flavor/appearance (e.g. *"Swirling buckler with an insignia of a snake"*) from mechanical rules/abilities (e.g. *"Add 1d6 on reflex saves"*). Needs a reality check on whether two fields is too heavy when many players leave both blank and just remember.
   - *Inline auto-formatting (visual-only first):* parse dice notation (`1d6`, `2d4+2`, etc.) from plain text into subtle die-icon styling at render time. Non-interactive initially — hooking up tap-to-roll later is straightforward if we want in-game rolling. Note: rendering formatted tokens would mean revisiting `ItemDetail`'s always-editable `TextInput`.
@@ -177,12 +181,16 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 ## Open design questions
 
 1. **Ledger granularity** — should direct quantity edits in `ItemDetail` write ledger rows, or only explicit actions (Buy, Sell, Drop, Use, Transfer, Spend/Receive)?
-2. **Inventory value total placement** — where does total item value fit best (inside the currency sheet/screen, as secondary info on the Currency tile, or elsewhere)?
-3. **Campaign timing** — before Phase 6 (data-driven currencies) starts, decide whether to keep character/global scoping first (matching tags) or introduce Campaigns earlier so the schema migration happens once.
-4. **Description vs. abilities split** — is separating flavor text from mechanical abilities worth an extra field when many players leave both blank, and if kept, should abilities be a single text block or a list of entries?
-5. **Container abilities** — should containers carry abilities/effects beyond existing flags (`is_fixed_weight`, planned capacity limits), and where in the UI would those be surfaced?
+2. **Campaign timing** — before Phase 6 (data-driven currencies) starts, decide whether to keep character/global scoping first (matching tags) or introduce Campaigns earlier so the schema migration happens once.
+3. **Description vs. abilities split** — is separating flavor text from mechanical abilities worth an extra field when many players leave both blank, and if kept, should abilities be a single text block or a list of entries?
+4. **Container abilities** — should containers carry abilities/effects beyond existing flags (`is_fixed_weight`, planned capacity limits), and where in the UI would those be surfaced?
 
 ## Decisions
+
+- **Tappable column sorting & unified search dock** (Dec 2026) — sorting lives directly on every visible column header (`Name`, `Qty`, `Weight`, `Value`, driven from one `INVENTORY_COLUMNS` descriptor) with no extra sort bar; rarity sort and rarity dock chips are skipped; multi-tag filtering stays unified inside the Floating Search Dock rather than adding a second filter surface.
+- **In-memory inventory sorting vs. SQLite aggregation** (Dec 2026) — measured on real Drizzle SQLite fixtures (25–5,000 items): sorting stays in memory with a hoisted `Intl.Collator` and precomputed keys (~1.8–2.8 ms at 5k items vs. ~6.6–8.0 ms SQLite re-query + RN bridge re-hydration, keeping a single live subscription and Phase 6 currency-table compatibility; revisit SQL `ORDER BY` only if per-character inventories exceed ~2k items or a paginated cross-character library view lands). Single-scalar aggregates (`UpdateCurrencySheet` Gear value) run in SQLite (`useCharacterGearCopper`, ~4.6× faster and transfers 1 integer instead of hydrating all rows).
+- **Inventory value placement** (Dec 2026) — container subtitles show container value when the `Value` column is enabled (matching `Weight`), and `UpdateCurrencySheet` displays the Purse / Gear / Net worth breakdown without crowding the summary tiles.
+- **Committed UI reference snapshots** (Dec 2026) — `npm run screenshots` captures `.maestro/design-screens.yaml` and compresses 1x WebP snapshots into `docs/ui-reference/` so agents and reviews have up-to-date visual context without booting a simulator first.
 
 - **Core tabletop loop before deep customization** (Nov 2026) — ship services/currency transactions, Ledger, sorting, and item library first on the 5e foundation; push data-driven currencies/rarities, custom attributes, configurable encumbrance, and campaigns toward the end so the core app is great before taking on heavy customization complexity.
 - **Services & resolved coin transactions** (Nov 2026) — reuse the Buy/Sell purse-preview pattern for immediately resolved non-item transactions (inn, tavern, services, quest rewards) so they deduct/credit the purse and log to the ledger without creating dummy items.

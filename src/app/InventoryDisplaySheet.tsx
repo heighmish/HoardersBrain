@@ -5,14 +5,27 @@ import {
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import ThemedText from "@/components/Basic/ThemedText";
+import { INVENTORY_COLUMNS } from "@/constants/inventoryColumns";
 import {
   InventoryDisplayPrefs,
   useInventoryDisplay,
 } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
+  column.prefKey === null
+    ? []
+    : [
+        {
+          key: column.key,
+          prefKey: column.prefKey,
+          label: column.settingsLabel,
+        },
+      ],
+);
 
 const InventoryDisplaySheet = () => {
   const theme = useTheme();
@@ -37,9 +50,9 @@ const InventoryDisplaySheet = () => {
   );
 
   return (
-    <View
-      style={{
-        backgroundColor: theme.colors.surface,
+    <ScrollView
+      style={{ backgroundColor: theme.colors.surface }}
+      contentContainerStyle={{
         padding: theme.spacing.md,
         paddingBottom: insets.bottom + theme.spacing.lg,
         gap: theme.spacing.md,
@@ -49,13 +62,21 @@ const InventoryDisplaySheet = () => {
       <ThemedText variant="headline">Inventory display</ThemedText>
 
       <View style={{ gap: theme.spacing.xs }}>
+        <SectionLabel label="Layout" />
+        <DisclosureCard background="background">
+          {toggleRow("flatView", "Flat list", "Show all items in one list")}
+        </DisclosureCard>
+      </View>
+
+      <View style={{ gap: theme.spacing.xs }}>
         <SectionLabel label="Columns" />
         <DisclosureCard background="background">
-          {toggleRow("showQuantity", "Quantity")}
-          <CardDivider />
-          {toggleRow("showWeight", "Weight")}
-          <CardDivider />
-          {toggleRow("showValue", "Value")}
+          {COLUMN_TOGGLES.map((column, index) => (
+            <React.Fragment key={column.key}>
+              {index > 0 ? <CardDivider /> : null}
+              {toggleRow(column.prefKey, column.label)}
+            </React.Fragment>
+          ))}
         </DisclosureCard>
       </View>
 
@@ -73,7 +94,7 @@ const InventoryDisplaySheet = () => {
           )}
         </DisclosureCard>
       </View>
-    </View>
+    </ScrollView>
   );
 };
 

@@ -448,13 +448,30 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                   alignItems: "center",
                   justifyContent: "center",
                   paddingVertical: theme.spacing.xl,
+                  gap: theme.spacing.sm,
                 }}
               >
-                <ThemedText variant="subhead">
-                  {deferredQuery.trim().length > 0
-                    ? "No matching entries"
-                    : "No activity yet"}
-                </ThemedText>
+                {deferredQuery.trim().length > 0 ? (
+                  <>
+                    <Ionicons
+                      name="search-outline"
+                      size={24}
+                      color={theme.colors.textMuted}
+                    />
+                    <ThemedText variant="subhead">
+                      No matching entries
+                    </ThemedText>
+                    <Button
+                      title="Clear search"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => dispatch({ type: "CLEAR_QUERY" })}
+                      testID="ledger-clear-search-button"
+                    />
+                  </>
+                ) : (
+                  <ThemedText variant="subhead">No activity yet</ThemedText>
+                )}
               </View>
             }
           />

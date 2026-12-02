@@ -88,6 +88,7 @@ const RootNavigator = () => {
             headerShown: false,
             sheetAllowedDetents: "fitToContents",
             sheetGrabberVisible: true,
+            sheetExpandsWhenScrolledToEdge: true,
             sheetCornerRadius: theme.radius.lg,
           }}
         />
