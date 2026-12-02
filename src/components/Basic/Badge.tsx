@@ -65,7 +65,10 @@ interface BadgeChipProps {
 
 /**
  * Selectable badge rendered as a button. `selected` doubles as the default
- * fill state so pickers only describe selection once.
+ * fill state so pickers only describe selection once. When neither `color` nor
+ * `tone` is given and `selected` is defined, the color defaults to accent for
+ * selected chips and border for unselected ones; pass `color` or `tone`
+ * explicitly to override.
  */
 export const BadgeChip: React.FC<BadgeChipProps> = ({
   label,
@@ -78,6 +81,13 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
   accessibilityLabel,
 }) => {
   const theme = useTheme();
+  const resolvedColor =
+    color ??
+    (tone === undefined && selected !== undefined
+      ? selected
+        ? theme.colors.accent
+        : theme.colors.border
+      : undefined);
 
   return (
     <Pressable
@@ -92,7 +102,7 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
     >
       <Badge
         text={label}
-        color={color}
+        color={resolvedColor}
         tone={tone}
         filled={filled ?? selected ?? true}
       />

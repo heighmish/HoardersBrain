@@ -92,7 +92,6 @@ const CoinInput: React.FC<CoinInputProps> = ({
             label={unit}
             onPress={() => onChangeCurrency(unit)}
             selected={selected}
-            color={selected ? theme.colors.accent : theme.colors.border}
             testID={`${testIdPrefix}-unit-${unit}`}
           />
         );

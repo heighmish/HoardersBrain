@@ -48,7 +48,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const storageLocations = useCharacterContainers(character.id);
   const allItems = useCharacterItems(character.id);
   const allTags = useCharacterTags(character.id);
-  const tagsByItemId = useCharacterItemTags(allTags);
+  const tagsByItemId = useCharacterItemTags(character.id, allTags);
 
   const {
     rows,

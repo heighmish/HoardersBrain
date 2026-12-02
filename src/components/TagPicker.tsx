@@ -52,11 +52,6 @@ const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
             onPress={() => onToggle(tag.tag_id)}
             selected={selected || childSelected}
             filled={selected}
-            color={
-              selected || childSelected
-                ? theme.colors.accent
-                : theme.colors.border
-            }
             testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
           />
         );
