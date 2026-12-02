@@ -1,14 +1,10 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import Button from "@/components/Basic/Button";
 import {
-  CardDivider,
   DisclosureCard,
-  DisclosureRow,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
-import Input from "@/components/Basic/Input";
 import ScreenState from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import CharacterManageRow from "@/components/characters/CharacterManageRow";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { renameCharacter, softDeleteCharacter } from "@/db/repositories";
 import type { Character } from "@/db/schema";
@@ -18,95 +14,13 @@ import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { returnToInventory } from "@/utils/navigation";
 import { router } from "expo-router";
-import { ReactNode, useMemo, useReducer, useState } from "react";
+import { ReactNode, useState } from "react";
 import { Keyboard, Platform, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type ManagementMode = "none" | "renaming" | "deleting";
-
 type ExpandedSelection =
   { kind: "default" } | { kind: "explicit"; characterId: number | null };
-
-interface ManageUiState {
-  expandedSelection: ExpandedSelection;
-  mode: ManagementMode;
-  renameInput: string;
-  deleteConfirmText: string;
-}
-
-type ManageUiAction =
-  | { type: "TOGGLE_CHARACTER"; characterId: number; isExpanded: boolean }
-  | { type: "START_RENAME"; characterId: number; currentName: string }
-  | { type: "SET_RENAME_INPUT"; value: string }
-  | { type: "START_DELETE"; characterId: number }
-  | { type: "SET_DELETE_CONFIRM"; value: string }
-  | { type: "RESET_ACTION" }
-  | { type: "AFTER_DELETE"; nextExpandedId: number | null };
-
-const IDLE_ACTION = {
-  mode: "none",
-  renameInput: "",
-  deleteConfirmText: "",
-} as const;
-
-const initialUiState: ManageUiState = {
-  expandedSelection: { kind: "default" },
-  ...IDLE_ACTION,
-};
-
-const manageUiReducer = (
-  state: ManageUiState,
-  action: ManageUiAction,
-): ManageUiState => {
-  switch (action.type) {
-    case "TOGGLE_CHARACTER":
-      return {
-        expandedSelection: {
-          kind: "explicit",
-          characterId: action.isExpanded ? null : action.characterId,
-        },
-        ...IDLE_ACTION,
-      };
-    case "START_RENAME":
-      return {
-        expandedSelection: {
-          kind: "explicit",
-          characterId: action.characterId,
-        },
-        mode: "renaming",
-        renameInput: action.currentName,
-        deleteConfirmText: "",
-      };
-    case "SET_RENAME_INPUT":
-      return { ...state, renameInput: action.value };
-    case "START_DELETE":
-      return {
-        expandedSelection: {
-          kind: "explicit",
-          characterId: action.characterId,
-        },
-        mode: "deleting",
-        renameInput: "",
-        deleteConfirmText: "",
-      };
-    case "SET_DELETE_CONFIRM":
-      return { ...state, deleteConfirmText: action.value };
-    case "RESET_ACTION":
-      return {
-        ...state,
-        ...IDLE_ACTION,
-      };
-    case "AFTER_DELETE":
-      return {
-        expandedSelection: {
-          kind: "explicit",
-          characterId: action.nextExpandedId,
-        },
-        ...IDLE_ACTION,
-      };
-  }
-};
 
 const ManageCharacters = () => {
   const theme = useTheme();
@@ -114,59 +28,55 @@ const ManageCharacters = () => {
   const db = useDatabase();
   const characters = useActiveCharacters();
   const { state, selectCharacter, clearCharacter } = useCharacterContext();
-  const [ui, dispatch] = useReducer(manageUiReducer, initialUiState);
-  const renameAction = useAsyncAction();
-  const deleteAction = useAsyncAction();
+  const [expandedSelection, setExpandedSelection] = useState<ExpandedSelection>(
+    { kind: "default" },
+  );
+  const action = useAsyncAction();
   const [leaving, setLeaving] = useState(false);
 
   const selectedCharacterId =
     state.status === "characterSelected" ? state.character.id : null;
 
-  const expandedCharacterId = useMemo(() => {
-    if (ui.expandedSelection.kind === "default") {
-      return selectedCharacterId ?? characters.data[0]?.character_id ?? null;
-    }
-
-    const explicitId = ui.expandedSelection.characterId;
-    if (explicitId === null) {
-      return null;
-    }
-
-    return characters.data.some((item) => item.character_id === explicitId)
+  let expandedCharacterId: number | null;
+  if (expandedSelection.kind === "default") {
+    expandedCharacterId =
+      selectedCharacterId ?? characters.data[0]?.character_id ?? null;
+  } else if (expandedSelection.characterId === null) {
+    expandedCharacterId = null;
+  } else {
+    const explicitId = expandedSelection.characterId;
+    expandedCharacterId = characters.data.some(
+      (item) => item.character_id === explicitId,
+    )
       ? explicitId
       : null;
-  }, [ui.expandedSelection, selectedCharacterId, characters.data]);
+  }
 
-  const busy = leaving || renameAction.submitting || deleteAction.submitting;
+  const busy = leaving || action.submitting;
 
-  const clearActionErrors = () => {
-    renameAction.clearError();
-    deleteAction.clearError();
-  };
-
-  const saveRename = (target: Character) => {
-    const trimmed = ui.renameInput.trim();
+  const saveRename = (
+    target: Character,
+    nextName: string,
+    onSuccess: () => void,
+  ) => {
+    const trimmed = nextName.trim();
     if (trimmed.length === 0 || trimmed === target.name.trim()) {
       return;
     }
 
     Keyboard.dismiss();
-    renameAction.run(async () => {
+    action.run(async () => {
       await renameCharacter(db, target.character_id, trimmed);
       if (target.character_id === selectedCharacterId) {
         selectCharacter({ id: target.character_id, name: trimmed });
       }
-      dispatch({ type: "RESET_ACTION" });
+      onSuccess();
     }, "Failed to update character.");
   };
 
   const confirmDelete = (target: Character) => {
-    if (ui.deleteConfirmText.trim() !== target.name.trim()) {
-      return;
-    }
-
     Keyboard.dismiss();
-    deleteAction.run(async () => {
+    action.run(async () => {
       const next = await softDeleteCharacter(db, target.character_id);
 
       if (next === undefined) {
@@ -180,11 +90,9 @@ const ManageCharacters = () => {
       if (deletedSelected) {
         selectCharacter({ id: next.character_id, name: next.name });
       }
-      dispatch({
-        type: "AFTER_DELETE",
-        nextExpandedId: deletedSelected
-          ? next.character_id
-          : selectedCharacterId,
+      setExpandedSelection({
+        kind: "explicit",
+        characterId: deletedSelected ? next.character_id : selectedCharacterId,
       });
     }, "Failed to update character.");
   };
@@ -234,196 +142,37 @@ const ManageCharacters = () => {
               const isExpanded = item.character_id === expandedCharacterId;
 
               return (
-                <View key={item.character_id}>
-                  {index > 0 ? <CardDivider /> : null}
-                  <DisclosureRow
-                    label={item.name}
-                    summary={isSelected ? "Active" : ""}
-                    highlighted={isSelected}
-                    isOpen={isExpanded}
-                    onPress={() => {
-                      if (busy) {
-                        return;
-                      }
-                      clearActionErrors();
-                      dispatch({
-                        type: "TOGGLE_CHARACTER",
-                        characterId: item.character_id,
-                        isExpanded,
-                      });
-                    }}
-                    testID={`manage-character-row-${item.character_id}`}
-                  />
-                  {isExpanded ? (
-                    <View
-                      style={{
-                        paddingHorizontal: theme.spacing.md,
-                        paddingBottom: theme.spacing.md,
-                        gap: theme.spacing.sm,
-                      }}
-                    >
-                      {ui.mode === "none" && (
-                        <View style={{ gap: theme.spacing.sm }}>
-                          {!isSelected && (
-                            <Button
-                              title="Set Active"
-                              variant="secondary"
-                              fullWidth
-                              testID="select-character-button"
-                              disabled={busy}
-                              onPress={() =>
-                                selectCharacter({
-                                  id: item.character_id,
-                                  name: item.name,
-                                })
-                              }
-                            />
-                          )}
-                          <Button
-                            title="Rename Character"
-                            variant="secondary"
-                            fullWidth
-                            testID="rename-character-button"
-                            disabled={busy}
-                            onPress={() => {
-                              clearActionErrors();
-                              dispatch({
-                                type: "START_RENAME",
-                                characterId: item.character_id,
-                                currentName: item.name,
-                              });
-                            }}
-                          />
-                          <Button
-                            title="Delete Character"
-                            variant="secondary"
-                            fullWidth
-                            style={{ borderColor: theme.colors.error }}
-                            testID="delete-character-button"
-                            disabled={busy}
-                            onPress={() => {
-                              clearActionErrors();
-                              dispatch({
-                                type: "START_DELETE",
-                                characterId: item.character_id,
-                              });
-                            }}
-                          />
-                        </View>
-                      )}
-
-                      {ui.mode === "renaming" && (
-                        <View style={{ gap: theme.spacing.sm }}>
-                          <Input
-                            value={ui.renameInput}
-                            onChangeText={(value) =>
-                              dispatch({
-                                type: "SET_RENAME_INPUT",
-                                value,
-                              })
-                            }
-                            placeholder="Character Name"
-                            testID="character-rename-input"
-                            style={{
-                              backgroundColor: theme.colors.background,
-                            }}
-                          />
-                          {renameAction.error !== null && (
-                            <ThemedText
-                              variant="caption"
-                              style={{ color: theme.colors.error }}
-                            >
-                              {renameAction.error}
-                            </ThemedText>
-                          )}
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              gap: theme.spacing.sm,
-                            }}
-                          >
-                            <Button
-                              title="Save"
-                              testID="character-rename-save"
-                              onPress={() => saveRename(item)}
-                              loading={renameAction.submitting}
-                              disabled={
-                                busy ||
-                                ui.renameInput.trim().length === 0 ||
-                                ui.renameInput.trim() === item.name.trim()
-                              }
-                            />
-                            <Button
-                              title="Cancel"
-                              variant="secondary"
-                              testID="character-rename-cancel"
-                              onPress={() => {
-                                renameAction.clearError();
-                                dispatch({ type: "RESET_ACTION" });
-                              }}
-                              disabled={busy}
-                            />
-                          </View>
-                        </View>
-                      )}
-
-                      {ui.mode === "deleting" && (
-                        <View style={{ gap: theme.spacing.sm }}>
-                          <ThemedText variant="headline">
-                            Delete character?
-                          </ThemedText>
-                          <ThemedText variant="subhead">
-                            Type the character name to confirm.
-                          </ThemedText>
-                          <Input
-                            value={ui.deleteConfirmText}
-                            onChangeText={(value) =>
-                              dispatch({
-                                type: "SET_DELETE_CONFIRM",
-                                value,
-                              })
-                            }
-                            placeholder={item.name}
-                            testID="character-delete-confirm-input"
-                            style={{
-                              backgroundColor: theme.colors.background,
-                            }}
-                          />
-                          {deleteAction.error !== null && (
-                            <ThemedText
-                              variant="caption"
-                              style={{ color: theme.colors.error }}
-                            >
-                              {deleteAction.error}
-                            </ThemedText>
-                          )}
-                          <Button
-                            title="Confirm Delete"
-                            testID="character-delete-confirm"
-                            fullWidth
-                            onPress={() => confirmDelete(item)}
-                            loading={deleteAction.submitting}
-                            disabled={
-                              busy ||
-                              ui.deleteConfirmText.trim() !== item.name.trim()
-                            }
-                          />
-                          <Button
-                            title="Cancel"
-                            variant="secondary"
-                            testID="character-delete-cancel"
-                            fullWidth
-                            onPress={() => {
-                              deleteAction.clearError();
-                              dispatch({ type: "RESET_ACTION" });
-                            }}
-                            disabled={busy}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  ) : null}
-                </View>
+                <CharacterManageRow
+                  key={item.character_id}
+                  character={item}
+                  index={index}
+                  isSelected={isSelected}
+                  isExpanded={isExpanded}
+                  busy={busy}
+                  actionError={action.error}
+                  actionSubmitting={action.submitting}
+                  onToggle={() => {
+                    if (busy) {
+                      return;
+                    }
+                    action.clearError();
+                    setExpandedSelection({
+                      kind: "explicit",
+                      characterId: isExpanded ? null : item.character_id,
+                    });
+                  }}
+                  onSelect={() =>
+                    selectCharacter({
+                      id: item.character_id,
+                      name: item.name,
+                    })
+                  }
+                  onClearError={action.clearError}
+                  onRename={(nextName, onSuccess) =>
+                    saveRename(item, nextName, onSuccess)
+                  }
+                  onDelete={() => confirmDelete(item)}
+                />
               );
             })}
           </DisclosureCard>

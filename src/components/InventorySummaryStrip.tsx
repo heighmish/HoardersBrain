@@ -1,5 +1,6 @@
 import OverlineLabel from "@/components/Basic/OverlineLabel";
 import ThemedText from "@/components/Basic/ThemedText";
+import EncumbranceRing from "@/components/inventory/EncumbranceRing";
 import type { Item, Storage } from "@/db/schema";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useLayout } from "@/hooks/useLayout";
@@ -18,12 +19,10 @@ import {
 } from "@/utils/encumbrance";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 const TILE_PADDING = 12; // Compact tile inset between sm (8) and md (16)
-const RING_SIZE = 38; // Radial load gauge diameter sized to fit beside 2-line metrics
-const RING_HALF = RING_SIZE / 2;
 
 interface TileHeaderProps {
   label: string;
@@ -50,122 +49,49 @@ const TileHeader: React.FC<TileHeaderProps> = ({ label }) => {
   );
 };
 
-interface EncumbranceRingProps {
-  ratio: number;
-  color: string;
-  trackColor: string;
-  strokeWidth: number;
-  radiusFull: number;
+interface SummaryTileProps {
+  label: string;
+  accessibilityLabel: string;
+  testID: string;
+  onPress: () => void;
+  stacked: boolean;
+  children: ReactNode;
 }
 
-const EncumbranceRing: React.FC<EncumbranceRingProps> = ({
-  ratio,
-  color,
-  trackColor,
-  strokeWidth,
-  radiusFull,
+const SummaryTile: React.FC<SummaryTileProps> = ({
+  label,
+  accessibilityLabel,
+  testID,
+  onPress,
+  stacked,
+  children,
 }) => {
-  const rightDeg = Math.min(ratio, 0.5) * 360;
-  const leftDeg = Math.max(0, ratio - 0.5) * 360;
-
-  if (ratio >= 1) {
-    return (
-      <View
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: RING_SIZE,
-          height: RING_SIZE,
-          borderRadius: radiusFull,
-          borderWidth: strokeWidth,
-          borderColor: color,
-          flexShrink: 0,
-        }}
-      />
-    );
-  }
+  const theme = useTheme();
 
   return (
-    <View
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: RING_SIZE,
-        height: RING_SIZE,
-        position: "relative",
-        flexShrink: 0,
-      }}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: stacked ? undefined : 1,
+        backgroundColor: theme.colors.surface,
+        borderColor: theme.colors.border,
+        borderWidth: theme.layout.hairline,
+        boxShadow: theme.shadows.card,
+        borderRadius: theme.radius.lg,
+        borderCurve: "continuous",
+        padding: TILE_PADDING,
+        minHeight: theme.layout.touchMin,
+        justifyContent: "space-between",
+        gap: theme.spacing.xs,
+        opacity: pressed ? theme.opacity.pressed : 1,
+      })}
     >
-      <View
-        style={{
-          width: RING_SIZE,
-          height: RING_SIZE,
-          borderRadius: radiusFull,
-          borderWidth: strokeWidth,
-          borderColor: trackColor,
-        }}
-      />
-
-      {ratio > 0 ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            width: RING_HALF,
-            height: RING_SIZE,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              width: RING_SIZE,
-              height: RING_SIZE,
-              borderRadius: radiusFull,
-              borderWidth: strokeWidth,
-              borderColor: "transparent",
-              borderTopColor: color,
-              borderRightColor: color,
-              transform: [{ rotate: `${-135 + rightDeg}deg` }],
-            }}
-          />
-        </View>
-      ) : null}
-
-      {ratio > 0.5 ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: RING_HALF,
-            height: RING_SIZE,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: RING_SIZE,
-              height: RING_SIZE,
-              borderRadius: radiusFull,
-              borderWidth: strokeWidth,
-              borderColor: "transparent",
-              borderBottomColor: color,
-              borderLeftColor: color,
-              transform: [{ rotate: `${-135 + leftDeg}deg` }],
-            }}
-          />
-        </View>
-      ) : null}
-    </View>
+      <TileHeader label={label} />
+      {children}
+    </Pressable>
   );
 };
 
@@ -227,20 +153,6 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
       })()
     : null;
 
-  const tileBaseStyle = {
-    flex: stackTiles ? undefined : 1,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-    borderWidth: theme.layout.hairline,
-    boxShadow: theme.shadows.card,
-    borderRadius: theme.radius.lg,
-    borderCurve: "continuous" as const,
-    padding: TILE_PADDING,
-    minHeight: theme.layout.touchMin,
-    justifyContent: "space-between" as const,
-    gap: theme.spacing.xs,
-  };
-
   return (
     <View
       style={{
@@ -250,18 +162,13 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
       }}
       testID="inventory-summary-strip"
     >
-      <Pressable
-        accessibilityRole="button"
+      <SummaryTile
+        label="Currency"
         accessibilityLabel={currencyAccessibilityLabel}
         testID="currency-card"
         onPress={() => router.push("/UpdateCurrencySheet")}
-        style={({ pressed }) => ({
-          ...tileBaseStyle,
-          opacity: pressed ? theme.opacity.pressed : 1,
-        })}
+        stacked={stackTiles}
       >
-        <TileHeader label="Currency" />
-
         <View style={{ gap: theme.spacing.xs }}>
           <View
             style={{
@@ -297,21 +204,16 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
             {compactPurse}
           </ThemedText>
         </View>
-      </Pressable>
+      </SummaryTile>
 
       {encumbrance !== null ? (
-        <Pressable
-          accessibilityRole="button"
+        <SummaryTile
+          label="Encumbrance"
           accessibilityLabel={`Encumbrance, ${encumbrance.carriedFormatted} of ${encumbrance.max}, ${encumbrance.percent}% load`}
           testID="encumbrance-card"
           onPress={() => router.push("/CharacterSettings")}
-          style={({ pressed }) => ({
-            ...tileBaseStyle,
-            opacity: pressed ? theme.opacity.pressed : 1,
-          })}
+          stacked={stackTiles}
         >
-          <TileHeader label="Encumbrance" />
-
           <View
             style={{
               flexDirection: "row",
@@ -383,12 +285,9 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
             <EncumbranceRing
               ratio={encumbrance.ratio}
               color={encumbrance.color}
-              trackColor={theme.colors.border}
-              strokeWidth={theme.spacing.xs}
-              radiusFull={theme.radius.full}
             />
           </View>
-        </Pressable>
+        </SummaryTile>
       ) : null}
     </View>
   );
