@@ -12,6 +12,7 @@ import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
 import type { Character, Item } from "@/db/schema";
+import { type RemoveKind, useItemRemoveState } from "@/hooks/useItemRemoveState";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   CoinDenomination,
@@ -29,10 +30,7 @@ import {
   stepIntText,
   toNonNegative,
 } from "@/utils/numbers";
-import { useEffect, useReducer } from "react";
 import { Keyboard, View } from "react-native";
-
-type RemoveKind = "sell" | "drop" | "transfer" | "delete";
 
 export interface SellInput {
   quantity: PositiveInt;
@@ -46,107 +44,6 @@ export interface DropInput {
   quantity: PositiveInt;
   note?: string;
 }
-
-interface RemoveState {
-  removeKind: RemoveKind;
-  sellQtyText: string;
-  sellAmountText: string;
-  sellCurrency: CoinDenomination;
-  addToPurse: boolean;
-  sellNote: string;
-  dropQtyText: string;
-  dropNote: string;
-  transferTargetId: number | null;
-}
-
-type RemoveAction =
-  | { type: "PATCH"; patch: Partial<RemoveState> }
-  | { type: "SELECT_KIND"; kind: RemoveKind }
-  | {
-      type: "SET_SELL_QTY_TEXT";
-      value: string;
-      unitValue: number | null;
-      maxQuantity: number;
-    }
-  | { type: "RESET_SELL" }
-  | { type: "RESET_DROP" }
-  | { type: "SYNC_QUANTITY"; quantity: number };
-
-const createInitialRemoveState = (item: Item): RemoveState => ({
-  removeKind: "sell",
-  sellQtyText: "1",
-  sellAmountText: "",
-  sellCurrency: item.value_currency ?? "gp",
-  addToPurse: true,
-  sellNote: "",
-  dropQtyText: "1",
-  dropNote: "",
-  transferTargetId: null,
-});
-
-const clampToMax = (text: string, max: number) =>
-  Number.parseInt(text, 10) > max ? String(max) : text;
-
-const removeReducer = (
-  state: RemoveState,
-  action: RemoveAction,
-): RemoveState => {
-  switch (action.type) {
-    case "PATCH":
-      return { ...state, ...action.patch };
-    case "SELECT_KIND":
-      return { ...state, removeKind: action.kind };
-    case "SET_SELL_QTY_TEXT": {
-      const unitValue =
-        action.unitValue !== null && action.unitValue > 0
-          ? action.unitValue
-          : null;
-      const previousQty = parseClampedPositiveInt(
-        state.sellQtyText,
-        action.maxQuantity,
-      );
-      const nextQty = parseClampedPositiveInt(action.value, action.maxQuantity);
-      const trimmedAmount = state.sellAmountText.trim();
-      let nextAmount = state.sellAmountText;
-      if (unitValue !== null) {
-        // Keep quick-picked (100% or 50%) prices in step with quantity without
-        // overwriting a custom price the user typed themselves.
-        for (const ratio of [1, 0.5] as const) {
-          if (
-            trimmedAmount === formatDecimal(unitValue * previousQty * ratio)
-          ) {
-            nextAmount = formatDecimal(unitValue * nextQty * ratio);
-            break;
-          }
-        }
-      }
-      return {
-        ...state,
-        sellQtyText: action.value,
-        sellAmountText: nextAmount,
-      };
-    }
-    case "RESET_SELL":
-      return { ...state, sellQtyText: "1", sellAmountText: "", sellNote: "" };
-    case "RESET_DROP":
-      return { ...state, dropQtyText: "1", dropNote: "" };
-    case "SYNC_QUANTITY": {
-      // Keep the fields in range when the live stack shrinks under them.
-      const maxQty = action.quantity > 1 ? action.quantity : 1;
-      const sellQtyText = clampToMax(state.sellQtyText, maxQty);
-      const dropQtyText = clampToMax(state.dropQtyText, maxQty);
-      if (
-        sellQtyText === state.sellQtyText &&
-        dropQtyText === state.dropQtyText
-      ) {
-        return state;
-      }
-      return { ...state, sellQtyText, dropQtyText };
-    }
-    default:
-      return state;
-  }
-};
 
 interface StackQuantityPickerProps {
   value: string;
@@ -240,18 +137,7 @@ const ItemRemoveSection = ({
   onDelete,
 }: ItemRemoveSectionProps) => {
   const theme = useTheme();
-  const [state, dispatch] = useReducer(
-    removeReducer,
-    item,
-    createInitialRemoveState,
-  );
-
-  useEffect(() => {
-    dispatch({ type: "SYNC_QUANTITY", quantity: item.quantity });
-  }, [item.quantity]);
-
-  const patch = (next: Partial<RemoveState>) =>
-    dispatch({ type: "PATCH", patch: next });
+  const [state, dispatch] = useItemRemoveState(item);
 
   const chipRow = {
     flexDirection: "row",
@@ -261,13 +147,11 @@ const ItemRemoveSection = ({
 
   const hasOtherCharacters = otherCharacters.length > 0;
   const removeKind: RemoveKind =
-    state.removeKind === "transfer" && !hasOtherCharacters
-      ? "sell"
-      : state.removeKind;
+    state.mode === "transfer" && !hasOtherCharacters ? "sell" : state.mode;
 
-  const sellQty = parseClampedPositiveInt(state.sellQtyText, item.quantity);
-  const parsedSellAmount = parseNonNegative(state.sellAmountText);
-  const sellCopper = amountToCopper(parsedSellAmount, state.sellCurrency);
+  const sellQty = parseClampedPositiveInt(state.sell.qtyText, item.quantity);
+  const parsedSellAmount = parseNonNegative(state.sell.amountText);
+  const sellCopper = amountToCopper(parsedSellAmount, state.sell.currency);
   const quickAmounts =
     draftValue !== null && draftValue > 0
       ? (
@@ -284,7 +168,7 @@ const ItemRemoveSection = ({
           };
         })
       : [];
-  const dropQty = parseClampedPositiveInt(state.dropQtyText, item.quantity);
+  const dropQty = parseClampedPositiveInt(state.drop.qtyText, item.quantity);
 
   const soleOtherCharacter =
     otherCharacters.length === 1 ? otherCharacters[0] : undefined;
@@ -299,7 +183,7 @@ const ItemRemoveSection = ({
   const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
   const sellButtonTitle =
     sellCopper > 0
-      ? `Sell ${sellTarget} for ${formatCopperInDenomination(sellCopper, state.sellCurrency)}`
+      ? `Sell ${sellTarget} for ${formatCopperInDenomination(sellCopper, state.sell.currency)}`
       : `Sell ${sellTarget}`;
   const dropButtonTitle = item.quantity > 1 ? `Drop ${dropQty}` : "Drop item";
   const removeSummary = isOpen
@@ -315,43 +199,39 @@ const ItemRemoveSection = ({
     { kind: "delete", label: "Delete" },
   ];
 
-  const prefillSellPrice = () => {
-    if (
-      state.sellAmountText.trim().length === 0 &&
-      draftValue !== null &&
-      draftValue > 0
-    ) {
-      patch({
-        sellAmountText: formatDecimal(draftValue * sellQty),
-        sellCurrency: draftValueCurrency,
-      });
-    }
-  };
-
   const handleToggleOpen = () => {
-    if (!isOpen && removeKind === "sell") {
-      prefillSellPrice();
+    if (!isOpen) {
+      dispatch({
+        type: "OPEN_PREFILL",
+        effectiveMode: removeKind,
+        draftValue,
+        draftValueCurrency,
+        maxQuantity: item.quantity,
+      });
     }
     onToggleOpen();
   };
 
   const handleSelectKind = (kind: RemoveKind) => {
     Keyboard.dismiss();
-    dispatch({ type: "SELECT_KIND", kind });
-    if (kind === "sell") {
-      prefillSellPrice();
-    }
+    dispatch({
+      type: "SELECT_MODE",
+      mode: kind,
+      draftValue,
+      draftValueCurrency,
+      maxQuantity: item.quantity,
+    });
   };
 
   const handleSell = () => {
     Keyboard.dismiss();
-    const note = state.sellNote.trim();
+    const note = state.sell.note.trim();
     onSell(
       {
         quantity: sellQty,
         amount: parsedSellAmount,
-        denomination: state.sellCurrency,
-        addToPurse: state.addToPurse,
+        denomination: state.sell.currency,
+        addToPurse: state.sell.addToPurse,
         note: note.length > 0 ? note : undefined,
       },
       () => dispatch({ type: "RESET_SELL" }),
@@ -360,7 +240,7 @@ const ItemRemoveSection = ({
 
   const handleDrop = () => {
     Keyboard.dismiss();
-    const note = state.dropNote.trim();
+    const note = state.drop.note.trim();
     onDrop(
       { quantity: dropQty, note: note.length > 0 ? note : undefined },
       () => dispatch({ type: "RESET_DROP" }),
@@ -410,12 +290,12 @@ const ItemRemoveSection = ({
             <View style={{ gap: theme.spacing.sm }}>
               {item.quantity > 1 ? (
                 <StackQuantityPicker
-                  value={state.sellQtyText}
+                  value={state.sell.qtyText}
                   maxQuantity={item.quantity}
                   selectedQty={sellQty}
                   onChange={(value) =>
                     dispatch({
-                      type: "SET_SELL_QTY_TEXT",
+                      type: "SET_SELL_QTY",
                       value,
                       unitValue: draftValue,
                       maxQuantity: item.quantity,
@@ -425,10 +305,14 @@ const ItemRemoveSection = ({
                 />
               ) : null}
               <CoinInput
-                amountText={state.sellAmountText}
-                onChangeAmountText={(value) => patch({ sellAmountText: value })}
-                currency={state.sellCurrency}
-                onChangeCurrency={(value) => patch({ sellCurrency: value })}
+                amountText={state.sell.amountText}
+                onChangeAmountText={(value) =>
+                  dispatch({ type: "SET_SELL_AMOUNT", value })
+                }
+                currency={state.sell.currency}
+                onChangeCurrency={(value) =>
+                  dispatch({ type: "SET_SELL_CURRENCY", value })
+                }
                 placeholder="Sale price"
                 testIdPrefix="sell"
               />
@@ -439,14 +323,15 @@ const ItemRemoveSection = ({
                       key={`sell-quick-${option.label}`}
                       label={option.label}
                       onPress={() =>
-                        patch({
-                          sellAmountText: option.amount,
-                          sellCurrency: option.currency,
+                        dispatch({
+                          type: "APPLY_QUICK_PRICE",
+                          amount: option.amount,
+                          currency: option.currency,
                         })
                       }
                       selected={
-                        state.sellAmountText.trim() === option.amount &&
-                        state.sellCurrency === option.currency
+                        state.sell.amountText.trim() === option.amount &&
+                        state.sell.currency === option.currency
                       }
                     />
                   ))}
@@ -464,27 +349,31 @@ const ItemRemoveSection = ({
                 <SwitchRow
                   label="Add to purse"
                   description="Turn off if coins go to party loot"
-                  value={state.addToPurse}
-                  onValueChange={(value) => patch({ addToPurse: value })}
+                  value={state.sell.addToPurse}
+                  onValueChange={(value) =>
+                    dispatch({ type: "SET_ADD_TO_PURSE", value })
+                  }
                   paddingHorizontal={0}
                   paddingVertical={0}
                   switchAccessible={false}
                   testID="sell-add-purse-toggle"
                 />
               ) : null}
-              {state.addToPurse && purse !== null ? (
+              {state.sell.addToPurse && purse !== null ? (
                 <PursePreview
                   purse={purse}
                   direction="receive"
-                  amountText={state.sellAmountText}
-                  currency={state.sellCurrency}
+                  amountText={state.sell.amountText}
+                  currency={state.sell.currency}
                   label="After sale"
                 />
               ) : null}
               <Input
                 placeholder="Buyer / note (optional)"
-                value={state.sellNote}
-                onChangeText={(text) => patch({ sellNote: text })}
+                value={state.sell.note}
+                onChangeText={(text) =>
+                  dispatch({ type: "SET_SELL_NOTE", value: text })
+                }
                 testID="sell-note-input"
               />
               <Button
@@ -502,17 +391,21 @@ const ItemRemoveSection = ({
             <View style={{ gap: theme.spacing.sm }}>
               {item.quantity > 1 ? (
                 <StackQuantityPicker
-                  value={state.dropQtyText}
+                  value={state.drop.qtyText}
                   maxQuantity={item.quantity}
                   selectedQty={dropQty}
-                  onChange={(text) => patch({ dropQtyText: text })}
+                  onChange={(text) =>
+                    dispatch({ type: "SET_DROP_QTY", value: text })
+                  }
                   testIdPrefix="drop"
                 />
               ) : null}
               <Input
                 placeholder="Note (optional)"
-                value={state.dropNote}
-                onChangeText={(text) => patch({ dropNote: text })}
+                value={state.drop.note}
+                onChangeText={(text) =>
+                  dispatch({ type: "SET_DROP_NOTE", value: text })
+                }
                 testID="drop-note-input"
               />
               <Button
@@ -534,7 +427,10 @@ const ItemRemoveSection = ({
                     key={`transfer-target-${character.character_id}`}
                     label={character.name}
                     onPress={() =>
-                      patch({ transferTargetId: character.character_id })
+                      dispatch({
+                        type: "SET_TRANSFER_TARGET",
+                        characterId: character.character_id,
+                      })
                     }
                     selected={
                       character.character_id === effectiveTransferTargetId

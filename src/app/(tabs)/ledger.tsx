@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useIsFocused } from "expo-router";
-import React, { useDeferredValue, useReducer, useRef, useState } from "react";
+import React, { useDeferredValue, useRef, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import Button from "@/components/Basic/Button";
@@ -34,38 +34,6 @@ import { useTheme } from "@/stores/ThemeContext";
 
 const DEFAULT_DOCK_CLEARANCE = 76; // Initial bottom clearance before floating dock onLayout measures it
 
-type LedgerUiState = {
-  query: string;
-  sortOrder: LedgerSortOrder;
-};
-
-type LedgerUiAction =
-  | { type: "SET_QUERY"; query: string }
-  | { type: "CLEAR_QUERY" }
-  | { type: "TOGGLE_SORT" };
-
-const createLedgerUiState = (): LedgerUiState => ({
-  query: "",
-  sortOrder: "desc",
-});
-
-const ledgerUiReducer = (
-  state: LedgerUiState,
-  action: LedgerUiAction,
-): LedgerUiState => {
-  switch (action.type) {
-    case "SET_QUERY":
-      return { ...state, query: action.query };
-    case "CLEAR_QUERY":
-      return { ...state, query: "" };
-    case "TOGGLE_SORT":
-      return {
-        ...state,
-        sortOrder: state.sortOrder === "desc" ? "asc" : "desc",
-      };
-  }
-};
-
 const LedgerScreen = () => {
   const { state } = useCharacterContext();
 
@@ -81,18 +49,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const db = useDatabase();
-  const [ui, dispatch] = useReducer(
-    ledgerUiReducer,
-    undefined,
-    createLedgerUiState,
-  );
+  const [query, setQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<LedgerSortOrder>("desc");
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const listRef = useRef<FlatList<LedgerRow>>(null);
-  const deferredQuery = useDeferredValue(ui.query);
+  const deferredQuery = useDeferredValue(query);
 
   const ledger = useCharacterLedger(character.id, {
     query: deferredQuery,
-    sortOrder: ui.sortOrder,
+    sortOrder,
   });
   const rowStates = useLedgerRowStates(character.id, ledger.data);
 
@@ -226,7 +191,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                       title="Clear search"
                       variant="secondary"
                       size="sm"
-                      onPress={() => dispatch({ type: "CLEAR_QUERY" })}
+                      onPress={() => setQuery("")}
                       testID="ledger-clear-search-button"
                     />
                   </>
@@ -242,22 +207,22 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             tabBarOffset={tabBarHeight}
             onHeightChange={setDockHeight}
             placeholder="Search ledger"
-            value={ui.query}
-            onChangeText={(query) => dispatch({ type: "SET_QUERY", query })}
+            value={query}
+            onChangeText={setQuery}
             searchTestID="ledger-search-input"
-            showClear={ui.query.length > 0}
+            showClear={query.length > 0}
             clearTestID="ledger-search-clear"
-            onClear={() => dispatch({ type: "CLEAR_QUERY" })}
+            onClear={() => setQuery("")}
             trailingSlot={
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  ui.sortOrder === "desc"
+                  sortOrder === "desc"
                     ? "Sort oldest first"
                     : "Sort newest first"
                 }
                 onPress={() => {
-                  dispatch({ type: "TOGGLE_SORT" });
+                  setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"));
                   listRef.current?.scrollToOffset({
                     offset: 0,
                     animated: true,
@@ -279,7 +244,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 testID="ledger-sort-toggle"
               >
                 <Ionicons
-                  name={ui.sortOrder === "desc" ? "arrow-down" : "arrow-up"}
+                  name={sortOrder === "desc" ? "arrow-down" : "arrow-up"}
                   size={14}
                   color={theme.colors.accent}
                 />
@@ -287,7 +252,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                   variant="caption"
                   style={{ color: theme.colors.accent, fontWeight: "600" }}
                 >
-                  {ui.sortOrder === "desc" ? "Newest" : "Oldest"}
+                  {sortOrder === "desc" ? "Newest" : "Oldest"}
                 </ThemedText>
               </Pressable>
             }

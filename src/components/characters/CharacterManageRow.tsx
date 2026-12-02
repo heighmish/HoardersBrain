@@ -11,7 +11,10 @@ import { useTheme } from "@/stores/ThemeContext";
 import { useState } from "react";
 import { View } from "react-native";
 
-type ManagementMode = "none" | "renaming" | "deleting";
+type RowMode =
+  | { kind: "idle" }
+  | { kind: "renaming"; nameDraft: string }
+  | { kind: "deleting"; confirmText: string };
 
 interface CharacterManageRowProps {
   character: Character;
@@ -34,28 +37,27 @@ type CharacterManageBodyProps = Omit<
 >;
 
 /**
- * Expanded row content. `mode` and the input text live here, so collapsing this
- * row (or opening another) unmounts the state instead of resetting it by hand.
+ * Expanded row content. The row mode and its draft live here, so collapsing
+ * this row (or opening another) unmounts the state instead of resetting it by
+ * hand.
  */
 const CharacterManageBody = (props: CharacterManageBodyProps) => {
   const { character, isSelected, busy, actionError, actionSubmitting } = props;
   const { onSelect, onClearError, onRename, onDelete } = props;
   const theme = useTheme();
-  const [mode, setMode] = useState<ManagementMode>("none");
-  const [inputText, setInputText] = useState("");
+  const [mode, setMode] = useState<RowMode>({ kind: "idle" });
 
-  const enterMode = (next: ManagementMode, text: string) => {
+  const transitionTo = (next: RowMode) => {
     setMode(next);
-    setInputText(text);
     onClearError();
   };
 
-  if (mode === "renaming") {
+  if (mode.kind === "renaming") {
     return (
       <View style={{ gap: theme.spacing.sm }}>
         <Input
-          value={inputText}
-          onChangeText={setInputText}
+          value={mode.nameDraft}
+          onChangeText={(nameDraft) => setMode({ kind: "renaming", nameDraft })}
           placeholder="Character Name"
           testID="character-rename-input"
           style={{ backgroundColor: theme.colors.background }}
@@ -70,20 +72,22 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
             title="Save"
             testID="character-rename-save"
             onPress={() =>
-              onRename(inputText.trim(), () => enterMode("none", ""))
+              onRename(mode.nameDraft.trim(), () =>
+                transitionTo({ kind: "idle" }),
+              )
             }
             loading={actionSubmitting}
             disabled={
               busy ||
-              inputText.trim().length === 0 ||
-              inputText.trim() === character.name.trim()
+              mode.nameDraft.trim().length === 0 ||
+              mode.nameDraft.trim() === character.name.trim()
             }
           />
           <Button
             title="Cancel"
             variant="secondary"
             testID="character-rename-cancel"
-            onPress={() => enterMode("none", "")}
+            onPress={() => transitionTo({ kind: "idle" })}
             disabled={busy}
           />
         </View>
@@ -91,7 +95,7 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
     );
   }
 
-  if (mode === "deleting") {
+  if (mode.kind === "deleting") {
     return (
       <View style={{ gap: theme.spacing.sm }}>
         <ThemedText variant="headline">Delete character?</ThemedText>
@@ -99,8 +103,10 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
           Type the character name to confirm.
         </ThemedText>
         <Input
-          value={inputText}
-          onChangeText={setInputText}
+          value={mode.confirmText}
+          onChangeText={(confirmText) =>
+            setMode({ kind: "deleting", confirmText })
+          }
           placeholder={character.name}
           testID="character-delete-confirm-input"
           style={{ backgroundColor: theme.colors.background }}
@@ -116,14 +122,14 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
           fullWidth
           onPress={onDelete}
           loading={actionSubmitting}
-          disabled={busy || inputText.trim() !== character.name.trim()}
+          disabled={busy || mode.confirmText.trim() !== character.name.trim()}
         />
         <Button
           title="Cancel"
           variant="secondary"
           testID="character-delete-cancel"
           fullWidth
-          onPress={() => enterMode("none", "")}
+          onPress={() => transitionTo({ kind: "idle" })}
           disabled={busy}
         />
       </View>
@@ -148,7 +154,9 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
         fullWidth
         testID="rename-character-button"
         disabled={busy}
-        onPress={() => enterMode("renaming", character.name)}
+        onPress={() =>
+          transitionTo({ kind: "renaming", nameDraft: character.name })
+        }
       />
       <Button
         title="Delete Character"
@@ -157,7 +165,7 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
         style={{ borderColor: theme.colors.error }}
         testID="delete-character-button"
         disabled={busy}
-        onPress={() => enterMode("deleting", "")}
+        onPress={() => transitionTo({ kind: "deleting", confirmText: "" })}
       />
     </View>
   );

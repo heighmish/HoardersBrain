@@ -23,12 +23,14 @@ const ContainerMenuSheet = () => {
   return <SheetContent storageId={parsed} />;
 };
 
+type MenuStep =
+  { kind: "menu" } | { kind: "confirmingDelete"; confirmText: string };
+
 const SheetContent = ({ storageId }: { storageId: number }) => {
   const theme = useTheme();
   const db = useDatabase();
   const insets = useSafeAreaInsets();
-  const [confirming, setConfirming] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
+  const [step, setStep] = useState<MenuStep>({ kind: "menu" });
   const { submitting, error, run, clearError } = useAsyncAction({
     keepBusyOnSuccess: true,
   });
@@ -62,6 +64,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
   }
 
   const container = storage.data;
+  const confirmText = step.kind === "confirmingDelete" ? step.confirmText : "";
   const confirmMatches = confirmText.trim() === container.name.trim();
 
   const closeSheet = () => {
@@ -103,7 +106,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
     </Pressable>
   );
 
-  if (confirming) {
+  if (step.kind === "confirmingDelete") {
     return (
       <View style={sheetStackStyle}>
         <ThemedText variant="headline">Delete container?</ThemedText>
@@ -111,8 +114,10 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
           Type the container name to confirm.
         </ThemedText>
         <Input
-          value={confirmText}
-          onChangeText={setConfirmText}
+          value={step.confirmText}
+          onChangeText={(confirmText) =>
+            setStep({ kind: "confirmingDelete", confirmText })
+          }
           placeholder={container.name}
           testID="delete-confirm-input"
         />
@@ -127,7 +132,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
             variant="secondary"
             onPress={() => {
               clearError();
-              setConfirming(false);
+              setStep({ kind: "menu" });
             }}
             testID="delete-cancel-button"
             disabled={submitting}
@@ -162,7 +167,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
       )}
       {menuRow(
         "Delete",
-        () => setConfirming(true),
+        () => setStep({ kind: "confirmingDelete", confirmText: "" }),
         `container-delete-action-${container.storage_location_id}`,
         true,
       )}
