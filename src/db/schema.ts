@@ -194,12 +194,43 @@ export const itemTagsTable = sqliteTable(
   ],
 );
 
+export const itemTemplatesTable = sqliteTable(
+  "item_templates",
+  {
+    template_id: integer("template_id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    weight: real("weight").notNull().default(0),
+    rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
+    value: real("value"),
+    value_currency: text("value_currency").$type<CoinDenomination>(),
+    default_tags: text("default_tags", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    updated_at: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("uq_item_templates_name").on(sql`lower(${table.name})`),
+    check("item_templates_weight_nonnegative", sql`${table.weight} >= 0`),
+    check(
+      "item_templates_value_nonnegative",
+      sql`${table.value} IS NULL OR ${table.value} >= 0`,
+    ),
+    check(
+      "item_templates_rarity_valid",
+      sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
+    ),
+  ],
+);
+
 export type Character = typeof charactersTable.$inferSelect;
 export type Storage = typeof storageLocationsTable.$inferSelect;
 export type Item = typeof itemsTable.$inferSelect;
 export type Ledger = typeof ledgerTable.$inferSelect;
 export type Tag = typeof tagsTable.$inferSelect;
 export type ItemTag = typeof itemTagsTable.$inferSelect;
+export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
 
 export const schema = {
   charactersTable,
@@ -208,4 +239,5 @@ export const schema = {
   ledgerTable,
   tagsTable,
   itemTagsTable,
+  itemTemplatesTable,
 };

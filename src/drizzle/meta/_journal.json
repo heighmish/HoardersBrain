@@ -50,6 +50,13 @@
       "when": 1795864601415,
       "tag": "0006_enrich_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796208226465,
+      "tag": "0007_add_item_templates",
+      "breakpoints": true
     }
   ]
 }
