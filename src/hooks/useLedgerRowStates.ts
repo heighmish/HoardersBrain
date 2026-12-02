@@ -1,10 +1,5 @@
 import { AppDatabase, useDatabase } from "@/db/DatabaseProvider";
-import {
-  Ledger,
-  itemsTable,
-  ledgerTable,
-  storageLocationsTable,
-} from "@/db/schema";
+import { Ledger, itemsTable, storageLocationsTable } from "@/db/schema";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useReducer, useRef } from "react";
@@ -96,13 +91,16 @@ const queryLedgerRowStates = async (
     const rows = await db
       .select({
         item_id: itemsTable.item_id,
-        is_active: sql<number>`CASE WHEN ${itemsTable.deleted_at} IS NULL THEN 1 ELSE 0 END`,
+        is_active: sql<number>`CASE WHEN "items"."deleted_at" IS NULL THEN 1 ELSE 0 END`,
+        // Explicit table qualifiers are required: Drizzle strips table prefixes
+        // from column interpolations in single-table `select`s, which would turn
+        // `ledger.item_id = items.item_id` into `"item_id" = "item_id"`.
         latest_ledger_id: sql<number | null>`CASE
-          WHEN ${itemsTable.deleted_at} IS NOT NULL THEN (
-            SELECT MAX(${ledgerTable.ledger_id})
-            FROM ${ledgerTable}
-            WHERE ${ledgerTable.character_id} = ${characterId}
-              AND ${ledgerTable.item_id} = ${itemsTable.item_id}
+          WHEN "items"."deleted_at" IS NOT NULL THEN (
+            SELECT MAX(l.ledger_id)
+            FROM ledger l
+            WHERE l.character_id = ${characterId}
+              AND l.item_id = "items"."item_id"
           )
           ELSE NULL
         END`,
@@ -133,11 +131,11 @@ const queryLedgerRowStates = async (
       .select({
         storage_location_id: storageLocationsTable.storage_location_id,
         latest_ledger_id: sql<number | null>`(
-          SELECT MAX(${ledgerTable.ledger_id})
-          FROM ${ledgerTable}
-          WHERE ${ledgerTable.character_id} = ${characterId}
-            AND ${ledgerTable.kind} = 'container'
-            AND ${ledgerTable.storage_location_id} = ${storageLocationsTable.storage_location_id}
+          SELECT MAX(l.ledger_id)
+          FROM ledger l
+          WHERE l.character_id = ${characterId}
+            AND l.kind = 'container'
+            AND l.storage_location_id = "storage_locations"."storage_location_id"
         )`,
       })
       .from(storageLocationsTable)
