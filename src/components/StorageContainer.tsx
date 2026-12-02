@@ -17,7 +17,7 @@ export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
   effectiveWeight: number;
-  totalValueCopper: number;
+  valueCopper: number;
   isCollapsed: boolean;
   isSearching: boolean;
   sort: InventorySortState | null;
@@ -29,7 +29,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
   effectiveWeight,
-  totalValueCopper,
+  valueCopper,
   isCollapsed,
   isSearching,
   sort,
@@ -49,8 +49,8 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   if (!storage.carrying) {
     metaParts.push("Stowed");
   }
-  if (prefs.showValue && totalValueCopper > 0) {
-    metaParts.push(formatCopperInDenomination(totalValueCopper, "gp"));
+  if (prefs.showValue && valueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
   }
   metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
 
@@ -193,7 +193,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
 
 export interface StorageAllItemsHeaderProps {
   itemCount: number;
-  totalValueCopper: number;
+  valueCopper: number;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
 }
@@ -201,7 +201,7 @@ export interface StorageAllItemsHeaderProps {
 /** Flat-view card header: one "All items" card spanning every container. */
 export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   itemCount,
-  totalValueCopper,
+  valueCopper,
   sort,
   onToggleSort,
 }) => {
@@ -211,8 +211,8 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
 
   const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
   const metaParts: string[] = [];
-  if (prefs.showValue && totalValueCopper > 0) {
-    metaParts.push(formatCopperInDenomination(totalValueCopper, "gp"));
+  if (prefs.showValue && valueCopper > 0) {
+    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
   }
   metaParts.push(countLabel);
 

@@ -5,6 +5,7 @@ import {
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import ThemedText from "@/components/Basic/ThemedText";
+import { INVENTORY_COLUMNS } from "@/constants/inventoryColumns";
 import {
   InventoryDisplayPrefs,
   useInventoryDisplay,
@@ -13,6 +14,18 @@ import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
+  column.prefKey === null
+    ? []
+    : [
+        {
+          key: column.key,
+          prefKey: column.prefKey,
+          label: column.settingsLabel,
+        },
+      ],
+);
 
 const InventoryDisplaySheet = () => {
   const theme = useTheme();
@@ -58,11 +71,12 @@ const InventoryDisplaySheet = () => {
       <View style={{ gap: theme.spacing.xs }}>
         <SectionLabel label="Columns" />
         <DisclosureCard background="background">
-          {toggleRow("showQuantity", "Quantity")}
-          <CardDivider />
-          {toggleRow("showWeight", "Weight")}
-          <CardDivider />
-          {toggleRow("showValue", "Value")}
+          {COLUMN_TOGGLES.map((column, index) => (
+            <React.Fragment key={column.key}>
+              {index > 0 ? <CardDivider /> : null}
+              {toggleRow(column.prefKey, column.label)}
+            </React.Fragment>
+          ))}
         </DisclosureCard>
       </View>
 

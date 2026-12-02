@@ -4,6 +4,7 @@ import {
   toNonNegative,
 } from "@/utils/numbers";
 
+/** `*Copper` denotes integer copper amounts; `*Cp` is reserved for local loop variables. */
 export interface CoinPurse {
   platinum: number;
   gold: number;

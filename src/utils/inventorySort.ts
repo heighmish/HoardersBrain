@@ -1,8 +1,9 @@
+import type { InventoryColumnKey } from "@/constants/inventoryColumns";
 import type { Item } from "@/db/schema";
 import { amountToCopper, itemStackCopper } from "@/utils/currency";
 import { toNonNegative } from "@/utils/numbers";
 
-export type InventorySortKey = "name" | "quantity" | "weight" | "value";
+export type InventorySortKey = InventoryColumnKey;
 export type SortDirection = "asc" | "desc";
 
 export interface InventorySortState {
@@ -14,6 +15,8 @@ type SortableItem = Pick<
   Item,
   "name" | "quantity" | "weight" | "value" | "value_currency"
 >;
+
+const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base" });
 
 // First tap on a column sorts by its natural direction: names read A→Z while
 // numeric columns are most useful high→low.
@@ -38,7 +41,7 @@ export const cycleInventorySort = (
 };
 
 const compareNames = (a: SortableItem, b: SortableItem): number =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  NAME_COLLATOR.compare(a.name, b.name);
 
 const hasValue = (
   item: SortableItem,
@@ -55,61 +58,70 @@ const unitCopper = (item: SortableItem): number =>
     ? amountToCopper(toNonNegative(item.value), item.value_currency)
     : 0;
 
+// Sorting stays in memory: measured faster than a SQLite re-query, keeps the
+// single live subscription, and preserves Phase 6 data-driven currency rules.
 export const sortInventoryItems = <T extends SortableItem>(
   items: readonly T[],
   sort: InventorySortState | null,
-): T[] => {
-  const copy = [...items];
+): readonly T[] => {
   if (sort === null) {
-    return copy;
+    return items;
   }
 
   const direction = sort.direction === "asc" ? 1 : -1;
 
   if (sort.key === "name") {
-    return copy.sort(
-      (a, b) =>
-        direction *
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-    );
+    return [...items].sort((a, b) => direction * compareNames(a, b));
   }
 
   if (sort.key === "quantity") {
-    return copy.sort((a, b) => {
+    return [...items].sort((a, b) => {
       const diff = a.quantity - b.quantity;
       return diff !== 0 ? direction * diff : compareNames(a, b);
     });
   }
 
   if (sort.key === "weight") {
-    return copy.sort((a, b) => {
-      const diff = a.weight * a.quantity - b.weight * b.quantity;
-      return diff !== 0 ? direction * diff : compareNames(a, b);
+    // Decorate once so total weight is O(N), not recomputed inside every
+    // comparator call (O(N log N)).
+    const decorated = items.map((item) => ({
+      item,
+      totalWeight: item.weight * item.quantity,
+    }));
+    decorated.sort((a, b) => {
+      const diff = a.totalWeight - b.totalWeight;
+      return diff !== 0 ? direction * diff : compareNames(a.item, b.item);
     });
+    return decorated.map((entry) => entry.item);
   }
 
   // Value: items without a price always sit at the bottom, independent of
   // direction, so the unpriced tail never floats to the top on a flip.
-  return copy.sort((a, b) => {
-    const aHasValue = hasValue(a);
-    const bHasValue = hasValue(b);
-    if (!aHasValue && !bHasValue) {
-      return compareNames(a, b);
+  const decorated = items.map((item) => ({
+    item,
+    priced: hasValue(item),
+    unit: unitCopper(item),
+    stack: itemStackCopper(item),
+  }));
+  decorated.sort((a, b) => {
+    if (!a.priced && !b.priced) {
+      return compareNames(a.item, b.item);
     }
-    if (!aHasValue) {
+    if (!a.priced) {
       return 1;
     }
-    if (!bHasValue) {
+    if (!b.priced) {
       return -1;
     }
-    const unitDiff = unitCopper(a) - unitCopper(b);
+    const unitDiff = a.unit - b.unit;
     if (unitDiff !== 0) {
       return direction * unitDiff;
     }
-    const stackDiff = itemStackCopper(a) - itemStackCopper(b);
+    const stackDiff = a.stack - b.stack;
     if (stackDiff !== 0) {
       return direction * stackDiff;
     }
-    return compareNames(a, b);
+    return compareNames(a.item, b.item);
   });
+  return decorated.map((entry) => entry.item);
 };

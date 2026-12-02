@@ -29,6 +29,10 @@ import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
+import {
+  INVENTORY_COLUMN_BY_KEY,
+  isColumnVisible,
+} from "@/constants/inventoryColumns";
 import { sumItemCopperValue } from "@/utils/currency";
 import { itemMatchesFilter, TagFilterToken } from "@/utils/inventoryFilter";
 import {
@@ -46,7 +50,7 @@ type InventoryRow =
       key: string;
       type: "all-items-header";
       itemCount: number;
-      totalValueCopper: number;
+      valueCopper: number;
     }
   | {
       key: string;
@@ -54,7 +58,7 @@ type InventoryRow =
       storage: Storage;
       itemCount: number;
       effectiveWeight: number;
-      totalValueCopper: number;
+      valueCopper: number;
       isCollapsed: boolean;
     }
   | {
@@ -256,17 +260,10 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     if (ui.sort === null) {
       return null;
     }
-    if (ui.sort.key === "quantity" && !prefs.showQuantity) {
-      return null;
-    }
-    if (ui.sort.key === "weight" && !prefs.showWeight) {
-      return null;
-    }
-    if (ui.sort.key === "value" && !prefs.showValue) {
-      return null;
-    }
-    return ui.sort;
-  }, [ui.sort, prefs.showQuantity, prefs.showWeight, prefs.showValue]);
+    return isColumnVisible(INVENTORY_COLUMN_BY_KEY[ui.sort.key], prefs)
+      ? ui.sort
+      : null;
+  }, [ui.sort, prefs]);
 
   const filteredItems = useMemo(() => {
     if (!isFiltering) {
@@ -325,7 +322,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         key: "all-items-header",
         type: "all-items-header",
         itemCount: sortedItems.length,
-        totalValueCopper: sumItemCopperValue(sortedItems),
+        valueCopper: sumItemCopperValue(sortedItems),
       });
       sortedItems.forEach((item, i) => {
         const isLastItem = i === sortedItems.length - 1;
@@ -364,7 +361,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         storage,
         itemCount: items.length,
         effectiveWeight,
-        totalValueCopper: sumItemCopperValue(items),
+        valueCopper: sumItemCopperValue(items),
         isCollapsed,
       });
 
@@ -556,7 +553,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
               return (
                 <StorageAllItemsHeader
                   itemCount={row.itemCount}
-                  totalValueCopper={row.totalValueCopper}
+                  valueCopper={row.valueCopper}
                   sort={effectiveSort}
                   onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
                 />
@@ -567,7 +564,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
                   storage={row.storage}
                   itemCount={row.itemCount}
                   effectiveWeight={row.effectiveWeight}
-                  totalValueCopper={row.totalValueCopper}
+                  valueCopper={row.valueCopper}
                   isCollapsed={row.isCollapsed}
                   isSearching={isFiltering}
                   sort={effectiveSort}

@@ -1,70 +1,81 @@
 import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText from "@/components/Basic/ThemedText";
+import {
+  INVENTORY_COLUMNS,
+  INVENTORY_COLUMN_BY_KEY,
+  InventoryColumnDef,
+  InventoryMetricColumnKey,
+  isColumnVisible,
+} from "@/constants/inventoryColumns";
 import { rarityColors } from "@/constants/rarity";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { useOneFromItem } from "@/db/repositories";
 import { Item, Tag } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLayout } from "@/hooks/useLayout";
-import {
-  InventoryDisplayPrefs,
-  useInventoryDisplay,
-} from "@/stores/InventoryDisplayContext";
+import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 
-export const getItemColumnWidths = (
-  isCompactWidth: boolean,
-  fontScale: number,
-) => {
-  const scale = Math.max(1, Math.min(fontScale, 1.5));
-  // Wide enough for the uppercase header label plus its sort arrow.
-  const base = isCompactWidth
-    ? { qty: 44, weight: 64, value: 62 }
-    : { qty: 48, weight: 68, value: 68 };
-  return {
-    qty: Math.round(base.qty * scale),
-    weight: Math.round(base.weight * scale),
-    value: Math.round(base.value * scale),
-  };
+// Large text already stacks metrics into the metadata line. Compact widths
+// additionally fall back once text grows past 1.15 so three numeric columns do
+// not squeeze the name into an unreadable sliver.
+export const useInventoryMetricLayout = (): {
+  inlineMetrics: boolean;
+  isLargeText: boolean;
+} => {
+  const { isCompactWidth, isLargeText, fontScale } = useLayout();
+  const inlineMetrics = !isLargeText && !(isCompactWidth && fontScale > 1.15);
+  return { inlineMetrics, isLargeText };
 };
 
-export interface InventoryColumn {
-  key: InventorySortKey;
-  label: string;
-  visible: boolean;
-  /** Fixed metric width; null lets the Name column take the remaining space. */
-  width: number | null;
+interface InventoryGridRowProps {
+  columns: readonly InventoryColumnDef[];
+  style?: StyleProp<ViewStyle>;
+  renderColumn: (column: InventoryColumnDef) => React.ReactNode;
 }
 
-export const getInventoryColumns = (
-  prefs: InventoryDisplayPrefs,
-  columnWidths: ReturnType<typeof getItemColumnWidths>,
-): InventoryColumn[] => [
-  { key: "name", label: "Name", visible: true, width: null },
-  {
-    key: "quantity",
-    label: "Qty",
-    visible: prefs.showQuantity,
-    width: columnWidths.qty,
-  },
-  {
-    key: "weight",
-    label: "Weight",
-    visible: prefs.showWeight,
-    width: columnWidths.weight,
-  },
-  {
-    key: "value",
-    label: "Value",
-    visible: prefs.showValue,
-    width: columnWidths.value,
-  },
-];
+/**
+ * Shared column geometry: headers and item rows pass the same descriptors here
+ * so every metric cell aligns pixel-for-pixel, whether or not a row shows the
+ * quick-use pill.
+ */
+const InventoryGridRow: React.FC<InventoryGridRowProps> = ({
+  columns,
+  style,
+  renderColumn,
+}) => {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={[
+        {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.spacing.sm,
+        },
+        style,
+      ]}
+    >
+      {columns.map((column) => (
+        <View
+          key={column.key}
+          style={{
+            flex: column.flex,
+            minWidth: column.key === "name" ? 0 : column.minWidth,
+          }}
+        >
+          {renderColumn(column)}
+        </View>
+      ))}
+    </View>
+  );
+};
 
 interface InventoryColumnHeaderRowProps {
   sort: InventorySortState | null;
@@ -76,40 +87,31 @@ export const InventoryColumnHeaderRow: React.FC<
 > = ({ sort, onToggleSort }) => {
   const theme = useTheme();
   const { prefs } = useInventoryDisplay();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
+  const { inlineMetrics } = useInventoryMetricLayout();
 
-  if (isLargeText) {
+  if (!inlineMetrics) {
     return null;
   }
 
-  const columns = getInventoryColumns(
-    prefs,
-    getItemColumnWidths(isCompactWidth, fontScale),
+  const visibleColumns = INVENTORY_COLUMNS.filter((column) =>
+    isColumnVisible(column, prefs),
   );
 
   return (
-    <View
+    <InventoryGridRow
+      columns={visibleColumns}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.sm,
         borderBottomWidth: theme.layout.hairline,
         borderColor: theme.colors.border,
         paddingBottom: theme.spacing.xs,
       }}
-    >
-      {columns.map((column) => {
-        if (!column.visible) {
-          return null;
-        }
+      renderColumn={(column) => {
         const isActive = sort?.key === column.key;
-        const isFlexible = column.width === null;
         const directionLabel =
           sort?.direction === "asc" ? "ascending" : "descending";
 
         return (
           <Pressable
-            key={column.key}
             accessibilityRole="button"
             accessibilityLabel={
               isActive
@@ -120,11 +122,10 @@ export const InventoryColumnHeaderRow: React.FC<
             onPress={() => onToggleSort(column.key)}
             testID={`sort-col-${column.key}`}
             style={({ pressed }) => ({
-              flex: isFlexible ? 1 : undefined,
-              width: column.width ?? undefined,
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: isFlexible ? "flex-start" : "flex-end",
+              justifyContent:
+                column.align === "end" ? "flex-end" : "flex-start",
               gap: theme.spacing.xs,
               paddingVertical: theme.spacing.xs,
               opacity: pressed ? theme.opacity.pressed : 1,
@@ -156,8 +157,8 @@ export const InventoryColumnHeaderRow: React.FC<
             ) : null}
           </Pressable>
         );
-      })}
-    </View>
+      }}
+    />
   );
 };
 
@@ -179,9 +180,8 @@ const ItemComponent: React.FC<ItemProps> = ({
   const theme = useTheme();
   const db = useDatabase();
   const { prefs } = useInventoryDisplay();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
+  const { inlineMetrics, isLargeText } = useInventoryMetricLayout();
   const useAction = useAsyncAction();
-  const colWidths = getItemColumnWidths(isCompactWidth, fontScale);
 
   const hasRarityAccent = prefs.showRarity && item.rarity !== "Common";
   const isUsable = prefs.showQuickUse && tags.some((tag) => tag.is_usable);
@@ -193,7 +193,7 @@ const ItemComponent: React.FC<ItemProps> = ({
   const totalWeight = formatWeight(item.weight * item.quantity);
 
   const compactMetaParts: string[] = [];
-  if (isLargeText) {
+  if (!inlineMetrics) {
     if (prefs.showQuantity) {
       compactMetaParts.push(`Qty ${item.quantity}`);
     }
@@ -209,29 +209,18 @@ const ItemComponent: React.FC<ItemProps> = ({
     }
   }
 
-  const metricColumns = [
-    {
-      key: "qty",
-      visible: prefs.showQuantity,
-      width: colWidths.qty,
-      muted: false,
-      value: item.quantity,
-    },
-    {
-      key: "weight",
-      visible: prefs.showWeight,
-      width: colWidths.weight,
-      muted: true,
-      value: totalWeight,
-    },
-    {
-      key: "value",
-      visible: prefs.showValue,
-      width: colWidths.value,
-      muted: true,
-      value: valueLabel,
-    },
-  ];
+  const metricCells: Record<
+    InventoryMetricColumnKey,
+    { muted: boolean; value: string | number }
+  > = {
+    quantity: { muted: false, value: item.quantity },
+    weight: { muted: true, value: totalWeight },
+    value: { muted: true, value: valueLabel },
+  };
+
+  const visibleColumns = inlineMetrics
+    ? INVENTORY_COLUMNS.filter((column) => isColumnVisible(column, prefs))
+    : [INVENTORY_COLUMN_BY_KEY.name];
 
   return (
     <Pressable
@@ -244,9 +233,6 @@ const ItemComponent: React.FC<ItemProps> = ({
       }}
       style={({ pressed }) => ({
         position: "relative",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.sm,
         paddingVertical: theme.spacing.sm,
         minHeight: theme.layout.touchMin,
         borderBottomWidth: isLast ? 0 : theme.layout.hairline,
@@ -268,99 +254,114 @@ const ItemComponent: React.FC<ItemProps> = ({
           }}
         />
       ) : null}
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <ThemedText
-          variant="subhead"
-          numberOfLines={isLargeText ? 3 : 2}
-          style={{ color: theme.colors.text }}
-        >
-          {item.name}
-        </ThemedText>
-        {isLargeText && compactMetaParts.length > 0 ? (
-          <ThemedText
-            variant="caption"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {compactMetaParts.join(" · ")}
-          </ThemedText>
-        ) : null}
-        {containerName !== undefined || visibleTags.length > 0 ? (
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: theme.spacing.xs,
-            }}
-          >
-            {containerName !== undefined ? (
-              <ThemedText
-                variant="caption"
-                numberOfLines={1}
-                style={{ color: theme.colors.accent, fontWeight: "600" }}
-              >
-                {containerName}
-              </ThemedText>
-            ) : null}
-            {visibleTags.map((tag) => (
+      <InventoryGridRow
+        columns={visibleColumns}
+        renderColumn={(column) => {
+          if (column.key === "name") {
+            return (
               <View
-                key={`row-tag-${item.item_id}-${tag.tag_id}`}
                 style={{
-                  backgroundColor: theme.colors.background,
-                  borderRadius: theme.radius.sm,
-                  paddingHorizontal: theme.spacing.xs,
-                  paddingVertical: 2, // Compact chip vertical rhythm below xs (4)
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: theme.spacing.sm,
                 }}
               >
-                <ThemedText variant="caption" numberOfLines={1}>
-                  {tag.name}
-                </ThemedText>
+                <View style={{ flex: 1, gap: theme.spacing.xs }}>
+                  <ThemedText
+                    variant="subhead"
+                    numberOfLines={isLargeText ? 3 : 2}
+                    style={{ color: theme.colors.text }}
+                  >
+                    {item.name}
+                  </ThemedText>
+                  {!inlineMetrics && compactMetaParts.length > 0 ? (
+                    <ThemedText
+                      variant="caption"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {compactMetaParts.join(" · ")}
+                    </ThemedText>
+                  ) : null}
+                  {containerName !== undefined || visibleTags.length > 0 ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: theme.spacing.xs,
+                      }}
+                    >
+                      {containerName !== undefined ? (
+                        <ThemedText
+                          variant="caption"
+                          numberOfLines={1}
+                          style={{
+                            color: theme.colors.accent,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {containerName}
+                        </ThemedText>
+                      ) : null}
+                      {visibleTags.map((tag) => (
+                        <View
+                          key={`row-tag-${item.item_id}-${tag.tag_id}`}
+                          style={{
+                            backgroundColor: theme.colors.background,
+                            borderRadius: theme.radius.sm,
+                            paddingHorizontal: theme.spacing.xs,
+                            paddingVertical: 2, // Compact chip vertical rhythm below xs (4)
+                          }}
+                        >
+                          <ThemedText variant="caption" numberOfLines={1}>
+                            {tag.name}
+                          </ThemedText>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+
+                {isUsable ? (
+                  <RowActionPill
+                    label="-1"
+                    accessibilityLabel={`Use one ${item.name}`}
+                    disabled={useAction.submitting}
+                    hitSlop={6}
+                    tabularNums
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      void useAction.run(
+                        () => useOneFromItem(db, item.item_id),
+                        "Failed to use item.",
+                      );
+                    }}
+                    testID={`item-quick-use-${item.item_id}`}
+                  />
+                ) : null}
               </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-
-      {isUsable ? (
-        <RowActionPill
-          label="-1"
-          accessibilityLabel={`Use one ${item.name}`}
-          disabled={useAction.submitting}
-          hitSlop={6}
-          tabularNums
-          onPress={(event) => {
-            event.stopPropagation();
-            void useAction.run(
-              () => useOneFromItem(db, item.item_id),
-              "Failed to use item.",
             );
-          }}
-          testID={`item-quick-use-${item.item_id}`}
-        />
-      ) : null}
+          }
 
-      {!isLargeText &&
-        metricColumns.map((column) =>
-          column.visible ? (
+          const cell = metricCells[column.key];
+          return (
             <ThemedText
-              key={column.key}
               variant="subhead"
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
               style={{
-                width: column.width,
                 textAlign: "right",
-                color: column.muted
-                  ? theme.colors.textMuted
-                  : theme.colors.text,
+                color: cell.muted ? theme.colors.textMuted : theme.colors.text,
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {column.value}
+              {cell.value}
             </ThemedText>
-          ) : null,
-        )}
+          );
+        }}
+      />
     </Pressable>
   );
 };
