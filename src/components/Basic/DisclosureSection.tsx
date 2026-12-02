@@ -53,6 +53,34 @@ export const DisclosureCard = ({
   );
 };
 
+interface DisclosureBodyProps {
+  children: ReactNode;
+  gap?: "none" | "xs" | "sm" | "md";
+}
+
+/**
+ * Padded container for a card's expanded body: horizontal inset, bottom
+ * padding, and an optional gap between children.
+ */
+export const DisclosureBody = ({
+  children,
+  gap = "sm",
+}: DisclosureBodyProps) => {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={{
+        paddingHorizontal: theme.spacing.md,
+        paddingBottom: theme.spacing.md,
+        gap: gap === "none" ? undefined : theme.spacing[gap],
+      }}
+    >
+      {children}
+    </View>
+  );
+};
+
 interface SwitchRowProps {
   label: string;
   description?: string;

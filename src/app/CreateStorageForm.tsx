@@ -2,6 +2,7 @@ import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
+  DisclosureBody,
   DisclosureCard,
   DisclosureRow,
   SectionLabel,
@@ -241,12 +242,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
               testID="storage-rarity-row"
             />
             {rarityExpanded ? (
-              <View
-                style={{
-                  paddingHorizontal: theme.spacing.md,
-                  paddingBottom: theme.spacing.md,
-                }}
-              >
+              <DisclosureBody gap="none">
                 <RarityPicker
                   value={storageInput.rarity}
                   onChange={(rarity) =>
@@ -257,7 +253,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
                   }
                   testIdPrefix="storage-rarity"
                 />
-              </View>
+              </DisclosureBody>
             ) : null}
           </DisclosureCard>
         </View>

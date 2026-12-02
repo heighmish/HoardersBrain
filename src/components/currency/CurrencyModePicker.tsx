@@ -31,7 +31,6 @@ const CurrencyModePicker: React.FC<CurrencyModePickerProps> = ({
             label={option.label}
             onPress={() => onSelect(option.id)}
             selected={selected}
-            color={selected ? theme.colors.accent : theme.colors.border}
             testID={option.testID}
           />
         );
