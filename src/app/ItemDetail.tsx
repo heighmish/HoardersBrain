@@ -54,7 +54,7 @@ import { returnToInventory } from "@/utils/navigation";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Keyboard, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
@@ -134,28 +134,39 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const theme = useTheme();
   const db = useDatabase();
 
-  const [leaving, setLeaving] = useState(false);
-  const [activeAction, setActiveAction] = useState<ActionKind | null>(null);
-  const actionLockRef = useRef(false);
+  const [expanded, setExpanded] = useState<ExpandedSection>(null);
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
 
-  const action = useAsyncAction();
+  const action = useAsyncAction<ActionKind>();
 
-  const busy = leaving || action.submitting;
+  const busy = action.submitting;
   const actionError = action.error;
+  const isLoading = action.isLoading;
 
   const otherCharacters = characters.data.filter(
     (character) => character.character_id !== item.character_id,
   );
 
   const {
-    draft,
-    dispatch,
-    patch,
+    name,
+    setName,
+    description,
+    setDescription,
+    quantityText,
+    setQuantityText,
+    weightText,
+    setWeightText,
+    valueText,
+    setValueText,
+    valueCurrency,
+    setValueCurrency,
+    rarity,
+    setRarity,
+    toggleTag,
     visibleSelectedTagIds,
     activeSelectedTags,
     parsedQuantity,
@@ -176,71 +187,53 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const showWeight =
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
 
-  const canSave = !busy && draft.name.trim().length > 0;
+  const canSave = !busy && name.trim().length > 0;
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     if (section !== "value") {
       Keyboard.dismiss();
     }
-    dispatch({ type: "TOGGLE_EXPANDED", value: section });
+    setExpanded((prev) => (prev === section ? null : section));
   };
 
-  const runExclusive = (
+  const runAction = (
     kind: ActionKind,
-    work: () => Promise<boolean | void>,
+    work: () => Promise<"exit" | void>,
     fallbackMessage: string,
   ) => {
-    if (busy || actionLockRef.current) {
-      return;
-    }
-    actionLockRef.current = true;
-    setActiveAction(kind);
-    let shouldStayLocked = false;
-    void action
-      .run(async () => {
-        const exited = await work();
-        if (exited === true) {
-          shouldStayLocked = true;
-          setLeaving(true);
-          returnToInventory();
-        }
-      }, fallbackMessage)
-      .finally(() => {
-        if (!shouldStayLocked) {
-          actionLockRef.current = false;
-          setActiveAction(null);
-        }
-      });
+    void action.run(async () => {
+      const outcome = await work();
+      if (outcome === "exit") {
+        returnToInventory();
+        return "exit";
+      }
+    }, fallbackMessage, kind);
   };
 
-  const isLoading = (kind: ActionKind) =>
-    (action.submitting || leaving) && activeAction === kind;
-
   const handleSave = () => {
-    if (draft.name.trim().length === 0) {
+    if (name.trim().length === 0) {
       return;
     }
     Keyboard.dismiss();
-    runExclusive(
+    runAction(
       "save",
       async () => {
         await updateItemDetails(
           db,
           item.item_id,
           {
-            name: draft.name.trim(),
+            name: name.trim(),
             description: normalizedDescription,
             weight: parsedWeight,
-            rarity: draft.rarity,
+            rarity,
             quantity: parsedQuantity,
             value: parsedDraftValue,
-            value_currency:
-              parsedDraftValue === null ? null : draft.valueCurrency,
+            value_currency: parsedDraftValue === null ? null : valueCurrency,
             properties: item.properties,
           },
           visibleSelectedTagIds,
         );
-        return true;
+        return "exit";
       },
       "Failed to save item.",
     );
@@ -248,11 +241,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   const handleUseOne = () => {
     const lastOne = item.quantity <= 1;
-    runExclusive(
+    runAction(
       "use",
       async () => {
         await consumeOneFromItem(db, item.item_id);
-        return lastOne;
+        return lastOne ? "exit" : undefined;
       },
       "Failed to use item.",
     );
@@ -262,7 +255,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     if (destinationId === item.storage_location_id) {
       return;
     }
-    runExclusive(
+    runAction(
       "move",
       () => moveItemToContainer(db, item.item_id, destinationId),
       "Failed to move item.",
@@ -274,7 +267,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     destinationId: number,
     onSuccess: () => void,
   ) =>
-    runExclusive(
+    runAction(
       "split",
       async () => {
         await splitItemStack(db, item.item_id, amount, destinationId);
@@ -288,14 +281,14 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     fallbackMessage: string,
     onPartialSuccess: () => void,
   ) =>
-    runExclusive(
+    runAction(
       "remove",
       async () => {
         const result = await removeItemsFromStack(db, item.item_id, removal);
         if (result.removedAll) {
-          return true;
+          return "exit";
         }
-        patch({ expanded: null });
+        setExpanded(null);
         onPartialSuccess();
       },
       fallbackMessage,
@@ -316,21 +309,21 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     );
 
   const handleTransfer = (targetId: number) =>
-    runExclusive(
+    runAction(
       "transfer",
       async () => {
         await transferItemToCharacter(db, item.item_id, targetId);
-        return true;
+        return "exit";
       },
       "Failed to transfer item.",
     );
 
   const handleDelete = () =>
-    runExclusive(
+    runAction(
       "delete",
       async () => {
         await deleteItemRow(db, item.item_id);
-        return true;
+        return "exit";
       },
       "Failed to delete item.",
     );
@@ -365,16 +358,16 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
       >
         <View style={{ gap: theme.spacing.xs }}>
           <Input
-            value={draft.name}
-            onChangeText={(text) => patch({ name: text })}
+            value={name}
+            onChangeText={(text) => setName(text)}
             placeholder="Name"
             accessibilityLabel="Item name"
             testID="item-name-input"
             style={[theme.type.title, heroInputStyle]}
           />
           <Input
-            value={draft.description}
-            onChangeText={(text) => patch({ description: text })}
+            value={description}
+            onChangeText={(text) => setDescription(text)}
             placeholder="Add description"
             accessibilityLabel="Description"
             multiline
@@ -389,14 +382,14 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
               },
             ]}
           />
-          {draft.rarity !== "Common" || activeSelectedTags.length > 0 ? (
+          {rarity !== "Common" || activeSelectedTags.length > 0 ? (
             <View style={chipRow}>
-              {draft.rarity !== "Common" ? (
+              {rarity !== "Common" ? (
                 <BadgeChip
-                  label={draft.rarity}
+                  label={rarity}
                   onPress={() => toggleSection("rarity")}
                   selected
-                  color={rarityColors[draft.rarity]}
+                  color={rarityColors[rarity]}
                   testID="item-rarity-badge"
                 />
               ) : null}
@@ -416,10 +409,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
         </View>
 
         <ItemQuantityWeightRow
-          quantityText={draft.quantityText}
-          onChangeQuantityText={(text) => patch({ quantityText: text })}
-          weightText={draft.weightText}
-          onChangeWeightText={(text) => patch({ weightText: text })}
+          quantityText={quantityText}
+          onChangeQuantityText={(text) => setQuantityText(text)}
+          weightText={weightText}
+          onChangeWeightText={(text) => setWeightText(text)}
           showWeight={showWeight}
           totalWeightLabel={
             parsedQuantity > 1
@@ -446,11 +439,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
               label="Container"
               summary={currentContainer?.name ?? "None"}
               highlighted
-              isOpen={draft.expanded === "container"}
+              isOpen={expanded === "container"}
               onPress={() => toggleSection("container")}
               testID="item-container-row"
             />
-            {draft.expanded === "container" ? (
+            {expanded === "container" ? (
               <ItemContainerSection
                 item={item}
                 containers={containers.data}
@@ -469,16 +462,16 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                   : "Add"
               }
               highlighted={activeSelectedTags.length > 0}
-              isOpen={draft.expanded === "tags"}
+              isOpen={expanded === "tags"}
               onPress={() => toggleSection("tags")}
               testID="item-tags-row"
             />
-            {draft.expanded === "tags" ? (
+            {expanded === "tags" ? (
               <DisclosureBody>
                 <TagPicker
                   tags={allTags}
                   selectedTagIds={visibleSelectedTagIds}
-                  onToggle={(tagId) => dispatch({ type: "TOGGLE_TAG", tagId })}
+                  onToggle={(tagId) => toggleTag(tagId)}
                 />
               </DisclosureBody>
             ) : null}
@@ -486,22 +479,22 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             <DisclosureRow
               label="Value"
               summary={
-                draft.valueText.trim().length > 0
-                  ? `${draft.valueText.trim()} ${draft.valueCurrency}`
+                valueText.trim().length > 0
+                  ? `${valueText.trim()} ${valueCurrency}`
                   : "Add"
               }
-              highlighted={draft.valueText.trim().length > 0}
-              isOpen={draft.expanded === "value"}
+              highlighted={valueText.trim().length > 0}
+              isOpen={expanded === "value"}
               onPress={() => toggleSection("value")}
               testID="item-value-row"
             />
-            {draft.expanded === "value" ? (
+            {expanded === "value" ? (
               <DisclosureBody>
                 <CoinInput
-                  amountText={draft.valueText}
-                  onChangeAmountText={(text) => patch({ valueText: text })}
-                  currency={draft.valueCurrency}
-                  onChangeCurrency={(value) => patch({ valueCurrency: value })}
+                  amountText={valueText}
+                  onChangeAmountText={(text) => setValueText(text)}
+                  currency={valueCurrency}
+                  onChangeCurrency={(value) => setValueCurrency(value)}
                   placeholder="Value"
                   testIdPrefix="item-value"
                 />
@@ -510,17 +503,17 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             <CardDivider />
             <DisclosureRow
               label="Rarity"
-              summary={draft.rarity}
-              highlighted={draft.rarity !== "Common"}
-              isOpen={draft.expanded === "rarity"}
+              summary={rarity}
+              highlighted={rarity !== "Common"}
+              isOpen={expanded === "rarity"}
               onPress={() => toggleSection("rarity")}
               testID="item-rarity-row"
             />
-            {draft.expanded === "rarity" ? (
+            {expanded === "rarity" ? (
               <DisclosureBody>
                 <RarityPicker
-                  value={draft.rarity}
-                  onChange={(rarity) => patch({ rarity })}
+                  value={rarity}
+                  onChange={(value) => setRarity(value)}
                   testIdPrefix="item-rarity"
                 />
               </DisclosureBody>
@@ -533,10 +526,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           <ItemRemoveSection
             item={item}
             draftValue={parsedDraftValue}
-            draftValueCurrency={draft.valueCurrency}
+            draftValueCurrency={valueCurrency}
             otherCharacters={otherCharacters}
             purse={purse}
-            isOpen={draft.expanded === "remove"}
+            isOpen={expanded === "remove"}
             onToggleOpen={() => toggleSection("remove")}
             busy={busy}
             removeLoading={isLoading("remove")}
