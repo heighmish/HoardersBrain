@@ -8,11 +8,12 @@ import {
   storageLocationsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
-import { formatNoteSuffix, insertLedgerEntryInTransaction } from "./ledger";
 import {
-  remapItemTagsInTransaction,
-  setItemTagsInTransaction,
-} from "./tags";
+  formatNoteSuffix,
+  insertLedgerEntryInTransaction,
+  tryCoalesceItemUseInTx,
+} from "./ledger";
+import { remapItemTagsInTransaction, setItemTagsInTransaction } from "./tags";
 import {
   findActiveCharacterInTx,
   findActiveContainerInTx,
@@ -357,6 +358,11 @@ export const useOneFromItem = async (
         .where(eq(itemsTable.item_id, itemId))
         .run();
     }
+
+    if (tryCoalesceItemUseInTx(tx, item)) {
+      return;
+    }
+
     insertItemLedgerInTx(tx, item, {
       event_type: "item_used",
       quantity_delta: -1,
