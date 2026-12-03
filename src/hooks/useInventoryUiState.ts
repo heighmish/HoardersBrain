@@ -1,4 +1,3 @@
-import { CONTAINER_PAGE_SIZE } from "@/components/StorageContainer";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type {
   InventorySortKey,
@@ -8,6 +7,9 @@ import { cycleInventorySort } from "@/utils/inventorySort";
 import type { Dispatch } from "react";
 import { useReducer } from "react";
 
+export const DEFAULT_VISIBLE_LIMIT = 5;
+export const CONTAINER_PAGE_SIZE = 50;
+
 export interface InventoryUiState {
   query: string;
   focused: boolean;
@@ -15,6 +17,7 @@ export interface InventoryUiState {
   collapsed: Record<number, boolean>;
   filterCollapsed: Record<number, boolean>;
   visibleLimits: Record<number, number>;
+  filterVisibleLimits: Record<number, number>;
   sort: InventorySortState | null;
 }
 
@@ -30,8 +33,8 @@ export type InventoryUiAction =
       currentCollapsed: boolean;
       isFiltering: boolean;
     }
-  | { type: "SHOW_MORE_CONTAINER"; storageId: number; baseLimit: number }
-  | { type: "SHOW_FEWER_CONTAINER"; storageId: number }
+  | { type: "SHOW_MORE_CONTAINER"; storageId: number; isFiltering: boolean }
+  | { type: "SHOW_FEWER_CONTAINER"; storageId: number; isFiltering: boolean }
   | { type: "TOGGLE_SORT"; key: InventorySortKey };
 
 const INITIAL_UI_STATE: InventoryUiState = {
@@ -41,6 +44,7 @@ const INITIAL_UI_STATE: InventoryUiState = {
   collapsed: {},
   filterCollapsed: {},
   visibleLimits: {},
+  filterVisibleLimits: {},
   sort: null,
 };
 
@@ -54,7 +58,7 @@ export const inventoryUiReducer = (
         ...state,
         query: action.query,
         filterCollapsed: {},
-        visibleLimits: {},
+        filterVisibleLimits: {},
       };
     case "SET_FOCUSED":
       return { ...state, focused: action.focused };
@@ -62,7 +66,7 @@ export const inventoryUiReducer = (
       return {
         ...state,
         filterCollapsed: {},
-        visibleLimits: {},
+        filterVisibleLimits: {},
         tagFilters: state.tagFilters.includes(action.tag)
           ? state.tagFilters.filter((tag) => tag !== action.tag)
           : [...state.tagFilters, action.tag],
@@ -71,7 +75,7 @@ export const inventoryUiReducer = (
       return {
         ...state,
         filterCollapsed: {},
-        visibleLimits: {},
+        filterVisibleLimits: {},
         tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
       };
     case "CLEAR_ALL":
@@ -80,7 +84,7 @@ export const inventoryUiReducer = (
         query: "",
         tagFilters: [],
         filterCollapsed: {},
-        visibleLimits: {},
+        filterVisibleLimits: {},
       };
     case "TOGGLE_COLLAPSE":
       if (action.isFiltering) {
@@ -100,16 +104,32 @@ export const inventoryUiReducer = (
         },
       };
     case "SHOW_MORE_CONTAINER":
+      if (action.isFiltering) {
+        return {
+          ...state,
+          filterVisibleLimits: {
+            ...state.filterVisibleLimits,
+            [action.storageId]:
+              (state.filterVisibleLimits[action.storageId] ??
+                CONTAINER_PAGE_SIZE) + CONTAINER_PAGE_SIZE,
+          },
+        };
+      }
       return {
         ...state,
         visibleLimits: {
           ...state.visibleLimits,
           [action.storageId]:
-            (state.visibleLimits[action.storageId] ?? action.baseLimit) +
+            (state.visibleLimits[action.storageId] ?? DEFAULT_VISIBLE_LIMIT) +
             CONTAINER_PAGE_SIZE,
         },
       };
     case "SHOW_FEWER_CONTAINER": {
+      if (action.isFiltering) {
+        const filterVisibleLimits = { ...state.filterVisibleLimits };
+        delete filterVisibleLimits[action.storageId];
+        return { ...state, filterVisibleLimits };
+      }
       const visibleLimits = { ...state.visibleLimits };
       delete visibleLimits[action.storageId];
       return { ...state, visibleLimits };

@@ -69,6 +69,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     tagsByItemId,
   });
 
+  const activeTagKey = activeTagChips.map((chip) => chip.token).join(",");
   const didMountRef = useRef(false);
   useLayoutEffect(() => {
     if (!didMountRef.current) {
@@ -76,7 +77,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       return;
     }
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [prefs.flatView, effectiveQuery, ui.tagFilters, effectiveSort]);
+  }, [prefs.flatView, effectiveQuery, activeTagKey, effectiveSort]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -125,9 +126,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
           paddingBottom: dockHeight + theme.spacing.md,
         }}
         keyExtractor={(row) => row.key}
-        ListEmptyComponent={
-          isFiltering ? <InventoryEmptyState /> : undefined
-        }
+        ListEmptyComponent={isFiltering ? <InventoryEmptyState /> : undefined}
         ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
       />
       <InventorySearchDock

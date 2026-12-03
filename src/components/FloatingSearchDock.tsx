@@ -145,7 +145,7 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
     >
       {topSlot}
       {/* Always keep searchRow in a stable View so toggling topSlot never
-          unmounts Input and drops keyboard focus. */}
+          changes its wrapper element type (Fragment vs View) and drops focus. */}
       <View pointerEvents="box-none" style={rowStyle}>
         {searchRow}
       </View>

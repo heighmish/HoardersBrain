@@ -1,7 +1,3 @@
-import {
-  CONTAINER_PAGE_SIZE,
-  DEFAULT_VISIBLE_LIMIT,
-} from "@/components/StorageContainer";
 import type {
   ActiveTagChip,
   InventoryRow,
@@ -13,6 +9,10 @@ import {
 } from "@/constants/inventoryColumns";
 import type { Item, Storage, Tag } from "@/db/schema";
 import type { LiveListResult } from "@/hooks/queryState";
+import {
+  CONTAINER_PAGE_SIZE,
+  DEFAULT_VISIBLE_LIMIT,
+} from "@/hooks/useInventoryUiState";
 import type { InventoryUiState } from "@/hooks/useInventoryUiState";
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
 import { sumItemCopperValue } from "@/utils/currency";
@@ -128,16 +128,16 @@ const buildInventoryRows = ({
     }
 
     const baseLimit = isFiltering ? CONTAINER_PAGE_SIZE : DEFAULT_VISIBLE_LIMIT;
+    const activeLimits = isFiltering
+      ? ui.filterVisibleLimits
+      : ui.visibleLimits;
     const visibleLimit = Math.max(
       baseLimit,
-      ui.visibleLimits[storageId] ?? baseLimit,
+      activeLimits[storageId] ?? baseLimit,
     );
     const visibleItems = items.slice(0, visibleLimit);
     const remainingCount = Math.max(0, items.length - visibleItems.length);
-    const canCollapse =
-      !isFiltering &&
-      visibleLimit > DEFAULT_VISIBLE_LIMIT &&
-      items.length > DEFAULT_VISIBLE_LIMIT;
+    const canCollapse = visibleLimit > baseLimit && items.length > baseLimit;
     const hasFooter = remainingCount > 0 || canCollapse;
 
     visibleItems.forEach((item, i) => {

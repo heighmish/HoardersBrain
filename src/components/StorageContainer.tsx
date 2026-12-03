@@ -11,9 +11,6 @@ import React from "react";
 import { Pressable, View } from "react-native";
 import ItemComponent, { InventoryColumnHeaderRow } from "./ItemComponent";
 
-export const DEFAULT_VISIBLE_LIMIT = 5;
-export const CONTAINER_PAGE_SIZE = 50;
-
 export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
@@ -358,23 +355,33 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
       <View
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: theme.spacing.md,
-          paddingTop: theme.spacing.sm,
+          paddingTop: theme.spacing.xs,
         }}
       >
         {remainingCount > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Show ${nextPageCount} more items`}
+            accessibilityLabel={
+              nextPageCount === 1
+                ? "Show 1 more item"
+                : `Show ${nextPageCount} more items`
+            }
+            hitSlop={8}
             onPress={onShowMore}
             style={({ pressed }) => ({
+              paddingVertical: theme.spacing.xs,
               opacity: pressed ? 0.7 : 1,
             })}
             testID={`container-expand-${storageId}`}
           >
-            <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent }}
+            >
               {`Show ${nextPageCount} more`}
             </ThemedText>
           </Pressable>
@@ -383,17 +390,18 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Show fewer items"
+            hitSlop={8}
             onPress={onShowFewer}
             style={({ pressed }) => ({
+              paddingVertical: theme.spacing.xs,
               opacity: pressed ? 0.7 : 1,
             })}
-            testID={
-              remainingCount === 0
-                ? `container-expand-${storageId}`
-                : `container-collapse-${storageId}`
-            }
+            testID={`container-show-fewer-${storageId}`}
           >
-            <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent }}
+            >
               Show fewer
             </ThemedText>
           </Pressable>

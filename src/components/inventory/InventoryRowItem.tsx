@@ -1,6 +1,4 @@
 import {
-  CONTAINER_PAGE_SIZE,
-  DEFAULT_VISIBLE_LIMIT,
   StorageAllItemsHeader,
   StorageContainerFooter,
   StorageContainerHeader,
@@ -78,11 +76,15 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
             dispatch({
               type: "SHOW_MORE_CONTAINER",
               storageId: row.storageId,
-              baseLimit: isSearching ? CONTAINER_PAGE_SIZE : DEFAULT_VISIBLE_LIMIT,
+              isFiltering: isSearching,
             })
           }
           onShowFewer={() =>
-            dispatch({ type: "SHOW_FEWER_CONTAINER", storageId: row.storageId })
+            dispatch({
+              type: "SHOW_FEWER_CONTAINER",
+              storageId: row.storageId,
+              isFiltering: isSearching,
+            })
           }
         />
       );
