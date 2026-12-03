@@ -1,9 +1,19 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import { CardDivider, DisclosureBody, DisclosureCard, DisclosureRow, SectionLabel, SwitchRow } from "@/components/Basic/DisclosureSection";
+import {
+  CardDivider,
+  DisclosureBody,
+  DisclosureCard,
+  DisclosureRow,
+  SectionLabel,
+  SwitchRow,
+} from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import CoinInput from "@/components/CoinInput";
+import {
+  ContainerChipPicker,
+  resolveSelectedContainerId,
+} from "@/components/ContainerChipPicker";
 import Input from "@/components/Basic/Input";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import ThemedText from "@/components/Basic/ThemedText";
@@ -29,10 +39,24 @@ import { useItemTemplate } from "@/hooks/useItemTemplate";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { amountToCopper, CoinDenomination, toCoinPurse } from "@/utils/currency";
-import { findTemplateByName, resolveTemplateTagIds } from "@/utils/itemTemplates";
+import {
+  amountToCopper,
+  CoinDenomination,
+  toCoinPurse,
+} from "@/utils/currency";
+import {
+  findTemplateByName,
+  formatValueSummary,
+  resolveTemplateTagIds,
+} from "@/utils/itemTemplates";
 import { dismissToInventory, returnToInventory } from "@/utils/navigation";
-import { parseClampedPositiveInt, parseNonNegative, parseOptionalNonNegative, ZERO } from "@/utils/numbers";
+import {
+  parseClampedPositiveInt,
+  parseNonNegative,
+  parseOptionalNonNegative,
+  ZERO,
+} from "@/utils/numbers";
+import type { NonNegativeNumber } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -78,6 +102,7 @@ const createInitialDraft = (
       };
 
 const CreateItemForm = () => {
+  const theme = useTheme();
   const character = useSelectedCharacter();
   const { storageId, templateId, initialName } = useLocalSearchParams<{
     storageId?: string;
@@ -87,25 +112,26 @@ const CreateItemForm = () => {
   const parsedStorageId = parseIdParam(storageId) ?? undefined;
   const parsedTemplateId = parseIdParam(templateId);
 
-  if (parsedTemplateId !== null) {
-    return (
-      <TemplatePrefillBody
-        key={`${character.id}-${parsedTemplateId}`}
-        characterId={character.id}
-        storageId={parsedStorageId}
-        templateId={parsedTemplateId}
-      />
-    );
-  }
-
   return (
-    <ItemFormBody
-      key={`${character.id}-custom-${initialName ?? ""}`}
-      characterId={character.id}
-      storageId={parsedStorageId}
-      initialTemplate={null}
-      initialName={initialName ?? ""}
-    />
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <AppHeader title="New item" />
+      {parsedTemplateId !== null ? (
+        <TemplatePrefillBody
+          key={`${character.id}-${parsedTemplateId}`}
+          characterId={character.id}
+          storageId={parsedStorageId}
+          templateId={parsedTemplateId}
+        />
+      ) : (
+        <ItemFormBody
+          key={`${character.id}-custom-${initialName ?? ""}`}
+          characterId={character.id}
+          storageId={parsedStorageId}
+          initialTemplate={null}
+          initialName={initialName ?? ""}
+        />
+      )}
+    </View>
   );
 };
 
@@ -120,7 +146,6 @@ const TemplatePrefillBody = ({
   storageId,
   templateId,
 }: TemplatePrefillBodyProps) => {
-  const theme = useTheme();
   const template = useItemTemplate(templateId);
 
   if (template.status === "ready") {
@@ -136,16 +161,13 @@ const TemplatePrefillBody = ({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <AppHeader title="New item" />
-      <QueryScreenState
-        status={template.status}
-        errorMessage="Failed to load template"
-        missingMessage="Template not found"
-        onBack={returnToInventory}
-        actionTestID="template-not-found-back"
-      />
-    </View>
+    <QueryScreenState
+      status={template.status}
+      errorMessage="Failed to load template"
+      missingMessage="Template not found"
+      onBack={returnToInventory}
+      actionTestID="template-not-found-back"
+    />
   );
 };
 
@@ -167,16 +189,23 @@ const ItemFormBody = ({
   );
   const [tagSelection, setTagSelection] = useState<number[] | null>(null);
   const [saveToLibrary, setSaveToLibrary] = useState(false);
-  const [selectedContainerId, setSelectedContainerId] = useState<number | null>(storageId ?? null);
+  const [selectedContainerId, setSelectedContainerId] = useState<number | null>(
+    storageId ?? null,
+  );
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
-  const [acquisition, setAcquisition] = useState<AcquisitionState>({ kind: "none" });
+  const [acquisition, setAcquisition] = useState<AcquisitionState>({
+    kind: "none",
+  });
   const action = useAsyncAction({ keepBusyOnSuccess: true });
 
-  const patchDraft = (next: Partial<ItemDraft>) => setDraft((prev) => ({ ...prev, ...next }));
+  const patchDraft = (next: Partial<ItemDraft>) =>
+    setDraft((prev) => ({ ...prev, ...next }));
 
   const characterQuery = useCharacter(characterId);
   const weightTracking =
-    characterQuery.status === "ready" ? characterQuery.data.weight_tracking : true;
+    characterQuery.status === "ready"
+      ? characterQuery.data.weight_tracking
+      : true;
 
   const allTags = useCharacterTags(characterId);
   const activeTagIds = new Set(allTags.map((tag) => tag.tag_id));
@@ -185,7 +214,9 @@ const ItemFormBody = ({
       ? []
       : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
   const selectedTagIds = tagSelection ?? templateTagIds;
-  const visibleSelectedTagIds = selectedTagIds.filter((id) => activeTagIds.has(id));
+  const visibleSelectedTagIds = selectedTagIds.filter((id) =>
+    activeTagIds.has(id),
+  );
 
   const templates = useItemTemplates();
   const matchingTemplate = findTemplateByName(templates.data, draft.name);
@@ -200,9 +231,12 @@ const ItemFormBody = ({
   };
 
   const containerList = useCharacterContainers(characterId).data;
-  const fallbackContainer = containerList.find((entry) => entry.carrying) ?? containerList[0];
-  const containerId = selectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
-  const purse = characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
+  const containerId = resolveSelectedContainerId(
+    containerList,
+    selectedContainerId,
+  );
+  const purse =
+    characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
 
   const buildAcquisition = (): ItemAcquisition | undefined => {
     switch (acquisition.kind) {
@@ -241,9 +275,12 @@ const ItemFormBody = ({
     const value = parseOptionalNonNegative(draft.valueText);
     const description = draft.description.trim();
     const acquisitionInput = buildAcquisition();
-    const selectedTagNames = allTags
-      .filter((tag) => visibleSelectedTagIds.includes(tag.tag_id))
-      .map((tag) => tag.name);
+    const weight = weightTracking ? parseNonNegative(draft.weightText) : ZERO;
+    const templateWeight: NonNegativeNumber | undefined = weightTracking
+      ? undefined
+      : (parseOptionalNonNegative(draft.weightText) ??
+        (initialTemplate?.weight as NonNegativeNumber | undefined) ??
+        ZERO);
 
     void action.run(async () => {
       await createItem(
@@ -256,13 +293,13 @@ const ItemFormBody = ({
           properties: null,
           quantity: parseClampedPositiveInt(draft.quantityText),
           storage_location_id: containerId,
-          weight: weightTracking ? parseNonNegative(draft.weightText) : ZERO,
+          weight,
           value,
           value_currency: value === null ? null : draft.valueCurrency,
         },
         visibleSelectedTagIds,
         acquisitionInput,
-        saveToLibrary ? { saveToLibraryTagNames: selectedTagNames } : undefined,
+        saveToLibrary ? { saveToLibrary: true, templateWeight } : undefined,
       );
       dismissToInventory();
     }, "Failed to save item.");
@@ -284,17 +321,20 @@ const ItemFormBody = ({
   const patchBoughtAcquisition = (
     patch: Partial<Omit<BoughtAcquisition, "kind">>,
   ) => {
-    setAcquisition((prev) => (prev.kind === "bought" ? { ...prev, ...patch } : prev));
+    setAcquisition((prev) =>
+      prev.kind === "bought" ? { ...prev, ...patch } : prev,
+    );
   };
 
-  const valueSummary = draft.valueText.trim().length > 0 ? `${draft.valueText.trim()} ${draft.valueCurrency}` : "Add";
-  const acquisitionSummary = ACQUISITION_OPTIONS.find((option) => option.id === acquisition.kind)?.label ?? "None";
+  const valueSummary = formatValueSummary(draft.valueText, draft.valueCurrency);
+  const acquisitionSummary =
+    ACQUISITION_OPTIONS.find((option) => option.id === acquisition.kind)
+      ?.label ?? "None";
   const toggle = (section: SectionId) =>
     setExpanded((prev) => (prev === section ? null : section));
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader title="New item" />
+    <View style={{ flex: 1 }}>
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
         bottomOffset={FORM_FOOTER_OFFSET}
@@ -327,21 +367,12 @@ const ItemFormBody = ({
 
         <View style={{ gap: spacing.xs }}>
           <SectionLabel label="Container" />
-          {containerList.length === 0 ? (
-            <ThemedText variant="subhead">No containers</ThemedText>
-          ) : (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-              {containerList.map((container) => (
-                <BadgeChip
-                  key={`item-container-${container.storage_location_id}`}
-                  label={container.name}
-                  onPress={() => setSelectedContainerId(container.storage_location_id)}
-                  selected={containerId === container.storage_location_id}
-                  testID={`item-container-${container.storage_location_id}`}
-                />
-              ))}
-            </View>
-          )}
+          <ContainerChipPicker
+            containers={containerList}
+            selectedId={containerId}
+            onSelect={setSelectedContainerId}
+            testIdPrefix="item-container"
+          />
         </View>
 
         <View style={{ gap: spacing.xs }}>
@@ -370,7 +401,9 @@ const ItemFormBody = ({
                   amountText={draft.valueText}
                   onChangeAmountText={(valueText) => patchDraft({ valueText })}
                   currency={draft.valueCurrency}
-                  onChangeCurrency={(valueCurrency) => patchDraft({ valueCurrency })}
+                  onChangeCurrency={(valueCurrency) =>
+                    patchDraft({ valueCurrency })
+                  }
                   placeholder="Value"
                   testIdPrefix="item-value"
                 />
@@ -444,7 +477,11 @@ const ItemFormBody = ({
           title="Create"
           onPress={submit}
           loading={action.submitting}
-          disabled={action.submitting || draft.name.trim().length === 0 || containerId === null}
+          disabled={
+            action.submitting ||
+            draft.name.trim().length === 0 ||
+            containerId === null
+          }
           testID="create-item-button"
           fullWidth
         />

@@ -1,7 +1,7 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
+  CardActionRow,
   CardDivider,
   DisclosureCard,
   SectionLabel,
@@ -9,7 +9,12 @@ import {
 import FormFooter from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import RowActionPill from "@/components/Basic/RowActionPill";
+import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
+import {
+  ContainerChipPicker,
+  resolveSelectedContainerId,
+} from "@/components/ContainerChipPicker";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { quickAddTemplateToContainer } from "@/db/repositories";
@@ -24,8 +29,8 @@ import { filterItemTemplates, findTemplateByName } from "@/utils/itemTemplates";
 import { dismissToInventory } from "@/utils/navigation";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
-import { Fragment, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Fragment, ReactNode, useState } from "react";
+import { ScrollView, View } from "react-native";
 
 const AddFromLibrary = () => {
   const character = useSelectedCharacter();
@@ -56,30 +61,27 @@ const AddFromLibraryBody = ({
   const containerList = useCharacterContainers(characterId).data;
   const characterQuery = useCharacter(characterId);
   const weightTracking =
-    characterQuery.status === "ready" ? characterQuery.data.weight_tracking : true;
+    characterQuery.status === "ready"
+      ? characterQuery.data.weight_tracking
+      : true;
 
   const [query, setQuery] = useState("");
   const [selectedContainerId, setSelectedContainerId] = useState<number | null>(
     storageId ?? null,
   );
-  const [addedCounts, setAddedCounts] = useState<Record<number, number>>({});
-  const [status, setStatus] = useState<string | null>(null);
+  const [quickAddState, setQuickAddState] = useState<{
+    counts: Record<number, number>;
+    status: string | null;
+  }>({ counts: {}, status: null });
   const action = useAsyncAction();
 
-  const fallbackContainer =
-    containerList.find((entry) => entry.carrying) ?? containerList[0];
-  const validSelectedContainerId =
-    selectedContainerId !== null &&
-    containerList.some(
-      (entry) => entry.storage_location_id === selectedContainerId,
-    )
-      ? selectedContainerId
-      : null;
-  const containerId =
-    validSelectedContainerId ?? fallbackContainer?.storage_location_id ?? null;
+  const containerId = resolveSelectedContainerId(
+    containerList,
+    selectedContainerId,
+  );
 
   const busy = action.submitting;
-  const totalAdded = Object.values(addedCounts).reduce(
+  const totalAdded = Object.values(quickAddState.counts).reduce(
     (total, count) => total + count,
     0,
   );
@@ -99,13 +101,6 @@ const AddFromLibraryBody = ({
         storageId: storageParam,
         initialName: trimmedQuery.length > 0 ? trimmedQuery : undefined,
       },
-    });
-  };
-
-  const createWithName = (name: string) => {
-    router.push({
-      pathname: "/CreateItemForm",
-      params: { initialName: name, storageId: storageParam },
     });
   };
 
@@ -129,34 +124,34 @@ const AddFromLibraryBody = ({
         templateId: template.template_id,
         characterId,
         storageLocationId: containerId,
-        weightTracking,
       });
-      setAddedCounts((prev) => ({
-        ...prev,
-        [template.template_id]: (prev[template.template_id] ?? 0) + 1,
-      }));
-      setStatus(
-        result.stacked
+      setQuickAddState((prev) => ({
+        counts: {
+          ...prev.counts,
+          [template.template_id]: (prev.counts[template.template_id] ?? 0) + 1,
+        },
+        status: result.stacked
           ? `Added ${template.name} (+1)`
           : `Added ${template.name}`,
-      );
+      }));
     }, "Failed to add item.");
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <AppHeader
-        title="Add item"
-        rightAction={
-          <Button
-            title="Custom"
-            variant="secondary"
-            size="sm"
-            testID="add-custom-item-button"
-            onPress={openCustom}
-          />
-        }
+  let content: ReactNode;
+
+  if (templates.error !== undefined) {
+    content = (
+      <ScreenState
+        kind="message"
+        message="Failed to load templates"
+        actionLabel="Back"
+        onAction={() => router.back()}
       />
+    );
+  } else if (!templates.isReady) {
+    content = <ScreenState kind="loading" />;
+  } else {
+    content = (
       <ScrollView
         style={{ flex: 1 }}
         contentInsetAdjustmentBehavior="automatic"
@@ -176,29 +171,16 @@ const AddFromLibraryBody = ({
         {containerList.length > 0 ? (
           <View style={{ gap: theme.spacing.xs }}>
             <SectionLabel label="Container" />
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: theme.spacing.xs,
-              }}
-            >
-              {containerList.map((container) => (
-                <BadgeChip
-                  key={`library-dest-container-${container.storage_location_id}`}
-                  label={container.name}
-                  onPress={() =>
-                    setSelectedContainerId(container.storage_location_id)
-                  }
-                  selected={containerId === container.storage_location_id}
-                  testID={`library-dest-container-${container.storage_location_id}`}
-                />
-              ))}
-            </View>
+            <ContainerChipPicker
+              containers={containerList}
+              selectedId={containerId}
+              onSelect={setSelectedContainerId}
+              testIdPrefix="library-container-chip"
+            />
           </View>
         ) : null}
 
-        {templates.isReady && templates.data.length === 0 ? (
+        {templates.data.length === 0 ? (
           <View style={{ gap: theme.spacing.sm }}>
             <ThemedText variant="subhead">No templates</ThemedText>
             <Button
@@ -212,60 +194,45 @@ const AddFromLibraryBody = ({
           <DisclosureCard>
             {showCreateRow ? (
               <>
-                <Pressable
-                  accessibilityRole="button"
-                  testID="library-create-query-row"
-                  onPress={() => createWithName(trimmedQuery)}
-                  style={({ pressed }) => ({
-                    minHeight: theme.layout.touchMin,
-                    justifyContent: "center",
-                    paddingHorizontal: theme.spacing.md,
-                    paddingVertical: theme.spacing.sm,
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
-                >
-                  <ThemedText
-                    variant="body"
-                    style={{
-                      color: theme.colors.accent,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {`+ Create "${trimmedQuery}"`}
-                  </ThemedText>
-                </Pressable>
+                <CardActionRow
+                  label={`+ Create "${trimmedQuery}"`}
+                  tone="accent"
+                  onPress={openCustom}
+                  testID="library-create-named-button"
+                />
                 {filteredTemplates.length > 0 ? <CardDivider /> : null}
               </>
             ) : null}
-            {filteredTemplates.map((template, index) => (
-              <Fragment key={template.template_id}>
-                {index > 0 ? <CardDivider /> : null}
-                <LibraryTemplateRow
-                  template={template}
-                  showWeight={weightTracking}
-                  testID={`library-pick-template-${template.template_id}`}
-                  onPress={() => openTemplate(template)}
-                  trailing={
-                    <RowActionPill
-                      label={
-                        (addedCounts[template.template_id] ?? 0) > 0
-                          ? `+${addedCounts[template.template_id]}`
-                          : "+"
-                      }
-                      tabularNums
-                      disabled={busy || containerId === null}
-                      accessibilityLabel={
-                        (addedCounts[template.template_id] ?? 0) > 0
-                          ? `Quick add ${template.name}, ${addedCounts[template.template_id]} added`
-                          : `Quick add ${template.name}`
-                      }
-                      testID={`library-quick-add-${template.template_id}`}
-                      onPress={() => handleQuickAdd(template)}
-                    />
-                  }
-                />
-              </Fragment>
-            ))}
+            {filteredTemplates.map((template, index) => {
+              const addedCount =
+                quickAddState.counts[template.template_id] ?? 0;
+
+              return (
+                <Fragment key={template.template_id}>
+                  {index > 0 ? <CardDivider /> : null}
+                  <LibraryTemplateRow
+                    template={template}
+                    showWeight={weightTracking}
+                    testID={`library-pick-template-${template.template_id}`}
+                    onPress={() => openTemplate(template)}
+                    trailing={
+                      <RowActionPill
+                        label={addedCount > 0 ? `+${addedCount}` : "+"}
+                        tabularNums
+                        disabled={busy || containerId === null}
+                        accessibilityLabel={
+                          addedCount > 0
+                            ? `Quick add ${template.name}, ${addedCount} added`
+                            : `Quick add ${template.name}`
+                        }
+                        testID={`library-quick-add-${template.template_id}`}
+                        onPress={() => handleQuickAdd(template)}
+                      />
+                    }
+                  />
+                </Fragment>
+              );
+            })}
           </DisclosureCard>
         ) : null}
 
@@ -275,11 +242,29 @@ const AddFromLibraryBody = ({
           </ThemedText>
         ) : null}
       </ScrollView>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <AppHeader
+        title="Add item"
+        rightAction={
+          <Button
+            title="Custom"
+            variant="secondary"
+            size="sm"
+            testID="add-custom-item-button"
+            onPress={openCustom}
+          />
+        }
+      />
+      {content}
       {totalAdded > 0 ? (
         <FormFooter>
           <View style={{ gap: theme.spacing.sm }}>
-            {status !== null ? (
-              <ThemedText variant="caption">{status}</ThemedText>
+            {quickAddState.status !== null ? (
+              <ThemedText variant="caption">{quickAddState.status}</ThemedText>
             ) : null}
             <Button
               title="Done"

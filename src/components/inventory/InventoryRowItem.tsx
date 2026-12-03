@@ -18,7 +18,6 @@ interface InventoryRowItemProps {
   sort: InventorySortState | null;
   scope: InventoryViewScope;
   tagsByItemId: ReadonlyMap<number, Tag[]>;
-  hasTemplates: boolean;
   dispatch: Dispatch<InventoryUiAction>;
 }
 
@@ -27,7 +26,6 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
   sort,
   scope,
   tagsByItemId,
-  hasTemplates,
   dispatch,
 }) => {
   switch (row.type) {
@@ -37,7 +35,6 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
           itemCount={row.itemCount}
           valueCopper={row.valueCopper}
           sort={sort}
-          hasTemplates={hasTemplates}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
         />
       );
@@ -50,7 +47,6 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
           valueCopper={row.valueCopper}
           isCollapsed={row.isCollapsed}
           sort={sort}
-          hasTemplates={hasTemplates}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
           onToggleCollapse={() =>
             dispatch({

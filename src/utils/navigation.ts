@@ -1,4 +1,20 @@
+import type { AppDatabase } from "@/db/DatabaseProvider";
+import { hasItemTemplates } from "@/db/repositories";
 import { router } from "expo-router";
+
+/**
+ * Opens the library picker when templates exist, otherwise the plain item form.
+ * Reads the database directly so callers never need to pass a `hasTemplates`
+ * prop down shared inventory components.
+ */
+export const openAddItemFlow = (db: AppDatabase, storageId?: number): void => {
+  const pathname = hasItemTemplates(db) ? "/AddFromLibrary" : "/CreateItemForm";
+  if (storageId !== undefined) {
+    router.push({ pathname, params: { storageId } });
+    return;
+  }
+  router.push(pathname);
+};
 
 /**
  * Leaves a pushed screen and returns to the previous route, or falls back to

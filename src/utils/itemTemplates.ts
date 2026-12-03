@@ -1,5 +1,10 @@
+import type { Rarity } from "@/constants/databaseTypes";
+import type { ItemTemplateInput } from "@/db/repositories/itemTemplates";
 import type { ItemTemplate, Tag } from "@/db/schema";
+import type { CoinDenomination } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
+import type { NonNegativeNumber } from "@/utils/numbers";
+import { parseOptionalNonNegative } from "@/utils/numbers";
 
 const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base" });
 
@@ -113,4 +118,143 @@ export const formatTemplateMetadata = (
   }
 
   return parts.join(" · ");
+};
+
+export const formatValueSummary = (
+  valueText: string,
+  currency: CoinDenomination,
+): string =>
+  valueText.trim().length > 0 ? `${valueText.trim()} ${currency}` : "Add";
+
+/** Case-insensitive, order-independent comparison of normalized tag names. */
+export const sameTagNames = (
+  a: readonly string[],
+  b: readonly string[],
+): boolean => {
+  const left = normalizeTemplateTagNames(a)
+    .map((name) => name.toLowerCase())
+    .sort();
+  const right = normalizeTemplateTagNames(b)
+    .map((name) => name.toLowerCase())
+    .sort();
+
+  return (
+    left.length === right.length &&
+    left.every((name, index) => name === right[index])
+  );
+};
+
+export interface TemplateDraft {
+  name: string;
+  description: string;
+  weightText: string;
+  rarity: Rarity;
+  valueText: string;
+  valueCurrency: CoinDenomination;
+  tagNames: string[];
+}
+
+export const createTemplateDraft = (
+  template: ItemTemplate | null,
+): TemplateDraft =>
+  template === null
+    ? {
+        name: "",
+        description: "",
+        weightText: "1",
+        rarity: "Common",
+        valueText: "",
+        valueCurrency: "gp",
+        tagNames: [],
+      }
+    : {
+        name: template.name,
+        description: template.description ?? "",
+        weightText: String(template.weight),
+        rarity: template.rarity,
+        valueText: template.value === null ? "" : String(template.value),
+        valueCurrency: template.value_currency ?? "gp",
+        tagNames: normalizeTemplateTagNames(template.default_tags),
+      };
+
+const normalizeDraftDescription = (description: string): string | null => {
+  const trimmed = description.trim();
+  return trimmed.length > 0 ? trimmed : null;
+};
+
+export const parseTemplateDraft = (
+  draft: TemplateDraft,
+): { ok: true; value: ItemTemplateInput } | { ok: false; error: string } => {
+  const name = draft.name.trim();
+  if (name.length === 0) {
+    return { ok: false, error: "Enter a template name." };
+  }
+
+  const weight = parseOptionalNonNegative(draft.weightText);
+  if (weight === null) {
+    return { ok: false, error: "Weight must be zero or more." };
+  }
+
+  const value = parseOptionalNonNegative(draft.valueText);
+  if (value === null && draft.valueText.trim().length > 0) {
+    return { ok: false, error: "Value must be zero or more." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      name,
+      description: normalizeDraftDescription(draft.description),
+      weight,
+      rarity: draft.rarity,
+      value,
+      value_currency: value === null ? null : draft.valueCurrency,
+      default_tags: normalizeTemplateTagNames(draft.tagNames),
+    },
+  };
+};
+
+export const templateMatchesDraft = (
+  template: ItemTemplate | undefined,
+  draft: {
+    name: string;
+    description: string;
+    weight: NonNegativeNumber | null;
+    rarity: Rarity;
+    value: NonNegativeNumber | null;
+    valueCurrency: CoinDenomination;
+    tagNames: readonly string[];
+  },
+  options?: { compareWeight?: boolean },
+): boolean => {
+  if (template === undefined) {
+    return false;
+  }
+  if (template.name.trim() !== draft.name.trim()) {
+    return false;
+  }
+  if ((template.description?.trim() ?? "") !== draft.description.trim()) {
+    return false;
+  }
+  if (template.rarity !== draft.rarity) {
+    return false;
+  }
+  if (template.value !== draft.value) {
+    return false;
+  }
+  const templateCurrency =
+    template.value === null ? null : template.value_currency;
+  const draftCurrency = draft.value === null ? null : draft.valueCurrency;
+  if (templateCurrency !== draftCurrency) {
+    return false;
+  }
+  if (!sameTagNames(template.default_tags, draft.tagNames)) {
+    return false;
+  }
+  if (options?.compareWeight !== false) {
+    if (draft.weight === null || template.weight !== draft.weight) {
+      return false;
+    }
+  }
+  return true;
 };

@@ -12,7 +12,14 @@ export type ExpandedSection =
   "container" | "tags" | "value" | "rarity" | "remove" | null;
 
 export type ActionKind =
-  "save" | "move" | "split" | "use" | "remove" | "transfer" | "delete";
+  | "save"
+  | "saveTemplate"
+  | "move"
+  | "split"
+  | "use"
+  | "remove"
+  | "transfer"
+  | "delete";
 
 /**
  * Quantity is either mirroring the live item row or holding an unsaved edit.

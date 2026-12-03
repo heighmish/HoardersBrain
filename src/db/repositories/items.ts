@@ -6,6 +6,7 @@ import {
   itemTagsTable,
   LedgerEventType,
   storageLocationsTable,
+  tagsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
 import { upsertItemTemplateInTx } from "./itemTemplates";
@@ -32,7 +33,7 @@ import {
   toCoinPurse,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Pick<
   Item,
@@ -180,22 +181,47 @@ export const createItem = async (
   values: ItemCreateInput,
   tagIds?: readonly number[],
   acquisition?: ItemAcquisition,
-  options?: { saveToLibraryTagNames?: readonly string[] },
+  options?: {
+    saveToLibrary?: boolean;
+    templateWeight?: NonNegativeNumber;
+  },
 ): Promise<Item> =>
   db.transaction((tx) => {
     const created = tx.insert(itemsTable).values(values).returning().get();
     if (tagIds !== undefined && tagIds.length > 0) {
       setItemTagsInTransaction(tx, created.item_id, tagIds);
     }
-    if (options?.saveToLibraryTagNames !== undefined) {
+    if (options?.saveToLibrary === true) {
+      const nameByTagId = new Map(
+        (tagIds !== undefined && tagIds.length > 0
+          ? tx
+              .select({ tag_id: tagsTable.tag_id, name: tagsTable.name })
+              .from(tagsTable)
+              .where(
+                and(
+                  inArray(tagsTable.tag_id, [...tagIds]),
+                  isNull(tagsTable.deleted_at),
+                ),
+              )
+              .all()
+          : []
+        ).map((row) => [row.tag_id, row.name] as const),
+      );
+      const tagNames = Array.from(
+        new Set(
+          (tagIds ?? [])
+            .map((tagId) => nameByTagId.get(tagId))
+            .filter((name): name is string => name !== undefined),
+        ),
+      );
       upsertItemTemplateInTx(tx, {
         name: values.name,
         description: values.description ?? null,
-        weight: values.weight,
+        weight: options.templateWeight ?? values.weight,
         rarity: values.rarity ?? "Common",
         value: values.value,
         value_currency: values.value_currency ?? null,
-        default_tags: options.saveToLibraryTagNames,
+        default_tags: tagNames,
       });
     }
 

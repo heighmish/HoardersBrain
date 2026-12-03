@@ -1,10 +1,12 @@
 import ThemedText from "@/components/Basic/ThemedText";
+import { useDatabase } from "@/db/DatabaseProvider";
 import { Item, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatCopperInDenomination } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
+import { openAddItemFlow } from "@/utils/navigation";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -18,7 +20,6 @@ export interface StorageContainerHeaderProps {
   valueCopper: number;
   isCollapsed: boolean;
   sort: InventorySortState | null;
-  hasTemplates?: boolean;
   onToggleSort: (key: InventorySortKey) => void;
   onToggleCollapse: () => void;
 }
@@ -30,11 +31,11 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   valueCopper,
   isCollapsed,
   sort,
-  hasTemplates = false,
   onToggleSort,
   onToggleCollapse,
 }) => {
   const theme = useTheme();
+  const db = useDatabase();
   const { prefs } = useInventoryDisplay();
 
   const metaParts: string[] = [];
@@ -75,10 +76,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             testID={`container-add-item-${storage.storage_location_id}`}
             hitSlop={8}
             onPress={() => {
-              router.push({
-                pathname: hasTemplates ? "/AddFromLibrary" : "/CreateItemForm",
-                params: { storageId: storage.storage_location_id },
-              });
+              openAddItemFlow(db, storage.storage_location_id);
             }}
             style={({ pressed }) => ({
               flexDirection: "row",
@@ -192,7 +190,6 @@ export interface StorageAllItemsHeaderProps {
   itemCount: number;
   valueCopper: number;
   sort: InventorySortState | null;
-  hasTemplates?: boolean;
   onToggleSort: (key: InventorySortKey) => void;
 }
 
@@ -201,10 +198,10 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   itemCount,
   valueCopper,
   sort,
-  hasTemplates = false,
   onToggleSort,
 }) => {
   const theme = useTheme();
+  const db = useDatabase();
   const { prefs } = useInventoryDisplay();
   const isStandaloneCard = itemCount === 0;
 
@@ -265,7 +262,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
             testID="all-items-add-item"
             hitSlop={8}
             onPress={() => {
-              router.push(hasTemplates ? "/AddFromLibrary" : "/CreateItemForm");
+              openAddItemFlow(db);
             }}
             style={({ pressed }) => ({
               flexDirection: "row",
