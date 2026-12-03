@@ -14,7 +14,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { Dispatch } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 const FAB_SIZE = SEARCH_PILL_MIN_HEIGHT;
 
@@ -136,22 +136,32 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
           onPress={() => {
             router.push("/CreateItemForm");
           }}
-          style={({ pressed }) => ({
+          style={{
             width: FAB_SIZE,
             height: FAB_SIZE,
             borderRadius: theme.radius.full,
-            backgroundColor: theme.colors.accent,
-            alignItems: "center",
-            justifyContent: "center",
+            backgroundColor: theme.colors.background,
             boxShadow: theme.shadows.raised,
-            opacity: pressed ? theme.opacity.pressed : 1,
-          })}
+          }}
         >
-          <AntDesign
-            name="plus"
-            size={theme.layout.icon.lg}
-            color={theme.colors.accentText}
-          />
+          {({ pressed }) => (
+            <View
+              style={{
+                flex: 1,
+                borderRadius: theme.radius.full,
+                backgroundColor: theme.colors.accent,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? theme.opacity.pressed : 1,
+              }}
+            >
+              <AntDesign
+                name="plus"
+                size={theme.layout.icon.lg}
+                color={theme.colors.accentText}
+              />
+            </View>
+          )}
         </Pressable>
       }
     />

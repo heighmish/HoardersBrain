@@ -1,7 +1,7 @@
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 
 const COMPACT_MAX_WIDTH = 160; // Keeps a long tag name from crowding search text
 
@@ -45,37 +45,50 @@ const Chip: React.FC<ChipProps> = ({
       hitSlop={8}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.xs,
+      style={{
         maxWidth: compact ? COMPACT_MAX_WIDTH : undefined,
-        backgroundColor: active ? theme.colors.accent : theme.colors.surface,
-        borderColor: active ? theme.colors.accent : theme.colors.border,
-        // Removable pills are accent-filled, so a border would only add size.
-        borderWidth: removable ? 0 : 1,
+        // Keep an opaque backing under pressed opacity so scrolling list
+        // content behind floating chips never bleeds through during a tap.
+        backgroundColor: theme.colors.background,
         borderRadius: theme.radius.full,
-        paddingHorizontal: removable ? theme.spacing.sm : theme.spacing.md,
-        // 2 is off-grid: a compact active chip must not grow the search pill.
-        paddingVertical: compact ? 2 : theme.spacing.xs,
         boxShadow: elevated ? theme.shadows.card : undefined,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      }}
     >
-      <ThemedText
-        variant="caption"
-        numberOfLines={compact ? 1 : undefined}
-        style={{
-          color: active ? theme.colors.accentText : theme.colors.text,
-          fontWeight: "600",
-          flexShrink: 1,
-        }}
-      >
-        {label}
-      </ThemedText>
-      {removable ? (
-        <AntDesign name="close" size={10} color={theme.colors.accentText} />
-      ) : null}
+      {({ pressed }) => (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.spacing.xs,
+            backgroundColor: active
+              ? theme.colors.accent
+              : theme.colors.surface,
+            borderColor: active ? theme.colors.accent : theme.colors.border,
+            // Removable pills are accent-filled, so a border would only add size.
+            borderWidth: removable ? 0 : 1,
+            borderRadius: theme.radius.full,
+            paddingHorizontal: removable ? theme.spacing.sm : theme.spacing.md,
+            // 2 is off-grid: a compact active chip must not grow the search pill.
+            paddingVertical: compact ? 2 : theme.spacing.xs,
+            opacity: pressed ? theme.opacity.pressed : 1,
+          }}
+        >
+          <ThemedText
+            variant="caption"
+            numberOfLines={compact ? 1 : undefined}
+            style={{
+              color: active ? theme.colors.accentText : theme.colors.text,
+              fontWeight: "600",
+              flexShrink: 1,
+            }}
+          >
+            {label}
+          </ThemedText>
+          {removable ? (
+            <AntDesign name="close" size={10} color={theme.colors.accentText} />
+          ) : null}
+        </View>
+      )}
     </Pressable>
   );
 };

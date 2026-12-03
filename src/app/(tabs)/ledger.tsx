@@ -235,32 +235,41 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                     animated: true,
                   });
                 }}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: theme.spacing.xs,
-                  paddingHorizontal: theme.spacing.md,
-                  minHeight: SEARCH_PILL_MIN_HEIGHT,
+                style={{
                   borderRadius: theme.radius.full,
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                  borderWidth: 1,
+                  backgroundColor: theme.colors.background,
                   boxShadow: theme.shadows.raised,
-                  opacity: pressed ? theme.opacity.pressed : 1,
-                })}
+                }}
                 testID="ledger-sort-toggle"
               >
-                <Ionicons
-                  name={sortOrder === "desc" ? "arrow-down" : "arrow-up"}
-                  size={14}
-                  color={theme.colors.accent}
-                />
-                <ThemedText
-                  variant="caption"
-                  style={{ color: theme.colors.accent, fontWeight: "600" }}
-                >
-                  {sortOrder === "desc" ? "Newest" : "Oldest"}
-                </ThemedText>
+                {({ pressed }) => (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: theme.spacing.xs,
+                      paddingHorizontal: theme.spacing.md,
+                      minHeight: SEARCH_PILL_MIN_HEIGHT,
+                      borderRadius: theme.radius.full,
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                      opacity: pressed ? theme.opacity.pressed : 1,
+                    }}
+                  >
+                    <Ionicons
+                      name={sortOrder === "desc" ? "arrow-down" : "arrow-up"}
+                      size={14}
+                      color={theme.colors.accent}
+                    />
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: theme.colors.accent, fontWeight: "600" }}
+                    >
+                      {sortOrder === "desc" ? "Newest" : "Oldest"}
+                    </ThemedText>
+                  </View>
+                )}
               </Pressable>
             }
           />
