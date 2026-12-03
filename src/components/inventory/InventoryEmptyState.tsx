@@ -1,16 +1,9 @@
-import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { View } from "react-native";
 
-interface InventoryEmptyStateProps {
-  onClearFilters: () => void;
-}
-
-const InventoryEmptyState: React.FC<InventoryEmptyStateProps> = ({
-  onClearFilters,
-}) => {
+const InventoryEmptyState: React.FC = () => {
   const theme = useTheme();
 
   return (
@@ -27,13 +20,6 @@ const InventoryEmptyState: React.FC<InventoryEmptyStateProps> = ({
         color={theme.colors.textMuted}
       />
       <ThemedText variant="subhead">No matching items</ThemedText>
-      <Button
-        title="Clear filters"
-        variant="secondary"
-        size="sm"
-        onPress={onClearFilters}
-        testID="inventory-clear-filters-button"
-      />
     </View>
   );
 };

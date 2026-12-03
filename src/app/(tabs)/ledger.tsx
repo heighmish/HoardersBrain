@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useIsFocused } from "expo-router";
 import React, { useDeferredValue, useRef, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import Button from "@/components/Basic/Button";
 import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
 import FloatingSearchDock, {
+  DockActionButton,
   SEARCH_PILL_MIN_HEIGHT,
 } from "@/components/FloatingSearchDock";
 import LedgerRowItem, {
@@ -54,6 +55,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const listRef = useRef<FlatList<LedgerRow>>(null);
   const deferredQuery = useDeferredValue(query);
+
+  const scrollToTop = (animated = false) => {
+    listRef.current?.scrollToOffset({ offset: 0, animated });
+  };
+
+  const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    scrollToTop(false);
+  };
 
   const ledger = useCharacterLedger(character.id, {
     query: deferredQuery,
@@ -187,13 +197,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                     <ThemedText variant="subhead">
                       No matching entries
                     </ThemedText>
-                    <Button
-                      title="Clear search"
-                      variant="secondary"
-                      size="sm"
-                      onPress={() => setQuery("")}
-                      testID="ledger-clear-search-button"
-                    />
                   </>
                 ) : (
                   <ThemedText variant="subhead">No activity yet</ThemedText>
@@ -208,14 +211,13 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             onHeightChange={setDockHeight}
             placeholder="Search ledger"
             value={query}
-            onChangeText={setQuery}
+            onChangeText={handleQueryChange}
             searchTestID="ledger-search-input"
             showClear={query.length > 0}
             clearTestID="ledger-search-clear"
-            onClear={() => setQuery("")}
+            onClear={() => handleQueryChange("")}
             trailingSlot={
-              <Pressable
-                accessibilityRole="button"
+              <DockActionButton
                 accessibilityLabel={
                   sortOrder === "desc"
                     ? "Sort oldest first"
@@ -223,25 +225,19 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 }
                 onPress={() => {
                   setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"));
-                  listRef.current?.scrollToOffset({
-                    offset: 0,
-                    animated: true,
-                  });
+                  scrollToTop(true);
                 }}
-                style={({ pressed }) => ({
+                testID="ledger-sort-toggle"
+                style={{
                   flexDirection: "row",
                   alignItems: "center",
                   gap: theme.spacing.xs,
                   paddingHorizontal: theme.spacing.md,
                   minHeight: SEARCH_PILL_MIN_HEIGHT,
-                  borderRadius: theme.radius.full,
                   backgroundColor: theme.colors.surface,
                   borderColor: theme.colors.border,
                   borderWidth: 1,
-                  boxShadow: theme.shadows.raised,
-                  opacity: pressed ? theme.opacity.pressed : 1,
-                })}
-                testID="ledger-sort-toggle"
+                }}
               >
                 <Ionicons
                   name={sortOrder === "desc" ? "arrow-down" : "arrow-up"}
@@ -254,7 +250,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 >
                   {sortOrder === "desc" ? "Newest" : "Oldest"}
                 </ThemedText>
-              </Pressable>
+              </DockActionButton>
             }
           />
         </>

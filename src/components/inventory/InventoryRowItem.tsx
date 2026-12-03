@@ -6,14 +6,17 @@ import {
 } from "@/components/StorageContainer";
 import type { InventoryRow } from "@/components/inventory/types";
 import type { Tag } from "@/db/schema";
-import type { InventoryUiAction } from "@/hooks/useInventoryUiState";
+import type {
+  InventoryUiAction,
+  InventoryViewScope,
+} from "@/hooks/useInventoryUiState";
 import type { InventorySortState } from "@/utils/inventorySort";
 import type { Dispatch } from "react";
 
 interface InventoryRowItemProps {
   row: InventoryRow;
   sort: InventorySortState | null;
-  isSearching: boolean;
+  scope: InventoryViewScope;
   tagsByItemId: ReadonlyMap<number, Tag[]>;
   dispatch: Dispatch<InventoryUiAction>;
 }
@@ -21,7 +24,7 @@ interface InventoryRowItemProps {
 const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
   row,
   sort,
-  isSearching,
+  scope,
   tagsByItemId,
   dispatch,
 }) => {
@@ -43,12 +46,12 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
           effectiveWeight={row.effectiveWeight}
           valueCopper={row.valueCopper}
           isCollapsed={row.isCollapsed}
-          isSearching={isSearching}
           sort={sort}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
           onToggleCollapse={() =>
             dispatch({
               type: "TOGGLE_COLLAPSE",
+              scope,
               storageId: row.storage.storage_location_id,
               currentCollapsed: row.isCollapsed,
             })
@@ -69,10 +72,21 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
       return (
         <StorageContainerFooter
           storageId={row.storageId}
-          hiddenCount={row.hiddenCount}
-          isExpanded={row.isExpanded}
-          onToggleExpand={() =>
-            dispatch({ type: "TOGGLE_EXPAND", storageId: row.storageId })
+          nextPageCount={row.nextPageCount}
+          canCollapse={row.canCollapse}
+          onShowMore={() =>
+            dispatch({
+              type: "SHOW_MORE_CONTAINER",
+              scope,
+              storageId: row.storageId,
+            })
+          }
+          onShowFewer={() =>
+            dispatch({
+              type: "SHOW_FEWER_CONTAINER",
+              scope,
+              storageId: row.storageId,
+            })
           }
         />
       );

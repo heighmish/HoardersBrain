@@ -11,15 +11,12 @@ import React from "react";
 import { Pressable, View } from "react-native";
 import ItemComponent, { InventoryColumnHeaderRow } from "./ItemComponent";
 
-export const DEFAULT_VISIBLE_LIMIT = 5;
-
 export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
   effectiveWeight: number;
   valueCopper: number;
   isCollapsed: boolean;
-  isSearching: boolean;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
   onToggleCollapse: () => void;
@@ -31,7 +28,6 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   effectiveWeight,
   valueCopper,
   isCollapsed,
-  isSearching,
   sort,
   onToggleSort,
   onToggleCollapse,
@@ -135,14 +131,13 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
           accessibilityLabel={
             isCollapsed ? `Expand ${storage.name}` : `Collapse ${storage.name}`
           }
-          disabled={isSearching}
           onPress={onToggleCollapse}
           style={({ pressed }) => ({
             flex: 1,
             flexDirection: "row",
             alignItems: "center",
             gap: theme.spacing.sm,
-            opacity: !isSearching && pressed ? 0.7 : 1,
+            opacity: pressed ? theme.opacity.pressed : 1,
           })}
           testID={`container-collapse-${storage.storage_location_id}`}
         >
@@ -328,16 +323,18 @@ export const StorageContainerItemRow: React.FC<
 
 export interface StorageContainerFooterProps {
   storageId: number;
-  hiddenCount: number;
-  isExpanded: boolean;
-  onToggleExpand: () => void;
+  nextPageCount: number;
+  canCollapse: boolean;
+  onShowMore: () => void;
+  onShowFewer: () => void;
 }
 
 export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
   storageId,
-  hiddenCount,
-  isExpanded,
-  onToggleExpand,
+  nextPageCount,
+  canCollapse,
+  onShowMore,
+  onShowFewer,
 }) => {
   const theme = useTheme();
 
@@ -353,23 +350,61 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
         marginBottom: theme.spacing.sm,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          isExpanded ? "Show fewer items" : `Show ${hiddenCount} more items`
-        }
-        onPress={onToggleExpand}
-        style={({ pressed }) => ({
-          opacity: pressed ? 0.7 : 1,
-          alignSelf: "flex-start",
-          paddingTop: theme.spacing.sm,
-        })}
-        testID={`container-expand-${storageId}`}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: theme.spacing.md,
+          paddingTop: theme.spacing.xs,
+        }}
       >
-        <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
-          {isExpanded ? "Show fewer" : `Show ${hiddenCount} more`}
-        </ThemedText>
-      </Pressable>
+        {nextPageCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              nextPageCount === 1
+                ? "Show 1 more item"
+                : `Show ${nextPageCount} more items`
+            }
+            hitSlop={8}
+            onPress={onShowMore}
+            style={({ pressed }) => ({
+              paddingVertical: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+            testID={`container-expand-${storageId}`}
+          >
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent }}
+            >
+              {`Show ${nextPageCount} more`}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {canCollapse ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show fewer items"
+            hitSlop={8}
+            onPress={onShowFewer}
+            style={({ pressed }) => ({
+              paddingVertical: theme.spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            })}
+            testID={`container-show-fewer-${storageId}`}
+          >
+            <ThemedText
+              variant="subhead"
+              style={{ color: theme.colors.accent }}
+            >
+              Show fewer
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 };

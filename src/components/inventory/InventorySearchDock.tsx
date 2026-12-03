@@ -1,5 +1,8 @@
 import Chip from "@/components/Basic/Chip";
-import FloatingSearchDock from "@/components/FloatingSearchDock";
+import FloatingSearchDock, {
+  DockActionButton,
+  SEARCH_PILL_MIN_HEIGHT,
+} from "@/components/FloatingSearchDock";
 import type {
   ActiveTagChip,
   TagFilterChip,
@@ -12,9 +15,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { Dispatch } from "react";
-import { Pressable, ScrollView } from "react-native";
-
-const FAB_SIZE = 52;
+import { ScrollView } from "react-native";
 
 interface InventorySearchDockProps {
   enabled: boolean;
@@ -127,30 +128,26 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
         ) : null
       }
       trailingSlot={
-        <Pressable
-          accessibilityRole="button"
+        <DockActionButton
           accessibilityLabel="Add Item"
           testID="fab-add-item"
           onPress={() => {
             router.push("/CreateItemForm");
           }}
-          style={({ pressed }) => ({
-            width: FAB_SIZE,
-            height: FAB_SIZE,
-            borderRadius: theme.radius.full,
+          style={{
+            width: SEARCH_PILL_MIN_HEIGHT,
+            height: SEARCH_PILL_MIN_HEIGHT,
             backgroundColor: theme.colors.accent,
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: theme.shadows.raised,
-            opacity: pressed ? theme.opacity.pressed : 1,
-          })}
+          }}
         >
           <AntDesign
             name="plus"
             size={theme.layout.icon.lg}
             color={theme.colors.accentText}
           />
-        </Pressable>
+        </DockActionButton>
       }
     />
   );

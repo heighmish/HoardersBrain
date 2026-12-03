@@ -7,12 +7,24 @@ import { cycleInventorySort } from "@/utils/inventorySort";
 import type { Dispatch } from "react";
 import { useReducer } from "react";
 
+/** Container collapse and pagination are tracked separately per view mode. */
+export type InventoryViewScope = "browse" | "filter";
+
+export interface ContainerScopeState {
+  collapsed: Record<number, boolean>;
+  extraPages: Record<number, number>;
+}
+
+const EMPTY_SCOPE: ContainerScopeState = {
+  collapsed: {},
+  extraPages: {},
+};
+
 export interface InventoryUiState {
   query: string;
   focused: boolean;
   tagFilters: TagFilterToken[];
-  collapsed: Record<number, boolean>;
-  expanded: Record<number, boolean>;
+  containers: Record<InventoryViewScope, ContainerScopeState>;
   sort: InventorySortState | null;
 }
 
@@ -22,18 +34,47 @@ export type InventoryUiAction =
   | { type: "TOGGLE_TAG"; tag: TagFilterToken }
   | { type: "REMOVE_TAG"; tag: TagFilterToken }
   | { type: "CLEAR_ALL" }
-  | { type: "TOGGLE_COLLAPSE"; storageId: number; currentCollapsed: boolean }
-  | { type: "TOGGLE_EXPAND"; storageId: number }
+  | {
+      type: "TOGGLE_COLLAPSE";
+      scope: InventoryViewScope;
+      storageId: number;
+      currentCollapsed: boolean;
+    }
+  | {
+      type: "SHOW_MORE_CONTAINER";
+      scope: InventoryViewScope;
+      storageId: number;
+    }
+  | {
+      type: "SHOW_FEWER_CONTAINER";
+      scope: InventoryViewScope;
+      storageId: number;
+    }
   | { type: "TOGGLE_SORT"; key: InventorySortKey };
 
 const INITIAL_UI_STATE: InventoryUiState = {
   query: "",
   focused: false,
   tagFilters: [],
-  collapsed: {},
-  expanded: {},
+  containers: { browse: EMPTY_SCOPE, filter: EMPTY_SCOPE },
   sort: null,
 };
+
+const resetFilterScope = (
+  state: InventoryUiState,
+): Record<InventoryViewScope, ContainerScopeState> => ({
+  ...state.containers,
+  filter: EMPTY_SCOPE,
+});
+
+const updateContainerScope = (
+  state: InventoryUiState,
+  scope: InventoryViewScope,
+  patch: ContainerScopeState,
+): Record<InventoryViewScope, ContainerScopeState> => ({
+  ...state.containers,
+  [scope]: patch,
+});
 
 export const inventoryUiReducer = (
   state: InventoryUiState,
@@ -41,12 +82,17 @@ export const inventoryUiReducer = (
 ): InventoryUiState => {
   switch (action.type) {
     case "SET_QUERY":
-      return { ...state, query: action.query };
+      return {
+        ...state,
+        query: action.query,
+        containers: resetFilterScope(state),
+      };
     case "SET_FOCUSED":
       return { ...state, focused: action.focused };
     case "TOGGLE_TAG":
       return {
         ...state,
+        containers: resetFilterScope(state),
         tagFilters: state.tagFilters.includes(action.tag)
           ? state.tagFilters.filter((tag) => tag !== action.tag)
           : [...state.tagFilters, action.tag],
@@ -54,26 +100,55 @@ export const inventoryUiReducer = (
     case "REMOVE_TAG":
       return {
         ...state,
+        containers: resetFilterScope(state),
         tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
       };
     case "CLEAR_ALL":
-      return { ...state, query: "", tagFilters: [] };
-    case "TOGGLE_COLLAPSE":
       return {
         ...state,
-        collapsed: {
-          ...state.collapsed,
-          [action.storageId]: !action.currentCollapsed,
-        },
+        query: "",
+        tagFilters: [],
+        containers: resetFilterScope(state),
       };
-    case "TOGGLE_EXPAND":
+    case "TOGGLE_COLLAPSE": {
+      const scopeState = state.containers[action.scope];
       return {
         ...state,
-        expanded: {
-          ...state.expanded,
-          [action.storageId]: !state.expanded[action.storageId],
-        },
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          collapsed: {
+            ...scopeState.collapsed,
+            [action.storageId]: !action.currentCollapsed,
+          },
+        }),
       };
+    }
+    case "SHOW_MORE_CONTAINER": {
+      const scopeState = state.containers[action.scope];
+      return {
+        ...state,
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          extraPages: {
+            ...scopeState.extraPages,
+            [action.storageId]:
+              (scopeState.extraPages[action.storageId] ?? 0) + 1,
+          },
+        }),
+      };
+    }
+    case "SHOW_FEWER_CONTAINER": {
+      const scopeState = state.containers[action.scope];
+      const extraPages = { ...scopeState.extraPages };
+      delete extraPages[action.storageId];
+      return {
+        ...state,
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          extraPages,
+        }),
+      };
+    }
     case "TOGGLE_SORT":
       return { ...state, sort: cycleInventorySort(state.sort, action.key) };
   }
