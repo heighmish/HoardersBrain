@@ -7,6 +7,22 @@ export interface InventoryFilterCriteria {
   tagFilters: readonly TagFilterToken[];
 }
 
+const USABLE_TAG_TOKEN = "usable";
+// Same minimum as "common": 3-letter "usa" would match every usable item.
+const MIN_USABLE_QUERY_LENGTH = 4;
+
+const isItemUsable = (itemTags: readonly Tag[]): boolean =>
+  itemTags.some((tag) => tag.is_usable);
+
+// "Usable" is a synthetic boolean flag (tag.is_usable), not a tag name.
+const matchesUsableKeyword = (
+  normalizedQuery: string,
+  itemTags: readonly Tag[],
+): boolean =>
+  normalizedQuery.length >= MIN_USABLE_QUERY_LENGTH &&
+  USABLE_TAG_TOKEN.startsWith(normalizedQuery) &&
+  isItemUsable(itemTags);
+
 export const itemMatchesFilter = (
   item: Pick<Item, "name" | "description" | "rarity">,
   itemTags: readonly Tag[],
@@ -15,8 +31,8 @@ export const itemMatchesFilter = (
 ): boolean => {
   // AND semantics: every selected tag token must match the item.
   const matchesTagToken = (token: TagFilterToken): boolean => {
-    if (token === "usable") {
-      return itemTags.some((tag) => tag.is_usable);
+    if (token === USABLE_TAG_TOKEN) {
+      return isItemUsable(itemTags);
     }
     return itemTags.some(
       (tag) => tag.tag_id === token || tag.parent_tag_id === token,
@@ -44,11 +60,7 @@ export const itemMatchesFilter = (
   if (rarityMatch) {
     return true;
   }
-  if (
-    normalizedQuery.length >= 3 &&
-    "usable".startsWith(normalizedQuery) &&
-    itemTags.some((tag) => tag.is_usable)
-  ) {
+  if (matchesUsableKeyword(normalizedQuery, itemTags)) {
     return true;
   }
   if (item.description?.toLowerCase().includes(normalizedQuery)) {

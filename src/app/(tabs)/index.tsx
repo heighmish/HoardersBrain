@@ -20,7 +20,7 @@ import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { Stack, useIsFocused } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
-import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 
 const DEFAULT_DOCK_CLEARANCE = 96; // Initial bottom clearance before floating dock onLayout measures it
@@ -55,6 +55,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const {
     rows,
     effectiveSort,
+    scope,
     isFiltering,
     hasSearchInput,
     activeTagChips,
@@ -69,15 +70,9 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     tagsByItemId,
   });
 
-  const activeTagKey = activeTagChips.map((chip) => chip.token).join(",");
-  const didMountRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
+  useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [prefs.flatView, effectiveQuery, activeTagKey, effectiveSort]);
+  }, [prefs.flatView, effectiveQuery, ui.tagFilters]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -115,7 +110,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
           <InventoryRowItem
             row={row}
             sort={effectiveSort}
-            isSearching={isFiltering}
+            scope={scope}
             tagsByItemId={tagsByItemId}
             dispatch={dispatch}
           />

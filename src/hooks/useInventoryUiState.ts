@@ -7,17 +7,24 @@ import { cycleInventorySort } from "@/utils/inventorySort";
 import type { Dispatch } from "react";
 import { useReducer } from "react";
 
-export const DEFAULT_VISIBLE_LIMIT = 5;
-export const CONTAINER_PAGE_SIZE = 50;
+/** Container collapse and pagination are tracked separately per view mode. */
+export type InventoryViewScope = "browse" | "filter";
+
+export interface ContainerScopeState {
+  collapsed: Record<number, boolean>;
+  extraPages: Record<number, number>;
+}
+
+const EMPTY_SCOPE: ContainerScopeState = {
+  collapsed: {},
+  extraPages: {},
+};
 
 export interface InventoryUiState {
   query: string;
   focused: boolean;
   tagFilters: TagFilterToken[];
-  collapsed: Record<number, boolean>;
-  filterCollapsed: Record<number, boolean>;
-  visibleLimits: Record<number, number>;
-  filterVisibleLimits: Record<number, number>;
+  containers: Record<InventoryViewScope, ContainerScopeState>;
   sort: InventorySortState | null;
 }
 
@@ -29,24 +36,45 @@ export type InventoryUiAction =
   | { type: "CLEAR_ALL" }
   | {
       type: "TOGGLE_COLLAPSE";
+      scope: InventoryViewScope;
       storageId: number;
       currentCollapsed: boolean;
-      isFiltering: boolean;
     }
-  | { type: "SHOW_MORE_CONTAINER"; storageId: number; isFiltering: boolean }
-  | { type: "SHOW_FEWER_CONTAINER"; storageId: number; isFiltering: boolean }
+  | {
+      type: "SHOW_MORE_CONTAINER";
+      scope: InventoryViewScope;
+      storageId: number;
+    }
+  | {
+      type: "SHOW_FEWER_CONTAINER";
+      scope: InventoryViewScope;
+      storageId: number;
+    }
   | { type: "TOGGLE_SORT"; key: InventorySortKey };
 
 const INITIAL_UI_STATE: InventoryUiState = {
   query: "",
   focused: false,
   tagFilters: [],
-  collapsed: {},
-  filterCollapsed: {},
-  visibleLimits: {},
-  filterVisibleLimits: {},
+  containers: { browse: EMPTY_SCOPE, filter: EMPTY_SCOPE },
   sort: null,
 };
+
+const resetFilterScope = (
+  state: InventoryUiState,
+): Record<InventoryViewScope, ContainerScopeState> => ({
+  ...state.containers,
+  filter: EMPTY_SCOPE,
+});
+
+const updateContainerScope = (
+  state: InventoryUiState,
+  scope: InventoryViewScope,
+  patch: ContainerScopeState,
+): Record<InventoryViewScope, ContainerScopeState> => ({
+  ...state.containers,
+  [scope]: patch,
+});
 
 export const inventoryUiReducer = (
   state: InventoryUiState,
@@ -57,16 +85,14 @@ export const inventoryUiReducer = (
       return {
         ...state,
         query: action.query,
-        filterCollapsed: {},
-        filterVisibleLimits: {},
+        containers: resetFilterScope(state),
       };
     case "SET_FOCUSED":
       return { ...state, focused: action.focused };
     case "TOGGLE_TAG":
       return {
         ...state,
-        filterCollapsed: {},
-        filterVisibleLimits: {},
+        containers: resetFilterScope(state),
         tagFilters: state.tagFilters.includes(action.tag)
           ? state.tagFilters.filter((tag) => tag !== action.tag)
           : [...state.tagFilters, action.tag],
@@ -74,8 +100,7 @@ export const inventoryUiReducer = (
     case "REMOVE_TAG":
       return {
         ...state,
-        filterCollapsed: {},
-        filterVisibleLimits: {},
+        containers: resetFilterScope(state),
         tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
       };
     case "CLEAR_ALL":
@@ -83,56 +108,46 @@ export const inventoryUiReducer = (
         ...state,
         query: "",
         tagFilters: [],
-        filterCollapsed: {},
-        filterVisibleLimits: {},
+        containers: resetFilterScope(state),
       };
-    case "TOGGLE_COLLAPSE":
-      if (action.isFiltering) {
-        return {
-          ...state,
-          filterCollapsed: {
-            ...state.filterCollapsed,
+    case "TOGGLE_COLLAPSE": {
+      const scopeState = state.containers[action.scope];
+      return {
+        ...state,
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          collapsed: {
+            ...scopeState.collapsed,
             [action.storageId]: !action.currentCollapsed,
           },
-        };
-      }
+        }),
+      };
+    }
+    case "SHOW_MORE_CONTAINER": {
+      const scopeState = state.containers[action.scope];
       return {
         ...state,
-        collapsed: {
-          ...state.collapsed,
-          [action.storageId]: !action.currentCollapsed,
-        },
-      };
-    case "SHOW_MORE_CONTAINER":
-      if (action.isFiltering) {
-        return {
-          ...state,
-          filterVisibleLimits: {
-            ...state.filterVisibleLimits,
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          extraPages: {
+            ...scopeState.extraPages,
             [action.storageId]:
-              (state.filterVisibleLimits[action.storageId] ??
-                CONTAINER_PAGE_SIZE) + CONTAINER_PAGE_SIZE,
+              (scopeState.extraPages[action.storageId] ?? 0) + 1,
           },
-        };
-      }
+        }),
+      };
+    }
+    case "SHOW_FEWER_CONTAINER": {
+      const scopeState = state.containers[action.scope];
+      const extraPages = { ...scopeState.extraPages };
+      delete extraPages[action.storageId];
       return {
         ...state,
-        visibleLimits: {
-          ...state.visibleLimits,
-          [action.storageId]:
-            (state.visibleLimits[action.storageId] ?? DEFAULT_VISIBLE_LIMIT) +
-            CONTAINER_PAGE_SIZE,
-        },
+        containers: updateContainerScope(state, action.scope, {
+          ...scopeState,
+          extraPages,
+        }),
       };
-    case "SHOW_FEWER_CONTAINER": {
-      if (action.isFiltering) {
-        const filterVisibleLimits = { ...state.filterVisibleLimits };
-        delete filterVisibleLimits[action.storageId];
-        return { ...state, filterVisibleLimits };
-      }
-      const visibleLimits = { ...state.visibleLimits };
-      delete visibleLimits[action.storageId];
-      return { ...state, visibleLimits };
     }
     case "TOGGLE_SORT":
       return { ...state, sort: cycleInventorySort(state.sort, action.key) };

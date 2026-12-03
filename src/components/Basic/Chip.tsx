@@ -47,9 +47,12 @@ const Chip: React.FC<ChipProps> = ({
       testID={testID}
       style={{
         maxWidth: compact ? COMPACT_MAX_WIDTH : undefined,
-        // Keep an opaque backing under pressed opacity so scrolling list
-        // content behind floating chips never bleeds through during a tap.
-        backgroundColor: theme.colors.background,
+        // Keep an opaque backing under pressed opacity so whatever sits behind
+        // the chip never bleeds through during a tap: compact chips sit in the
+        // surface-colored search pill, floating chips over the screen canvas.
+        backgroundColor: compact
+          ? theme.colors.surface
+          : theme.colors.background,
         borderRadius: theme.radius.full,
         boxShadow: elevated ? theme.shadows.card : undefined,
       }}

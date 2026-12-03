@@ -9,17 +9,19 @@ import {
 } from "@/constants/inventoryColumns";
 import type { Item, Storage, Tag } from "@/db/schema";
 import type { LiveListResult } from "@/hooks/queryState";
-import {
-  CONTAINER_PAGE_SIZE,
-  DEFAULT_VISIBLE_LIMIT,
+import type {
+  InventoryUiState,
+  InventoryViewScope,
 } from "@/hooks/useInventoryUiState";
-import type { InventoryUiState } from "@/hooks/useInventoryUiState";
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
 import { sumItemCopperValue } from "@/utils/currency";
 import { itemMatchesFilter } from "@/utils/inventoryFilter";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type { InventorySortState } from "@/utils/inventorySort";
 import { sortInventoryItems } from "@/utils/inventorySort";
+
+const DEFAULT_VISIBLE_LIMIT = 5;
+const CONTAINER_PAGE_SIZE = 50;
 
 export interface InventoryViewInput {
   prefs: InventoryDisplayPrefs;
@@ -34,6 +36,7 @@ export interface InventoryViewInput {
 export interface InventoryViewModel {
   rows: InventoryRow[];
   effectiveSort: InventorySortState | null;
+  scope: InventoryViewScope;
   isFiltering: boolean;
   hasSearchInput: boolean;
   activeTagChips: ActiveTagChip[];
@@ -43,6 +46,7 @@ export interface InventoryViewModel {
 interface BuildRowsInput {
   prefs: InventoryDisplayPrefs;
   ui: InventoryUiState;
+  scope: InventoryViewScope;
   isFiltering: boolean;
   effectiveSort: InventorySortState | null;
   filteredItems: readonly Item[];
@@ -55,6 +59,7 @@ interface BuildRowsInput {
 const buildInventoryRows = ({
   prefs,
   ui,
+  scope,
   isFiltering,
   effectiveSort,
   filteredItems,
@@ -95,6 +100,8 @@ const buildInventoryRows = ({
     return rows;
   }
 
+  const scopeUi = ui.containers[scope];
+
   for (const storage of visibleContainers) {
     const storageId = storage.storage_location_id;
     const items = sortInventoryItems(
@@ -102,8 +109,8 @@ const buildInventoryRows = ({
       effectiveSort,
     );
     const isCollapsed = isFiltering
-      ? Boolean(ui.filterCollapsed[storageId])
-      : (ui.collapsed[storageId] ?? !storage.carrying);
+      ? Boolean(scopeUi.collapsed[storageId])
+      : (scopeUi.collapsed[storageId] ?? !storage.carrying);
 
     const contentsWeight = items.reduce(
       (sum, item) => sum + item.weight * item.quantity,
@@ -128,17 +135,13 @@ const buildInventoryRows = ({
     }
 
     const baseLimit = isFiltering ? CONTAINER_PAGE_SIZE : DEFAULT_VISIBLE_LIMIT;
-    const activeLimits = isFiltering
-      ? ui.filterVisibleLimits
-      : ui.visibleLimits;
-    const visibleLimit = Math.max(
-      baseLimit,
-      activeLimits[storageId] ?? baseLimit,
-    );
+    const extraPages = scopeUi.extraPages[storageId] ?? 0;
+    const visibleLimit = baseLimit + extraPages * CONTAINER_PAGE_SIZE;
     const visibleItems = items.slice(0, visibleLimit);
-    const remainingCount = Math.max(0, items.length - visibleItems.length);
-    const canCollapse = visibleLimit > baseLimit && items.length > baseLimit;
-    const hasFooter = remainingCount > 0 || canCollapse;
+    const remainingCount = items.length - visibleItems.length;
+    const nextPageCount = Math.min(CONTAINER_PAGE_SIZE, remainingCount);
+    const canCollapse = extraPages > 0 && items.length > baseLimit;
+    const hasFooter = nextPageCount > 0 || canCollapse;
 
     visibleItems.forEach((item, i) => {
       const isLastItem = i === visibleItems.length - 1;
@@ -156,8 +159,7 @@ const buildInventoryRows = ({
         key: `footer-${storageId}`,
         type: "container-footer",
         storageId,
-        remainingCount,
-        nextPageCount: Math.min(CONTAINER_PAGE_SIZE, remainingCount),
+        nextPageCount,
         canCollapse,
       });
     }
@@ -225,6 +227,7 @@ export const useInventoryView = ({
 
   const isFiltering =
     effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
+  const scope: InventoryViewScope = isFiltering ? "filter" : "browse";
   const hasSearchInput = ui.query.length > 0 || effectiveTagFilters.length > 0;
 
   const activeTagChips = buildActiveTagChips(effectiveTagFilters, tagById);
@@ -278,6 +281,7 @@ export const useInventoryView = ({
   const rows = buildInventoryRows({
     prefs,
     ui,
+    scope,
     isFiltering,
     effectiveSort,
     filteredItems,
@@ -290,6 +294,7 @@ export const useInventoryView = ({
   return {
     rows,
     effectiveSort,
+    scope,
     isFiltering,
     hasSearchInput,
     activeTagChips,

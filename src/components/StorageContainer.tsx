@@ -137,7 +137,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             flexDirection: "row",
             alignItems: "center",
             gap: theme.spacing.sm,
-            opacity: pressed ? 0.7 : 1,
+            opacity: pressed ? theme.opacity.pressed : 1,
           })}
           testID={`container-collapse-${storage.storage_location_id}`}
         >
@@ -323,7 +323,6 @@ export const StorageContainerItemRow: React.FC<
 
 export interface StorageContainerFooterProps {
   storageId: number;
-  remainingCount: number;
   nextPageCount: number;
   canCollapse: boolean;
   onShowMore: () => void;
@@ -332,7 +331,6 @@ export interface StorageContainerFooterProps {
 
 export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
   storageId,
-  remainingCount,
   nextPageCount,
   canCollapse,
   onShowMore,
@@ -362,7 +360,7 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
           paddingTop: theme.spacing.xs,
         }}
       >
-        {remainingCount > 0 ? (
+        {nextPageCount > 0 ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -374,7 +372,7 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
             onPress={onShowMore}
             style={({ pressed }) => ({
               paddingVertical: theme.spacing.xs,
-              opacity: pressed ? 0.7 : 1,
+              opacity: pressed ? theme.opacity.pressed : 1,
             })}
             testID={`container-expand-${storageId}`}
           >
@@ -394,7 +392,7 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
             onPress={onShowFewer}
             style={({ pressed }) => ({
               paddingVertical: theme.spacing.xs,
-              opacity: pressed ? 0.7 : 1,
+              opacity: pressed ? theme.opacity.pressed : 1,
             })}
             testID={`container-show-fewer-${storageId}`}
           >

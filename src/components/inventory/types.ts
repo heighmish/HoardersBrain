@@ -29,7 +29,6 @@ export type InventoryRow =
       key: string;
       type: "container-footer";
       storageId: number;
-      remainingCount: number;
       nextPageCount: number;
       canCollapse: boolean;
     };
