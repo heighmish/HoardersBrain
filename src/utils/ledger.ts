@@ -1,8 +1,12 @@
+import type { Item, Ledger } from "@/db/schema";
+
 // Ledger rows store `CURRENT_TIMESTAMP` (UTC, `YYYY-MM-DD HH:MM:SS`) by
 // default, so parsing must append the missing zone before `Date` reads it as
 // local time.
 
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+export const ITEM_USE_COALESCE_WINDOW_MS = 30 * 60 * 1000;
 
 export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
   if (timestamp === null || timestamp.length === 0) {
@@ -13,6 +17,62 @@ export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
     : timestamp;
   const parsed = new Date(normalized);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+export const formatItemUseMessage = (
+  itemName: string,
+  usedCount: number,
+): string =>
+  usedCount > 1 ? `Used ${itemName} x${usedCount}` : `Used ${itemName}`;
+
+export const canCoalesceItemUse = (
+  latest: Pick<
+    Ledger,
+    | "event_type"
+    | "item_id"
+    | "storage_location_id"
+    | "note"
+    | "quantity_delta"
+    | "message"
+    | "timestamp"
+  >,
+  item: Pick<Item, "item_id" | "storage_location_id" | "name">,
+  nowMs: number,
+): boolean => {
+  if (latest.event_type !== "item_used") {
+    return false;
+  }
+  if (latest.item_id !== item.item_id) {
+    return false;
+  }
+  if (latest.storage_location_id !== item.storage_location_id) {
+    return false;
+  }
+  if (latest.note !== null) {
+    return false;
+  }
+
+  const quantityDelta = latest.quantity_delta;
+  if (quantityDelta === null || quantityDelta >= 0) {
+    return false;
+  }
+
+  // Guard against retroactively rewriting the message when the item was
+  // renamed between uses without a ledger entry.
+  if (
+    latest.message !== formatItemUseMessage(item.name, Math.abs(quantityDelta))
+  ) {
+    return false;
+  }
+
+  const latestDate = parseLedgerTimestamp(latest.timestamp);
+  if (latestDate === null) {
+    return false;
+  }
+
+  // 1s tolerance covers CURRENT_TIMESTAMP second truncation and clock jitter.
+  const elapsedMs = nowMs - latestDate.getTime();
+  return elapsedMs >= -1000 && elapsedMs <= ITEM_USE_COALESCE_WINDOW_MS;
 };
 
 const startOfLocalDay = (date: Date): number =>

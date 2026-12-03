@@ -37,7 +37,7 @@ type LedgerAction =
   | { type: "LOAD_INITIAL_SUCCESS"; rows: Ledger[]; hasMore: boolean }
   | { type: "LOAD_MORE_START" }
   | { type: "APPEND_ROWS"; rows: Ledger[]; hasMore: boolean }
-  | { type: "PREPEND_ROWS"; rows: Ledger[] }
+  | { type: "SYNC_ROWS"; rows: Ledger[]; hasMore?: boolean }
   | { type: "LOAD_ERROR"; error: Error }
   | { type: "SYNC_ERROR"; error: Error };
 
@@ -72,10 +72,11 @@ const ledgerReducer = (
         isLoadingMore: false,
         error: undefined,
       };
-    case "PREPEND_ROWS":
+    case "SYNC_ROWS":
       return {
         ...state,
-        data: [...action.rows, ...state.data],
+        data: action.rows,
+        ...(action.hasMore === undefined ? {} : { hasMore: action.hasMore }),
         error: undefined,
       };
     case "LOAD_ERROR":
@@ -176,6 +177,18 @@ const excludeKnownRows = (existing: Ledger[], incoming: Ledger[]): Ledger[] => {
   return incoming.filter((row) => !knownIds.has(row.ledger_id));
 };
 
+// In-place coalescing (e.g. `Used Arrows x2`) mutates a row without changing
+// its id, so syncing must diff the fields the UI renders.
+const hasLedgerRowChanged = (prev: Ledger, next: Ledger): boolean =>
+  prev.timestamp !== next.timestamp ||
+  prev.message !== next.message ||
+  prev.quantity_delta !== next.quantity_delta ||
+  prev.copper_delta !== next.copper_delta ||
+  prev.note !== next.note ||
+  prev.event_type !== next.event_type ||
+  prev.storage_location_id !== next.storage_location_id ||
+  prev.item_id !== next.item_id;
+
 const queryFromCursor = (
   db: AppDatabase,
   baseFilter: SQL,
@@ -187,6 +200,32 @@ const queryFromCursor = (
   queryLedgerRows(
     db,
     requireSql(and(baseFilter, buildCursorCondition(cursor, direction))),
+    sortOrder,
+    limit,
+  );
+
+// Includes the cursor row itself so callers can detect in-place updates.
+const queryFromCursorInclusive = (
+  db: AppDatabase,
+  baseFilter: SQL,
+  cursor: LedgerCursor,
+  direction: "before" | "after",
+  sortOrder: LedgerSortOrder,
+  limit?: number,
+): Promise<Ledger[]> =>
+  queryLedgerRows(
+    db,
+    requireSql(
+      and(
+        baseFilter,
+        requireSql(
+          or(
+            buildCursorCondition(cursor, direction),
+            eq(ledgerTable.ledger_id, cursor.ledgerId),
+          ),
+        ),
+      ),
+    ),
     sortOrder,
     limit,
   );
@@ -223,6 +262,7 @@ export const useCharacterLedger = (
     createLedgerState,
   );
   const generationRef = useRef(0);
+  const syncSeqRef = useRef(0);
   const initialLoadedRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const rowsRef = useRef<Ledger[]>([]);
@@ -230,6 +270,7 @@ export const useCharacterLedger = (
 
   useEffect(() => {
     generationRef.current += 1;
+    syncSeqRef.current += 1;
     const generation = generationRef.current;
     initialLoadedRef.current = false;
     loadingMoreRef.current = false;
@@ -239,13 +280,19 @@ export const useCharacterLedger = (
     const baseFilter = buildBaseFilter(characterId, needle);
 
     const loadInitialPage = async (): Promise<void> => {
+      syncSeqRef.current += 1;
+      const syncSeq = syncSeqRef.current;
+
       const result = await queryLedgerRows(
         db,
         baseFilter,
         sortOrder,
         LEDGER_PAGE_SIZE + 1,
       );
-      if (generation !== generationRef.current) {
+      if (
+        generation !== generationRef.current ||
+        syncSeq !== syncSeqRef.current
+      ) {
         return;
       }
 
@@ -257,6 +304,9 @@ export const useCharacterLedger = (
     };
 
     const syncIncremental = async (): Promise<void> => {
+      syncSeqRef.current += 1;
+      const syncSeq = syncSeqRef.current;
+
       const current = rowsRef.current;
       if (!initialLoadedRef.current || current.length === 0) {
         await loadInitialPage();
@@ -268,23 +318,47 @@ export const useCharacterLedger = (
         if (head === undefined) {
           return;
         }
-        const result = await queryFromCursor(
+        const result = await queryFromCursorInclusive(
           db,
           baseFilter,
           { timestamp: head.timestamp, ledgerId: head.ledger_id },
           "after",
           "desc",
         );
-        if (generation !== generationRef.current) {
+        if (
+          generation !== generationRef.current ||
+          syncSeq !== syncSeqRef.current
+        ) {
           return;
         }
 
-        const fresh = excludeKnownRows(rowsRef.current, result);
-        if (fresh.length === 0) {
+        // Read after the await: `loadMore` may have appended rows meanwhile.
+        const latestRows = rowsRef.current;
+        const updatedHead = result.find(
+          (row) => row.ledger_id === head.ledger_id,
+        );
+        const fresh = excludeKnownRows(latestRows, result);
+        const headChanged =
+          updatedHead === undefined || hasLedgerRowChanged(head, updatedHead);
+        if (!headChanged && fresh.length === 0) {
           return;
         }
-        rowsRef.current = [...fresh, ...rowsRef.current];
-        dispatch({ type: "PREPEND_ROWS", rows: fresh });
+
+        const nextBase =
+          latestRows[0]?.ledger_id === head.ledger_id
+            ? updatedHead === undefined
+              ? latestRows.slice(1)
+              : [updatedHead, ...latestRows.slice(1)]
+            : latestRows;
+        const nextRows = [...fresh, ...nextBase];
+
+        if (nextRows.length === 0 && hasMoreRef.current) {
+          await loadInitialPage();
+          return;
+        }
+
+        rowsRef.current = nextRows;
+        dispatch({ type: "SYNC_ROWS", rows: nextRows });
         return;
       }
 
@@ -296,28 +370,50 @@ export const useCharacterLedger = (
       if (tail === undefined) {
         return;
       }
-      const result = await queryFromCursor(
+      const result = await queryFromCursorInclusive(
         db,
         baseFilter,
         { timestamp: tail.timestamp, ledgerId: tail.ledger_id },
         "after",
         "asc",
-        LEDGER_PAGE_SIZE + 1,
+        // 1 slot for the tail itself + a page of new rows + 1 for hasMore.
+        LEDGER_PAGE_SIZE + 2,
       );
-      if (generation !== generationRef.current) {
+      if (
+        generation !== generationRef.current ||
+        syncSeq !== syncSeqRef.current
+      ) {
         return;
       }
 
-      const { rows: fresh, hasMore } = paginateResult(rowsRef.current, result);
-      const prevHasMore = hasMoreRef.current;
-      hasMoreRef.current = hasMore;
-      if (fresh.length === 0 && hasMore === prevHasMore) {
+      const latestRows = rowsRef.current;
+      const updatedTail = result.find(
+        (row) => row.ledger_id === tail.ledger_id,
+      );
+      const nonTail = result.filter((row) => row.ledger_id !== tail.ledger_id);
+      const { rows: fresh, hasMore } = paginateResult(latestRows, nonTail);
+      const tailChanged =
+        updatedTail === undefined || hasLedgerRowChanged(tail, updatedTail);
+      if (
+        !tailChanged &&
+        fresh.length === 0 &&
+        hasMore === hasMoreRef.current
+      ) {
         return;
       }
-      if (fresh.length > 0) {
-        rowsRef.current = [...rowsRef.current, ...fresh];
-      }
-      dispatch({ type: "APPEND_ROWS", rows: fresh, hasMore });
+
+      const lastRow = latestRows[latestRows.length - 1];
+      const nextBase =
+        lastRow?.ledger_id === tail.ledger_id
+          ? updatedTail === undefined
+            ? latestRows.slice(0, -1)
+            : [...latestRows.slice(0, -1), updatedTail]
+          : latestRows;
+      const nextRows = [...nextBase, ...fresh];
+
+      rowsRef.current = nextRows;
+      hasMoreRef.current = hasMore;
+      dispatch({ type: "SYNC_ROWS", rows: nextRows, hasMore });
     };
 
     const subscription = addDatabaseChangeListener(({ tableName }) => {

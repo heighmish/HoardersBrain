@@ -5,14 +5,12 @@ import {
   itemsTable,
   itemTagsTable,
   LedgerEventType,
+  ledgerTable,
   storageLocationsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
 import { formatNoteSuffix, insertLedgerEntryInTransaction } from "./ledger";
-import {
-  remapItemTagsInTransaction,
-  setItemTagsInTransaction,
-} from "./tags";
+import { remapItemTagsInTransaction, setItemTagsInTransaction } from "./tags";
 import {
   findActiveCharacterInTx,
   findActiveContainerInTx,
@@ -29,8 +27,9 @@ import {
   formatCopperInDenomination,
   toCoinPurse,
 } from "@/utils/currency";
+import { canCoalesceItemUse, formatItemUseMessage } from "@/utils/ledger";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 export type ItemDetails = Pick<
   Item,
@@ -357,10 +356,40 @@ export const useOneFromItem = async (
         .where(eq(itemsTable.item_id, itemId))
         .run();
     }
+
+    const latestEntry = tx
+      .select()
+      .from(ledgerTable)
+      .where(eq(ledgerTable.character_id, item.character_id))
+      .orderBy(desc(ledgerTable.timestamp), desc(ledgerTable.ledger_id))
+      .limit(1)
+      .get();
+    const previousDelta = latestEntry?.quantity_delta ?? null;
+
+    if (
+      latestEntry !== undefined &&
+      previousDelta !== null &&
+      previousDelta < 0 &&
+      canCoalesceItemUse(latestEntry, item, Date.now())
+    ) {
+      const nextDelta = previousDelta - 1;
+      tx.update(ledgerTable)
+        .set({
+          quantity_delta: nextDelta,
+          message: formatItemUseMessage(item.name, Math.abs(nextDelta)),
+          // Must match SQLite's `YYYY-MM-DD HH:MM:SS` UTC format so the
+          // idx_ledger_char_time ordering stays lexicographic.
+          timestamp: sql`CURRENT_TIMESTAMP`,
+        })
+        .where(eq(ledgerTable.ledger_id, latestEntry.ledger_id))
+        .run();
+      return;
+    }
+
     insertItemLedgerInTx(tx, item, {
       event_type: "item_used",
       quantity_delta: -1,
-      message: `Used ${item.name}`,
+      message: formatItemUseMessage(item.name, 1),
     });
   });
 };
