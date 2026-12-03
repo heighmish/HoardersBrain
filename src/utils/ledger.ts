@@ -6,7 +6,7 @@ import type { Item, Ledger } from "@/db/schema";
 
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
-export const ITEM_USE_COALESCE_WINDOW_MS = 30 * 60 * 1000;
+const ITEM_USE_COALESCE_WINDOW_MS = 30 * 60 * 1000;
 
 export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
   if (timestamp === null || timestamp.length === 0) {
@@ -25,7 +25,18 @@ export const formatItemUseMessage = (
 ): string =>
   usedCount > 1 ? `Used ${itemName} x${usedCount}` : `Used ${itemName}`;
 
-export const canCoalesceItemUse = (
+export interface CoalescedItemUseUpdate {
+  quantityDelta: number;
+  message: string;
+}
+
+/**
+ * Returns the next coalesced delta/message when a quick-use can fold into the
+ * character's immediately preceding `item_used` ledger row within the rolling
+ * window (measured from that row's latest timestamp), or `null` to insert a
+ * fresh row.
+ */
+export const resolveCoalescedItemUse = (
   latest: Pick<
     Ledger,
     | "event_type"
@@ -38,23 +49,23 @@ export const canCoalesceItemUse = (
   >,
   item: Pick<Item, "item_id" | "storage_location_id" | "name">,
   nowMs: number,
-): boolean => {
+): CoalescedItemUseUpdate | null => {
   if (latest.event_type !== "item_used") {
-    return false;
+    return null;
   }
   if (latest.item_id !== item.item_id) {
-    return false;
+    return null;
   }
   if (latest.storage_location_id !== item.storage_location_id) {
-    return false;
+    return null;
   }
   if (latest.note !== null) {
-    return false;
+    return null;
   }
 
   const quantityDelta = latest.quantity_delta;
   if (quantityDelta === null || quantityDelta >= 0) {
-    return false;
+    return null;
   }
 
   // Guard against retroactively rewriting the message when the item was
@@ -62,17 +73,25 @@ export const canCoalesceItemUse = (
   if (
     latest.message !== formatItemUseMessage(item.name, Math.abs(quantityDelta))
   ) {
-    return false;
+    return null;
   }
 
   const latestDate = parseLedgerTimestamp(latest.timestamp);
   if (latestDate === null) {
-    return false;
+    return null;
   }
 
   // 1s tolerance covers CURRENT_TIMESTAMP second truncation and clock jitter.
   const elapsedMs = nowMs - latestDate.getTime();
-  return elapsedMs >= -1000 && elapsedMs <= ITEM_USE_COALESCE_WINDOW_MS;
+  if (elapsedMs < -1000 || elapsedMs > ITEM_USE_COALESCE_WINDOW_MS) {
+    return null;
+  }
+
+  const nextDelta = quantityDelta - 1;
+  return {
+    quantityDelta: nextDelta,
+    message: formatItemUseMessage(item.name, Math.abs(nextDelta)),
+  };
 };
 
 const startOfLocalDay = (date: Date): number =>

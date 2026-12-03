@@ -178,10 +178,12 @@ const excludeKnownRows = (existing: Ledger[], incoming: Ledger[]): Ledger[] => {
 };
 
 // In-place coalescing (e.g. `Used Arrows x2`) mutates a row without changing
-// its id, so syncing must diff the fields the UI renders.
+// its id, so syncing must diff the row fields before skipping a state update.
 const hasLedgerRowChanged = (prev: Ledger, next: Ledger): boolean =>
   prev.timestamp !== next.timestamp ||
   prev.message !== next.message ||
+  prev.kind !== next.kind ||
+  prev.character_id !== next.character_id ||
   prev.quantity_delta !== next.quantity_delta ||
   prev.copper_delta !== next.copper_delta ||
   prev.note !== next.note ||
@@ -204,12 +206,12 @@ const queryFromCursor = (
     limit,
   );
 
-// Includes the cursor row itself so callers can detect in-place updates.
-const queryFromCursorInclusive = (
+// Fetches rows strictly newer than the cursor plus the cursor row itself so
+// incremental sync can detect in-place coalescing updates on the boundary row.
+const queryNewerFromCursorInclusive = (
   db: AppDatabase,
   baseFilter: SQL,
   cursor: LedgerCursor,
-  direction: "before" | "after",
   sortOrder: LedgerSortOrder,
   limit?: number,
 ): Promise<Ledger[]> =>
@@ -220,7 +222,7 @@ const queryFromCursorInclusive = (
         baseFilter,
         requireSql(
           or(
-            buildCursorCondition(cursor, direction),
+            buildCursorCondition(cursor, "after"),
             eq(ledgerTable.ledger_id, cursor.ledgerId),
           ),
         ),
@@ -318,11 +320,10 @@ export const useCharacterLedger = (
         if (head === undefined) {
           return;
         }
-        const result = await queryFromCursorInclusive(
+        const result = await queryNewerFromCursorInclusive(
           db,
           baseFilter,
           { timestamp: head.timestamp, ledgerId: head.ledger_id },
-          "after",
           "desc",
         );
         if (
@@ -370,11 +371,10 @@ export const useCharacterLedger = (
       if (tail === undefined) {
         return;
       }
-      const result = await queryFromCursorInclusive(
+      const result = await queryNewerFromCursorInclusive(
         db,
         baseFilter,
         { timestamp: tail.timestamp, ledgerId: tail.ledger_id },
-        "after",
         "asc",
         // 1 slot for the tail itself + a page of new rows + 1 for hasMore.
         LEDGER_PAGE_SIZE + 2,

@@ -27,7 +27,7 @@ import {
   formatCopperInDenomination,
   toCoinPurse,
 } from "@/utils/currency";
-import { canCoalesceItemUse, formatItemUseMessage } from "@/utils/ledger";
+import { formatItemUseMessage, resolveCoalescedItemUse } from "@/utils/ledger";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
@@ -364,21 +364,19 @@ export const useOneFromItem = async (
       .orderBy(desc(ledgerTable.timestamp), desc(ledgerTable.ledger_id))
       .limit(1)
       .get();
-    const previousDelta = latestEntry?.quantity_delta ?? null;
 
-    if (
-      latestEntry !== undefined &&
-      previousDelta !== null &&
-      previousDelta < 0 &&
-      canCoalesceItemUse(latestEntry, item, Date.now())
-    ) {
-      const nextDelta = previousDelta - 1;
+    const coalesced =
+      latestEntry === undefined
+        ? null
+        : resolveCoalescedItemUse(latestEntry, item, Date.now());
+    if (latestEntry !== undefined && coalesced !== null) {
       tx.update(ledgerTable)
         .set({
-          quantity_delta: nextDelta,
-          message: formatItemUseMessage(item.name, Math.abs(nextDelta)),
-          // Must match SQLite's `YYYY-MM-DD HH:MM:SS` UTC format so the
-          // idx_ledger_char_time ordering stays lexicographic.
+          quantity_delta: coalesced.quantityDelta,
+          message: coalesced.message,
+          // Rolling window updates the entry's timestamp to the latest tap,
+          // matching SQLite's `YYYY-MM-DD HH:MM:SS` UTC format for
+          // lexicographic idx_ledger_char_time ordering.
           timestamp: sql`CURRENT_TIMESTAMP`,
         })
         .where(eq(ledgerTable.ledger_id, latestEntry.ledger_id))
