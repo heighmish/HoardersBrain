@@ -1,12 +1,8 @@
-import type { Item, Ledger } from "@/db/schema";
-
 // Ledger rows store `CURRENT_TIMESTAMP` (UTC, `YYYY-MM-DD HH:MM:SS`) by
 // default, so parsing must append the missing zone before `Date` reads it as
 // local time.
 
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-
-const ITEM_USE_COALESCE_WINDOW_MS = 30 * 60 * 1000;
 
 export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
   if (timestamp === null || timestamp.length === 0) {
@@ -17,81 +13,6 @@ export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
     : timestamp;
   const parsed = new Date(normalized);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
-
-export const formatItemUseMessage = (
-  itemName: string,
-  usedCount: number,
-): string =>
-  usedCount > 1 ? `Used ${itemName} x${usedCount}` : `Used ${itemName}`;
-
-export interface CoalescedItemUseUpdate {
-  quantityDelta: number;
-  message: string;
-}
-
-/**
- * Returns the next coalesced delta/message when a quick-use can fold into the
- * character's immediately preceding `item_used` ledger row within the rolling
- * window (measured from that row's latest timestamp), or `null` to insert a
- * fresh row.
- */
-export const resolveCoalescedItemUse = (
-  latest: Pick<
-    Ledger,
-    | "event_type"
-    | "item_id"
-    | "storage_location_id"
-    | "note"
-    | "quantity_delta"
-    | "message"
-    | "timestamp"
-  >,
-  item: Pick<Item, "item_id" | "storage_location_id" | "name">,
-  nowMs: number,
-): CoalescedItemUseUpdate | null => {
-  if (latest.event_type !== "item_used") {
-    return null;
-  }
-  if (latest.item_id !== item.item_id) {
-    return null;
-  }
-  if (latest.storage_location_id !== item.storage_location_id) {
-    return null;
-  }
-  if (latest.note !== null) {
-    return null;
-  }
-
-  const quantityDelta = latest.quantity_delta;
-  if (quantityDelta === null || quantityDelta >= 0) {
-    return null;
-  }
-
-  // Guard against retroactively rewriting the message when the item was
-  // renamed between uses without a ledger entry.
-  if (
-    latest.message !== formatItemUseMessage(item.name, Math.abs(quantityDelta))
-  ) {
-    return null;
-  }
-
-  const latestDate = parseLedgerTimestamp(latest.timestamp);
-  if (latestDate === null) {
-    return null;
-  }
-
-  // 1s tolerance covers CURRENT_TIMESTAMP second truncation and clock jitter.
-  const elapsedMs = nowMs - latestDate.getTime();
-  if (elapsedMs < -1000 || elapsedMs > ITEM_USE_COALESCE_WINDOW_MS) {
-    return null;
-  }
-
-  const nextDelta = quantityDelta - 1;
-  return {
-    quantityDelta: nextDelta,
-    message: formatItemUseMessage(item.name, Math.abs(nextDelta)),
-  };
 };
 
 const startOfLocalDay = (date: Date): number =>

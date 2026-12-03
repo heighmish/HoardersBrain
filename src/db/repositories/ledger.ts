@@ -1,4 +1,5 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
+import type { Item } from "@/db/schema";
 import {
   charactersTable,
   LedgerEventType,
@@ -15,11 +16,8 @@ import {
   toCoinPurse,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
-import { eq } from "drizzle-orm";
-import {
-  requireActiveCharacterInTx,
-  trimmedOrNull,
-} from "./txHelpers";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { requireActiveCharacterInTx, trimmedOrNull } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
 export type { RepositoryTransaction } from "./txHelpers";
@@ -41,6 +39,54 @@ export const insertLedgerEntryInTransaction = (
   entry: LedgerEntryInput,
 ): void => {
   tx.insert(ledgerTable).values(entry).run();
+};
+
+const ITEM_USE_COALESCE_WINDOW_SQL = sql`datetime('now', '-30 minutes')`;
+
+/**
+ * Folds a quick-use into the character's single newest ledger row when it is
+ * an uninterrupted `item_used` for the same item/container within the rolling
+ * 30-minute window (updating its timestamp to `CURRENT_TIMESTAMP`).
+ * Returns `true` when updated in place, `false` when the caller should insert.
+ */
+export const tryCoalesceItemUseInTx = (
+  tx: RepositoryTransaction,
+  item: Pick<Item, "character_id" | "item_id" | "storage_location_id" | "name">,
+): boolean => {
+  const latestLedgerId = sql`(
+    SELECT ${ledgerTable.ledger_id}
+    FROM ${ledgerTable}
+    WHERE ${ledgerTable.character_id} = ${item.character_id}
+    ORDER BY ${ledgerTable.timestamp} DESC, ${ledgerTable.ledger_id} DESC
+    LIMIT 1
+  )`;
+
+  const result = tx
+    .update(ledgerTable)
+    .set({
+      quantity_delta: sql`${ledgerTable.quantity_delta} - 1`,
+      message: sql`'Used ' || ${item.name} || ' x' || (1 - ${ledgerTable.quantity_delta})`,
+      timestamp: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(ledgerTable.ledger_id, latestLedgerId),
+        eq(ledgerTable.event_type, "item_used"),
+        eq(ledgerTable.item_id, item.item_id),
+        eq(ledgerTable.storage_location_id, item.storage_location_id),
+        isNull(ledgerTable.note),
+        lt(ledgerTable.quantity_delta, 0),
+        // Avoid rewriting history if the item was renamed between uses.
+        sql`${ledgerTable.message} = CASE
+          WHEN ${ledgerTable.quantity_delta} = -1 THEN 'Used ' || ${item.name}
+          ELSE 'Used ' || ${item.name} || ' x' || (-${ledgerTable.quantity_delta})
+        END`,
+        gte(ledgerTable.timestamp, ITEM_USE_COALESCE_WINDOW_SQL),
+      ),
+    )
+    .run();
+
+  return result.changes > 0;
 };
 
 export const trimmedNoteOrNull = (note?: string): string | null =>

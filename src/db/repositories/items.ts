@@ -5,11 +5,14 @@ import {
   itemsTable,
   itemTagsTable,
   LedgerEventType,
-  ledgerTable,
   storageLocationsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
-import { formatNoteSuffix, insertLedgerEntryInTransaction } from "./ledger";
+import {
+  formatNoteSuffix,
+  insertLedgerEntryInTransaction,
+  tryCoalesceItemUseInTx,
+} from "./ledger";
 import { remapItemTagsInTransaction, setItemTagsInTransaction } from "./tags";
 import {
   findActiveCharacterInTx,
@@ -27,9 +30,8 @@ import {
   formatCopperInDenomination,
   toCoinPurse,
 } from "@/utils/currency";
-import { formatItemUseMessage, resolveCoalescedItemUse } from "@/utils/ledger";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Pick<
   Item,
@@ -357,37 +359,14 @@ export const useOneFromItem = async (
         .run();
     }
 
-    const latestEntry = tx
-      .select()
-      .from(ledgerTable)
-      .where(eq(ledgerTable.character_id, item.character_id))
-      .orderBy(desc(ledgerTable.timestamp), desc(ledgerTable.ledger_id))
-      .limit(1)
-      .get();
-
-    const coalesced =
-      latestEntry === undefined
-        ? null
-        : resolveCoalescedItemUse(latestEntry, item, Date.now());
-    if (latestEntry !== undefined && coalesced !== null) {
-      tx.update(ledgerTable)
-        .set({
-          quantity_delta: coalesced.quantityDelta,
-          message: coalesced.message,
-          // Rolling window updates the entry's timestamp to the latest tap,
-          // matching SQLite's `YYYY-MM-DD HH:MM:SS` UTC format for
-          // lexicographic idx_ledger_char_time ordering.
-          timestamp: sql`CURRENT_TIMESTAMP`,
-        })
-        .where(eq(ledgerTable.ledger_id, latestEntry.ledger_id))
-        .run();
+    if (tryCoalesceItemUseInTx(tx, item)) {
       return;
     }
 
     insertItemLedgerInTx(tx, item, {
       event_type: "item_used",
       quantity_delta: -1,
-      message: formatItemUseMessage(item.name, 1),
+      message: `Used ${item.name}`,
     });
   });
 };
