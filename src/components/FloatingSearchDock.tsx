@@ -135,24 +135,20 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
       pointerEvents="box-none"
       offset={{ closed: 0, opened: tabBarOffset }}
       onLayout={handleLayout}
-      style={[
-        {
-          position: "absolute",
-          left: theme.spacing.sm,
-          right: theme.spacing.sm,
-          bottom: theme.spacing.md,
-        },
-        hasTopSlot ? { gap: theme.spacing.sm } : rowStyle,
-      ]}
+      style={{
+        position: "absolute",
+        left: theme.spacing.sm,
+        right: theme.spacing.sm,
+        bottom: theme.spacing.md,
+        gap: hasTopSlot ? theme.spacing.sm : 0,
+      }}
     >
       {topSlot}
-      {hasTopSlot ? (
-        <View pointerEvents="box-none" style={rowStyle}>
-          {searchRow}
-        </View>
-      ) : (
-        searchRow
-      )}
+      {/* Always keep searchRow in a stable View so toggling topSlot never
+          unmounts Input and drops keyboard focus. */}
+      <View pointerEvents="box-none" style={rowStyle}>
+        {searchRow}
+      </View>
     </KeyboardStickyView>
   );
 };

@@ -76,7 +76,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       return;
     }
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [effectiveQuery, ui.tagFilters, effectiveSort]);
+  }, [prefs.flatView, effectiveQuery, ui.tagFilters, effectiveSort]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -94,7 +94,6 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
       />
       <FlatList
         ref={listRef}
-        key={prefs.flatView ? "flat" : "grouped"}
         data={rows}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

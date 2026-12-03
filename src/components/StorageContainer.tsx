@@ -20,7 +20,6 @@ export interface StorageContainerHeaderProps {
   effectiveWeight: number;
   valueCopper: number;
   isCollapsed: boolean;
-  isSearching: boolean;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
   onToggleCollapse: () => void;
@@ -32,7 +31,6 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   effectiveWeight,
   valueCopper,
   isCollapsed,
-  isSearching,
   sort,
   onToggleSort,
   onToggleCollapse,
@@ -136,14 +134,13 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
           accessibilityLabel={
             isCollapsed ? `Expand ${storage.name}` : `Collapse ${storage.name}`
           }
-          disabled={isSearching}
           onPress={onToggleCollapse}
           style={({ pressed }) => ({
             flex: 1,
             flexDirection: "row",
             alignItems: "center",
             gap: theme.spacing.sm,
-            opacity: !isSearching && pressed ? 0.7 : 1,
+            opacity: pressed ? 0.7 : 1,
           })}
           testID={`container-collapse-${storage.storage_location_id}`}
         >

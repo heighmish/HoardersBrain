@@ -13,6 +13,7 @@ export interface InventoryUiState {
   focused: boolean;
   tagFilters: TagFilterToken[];
   collapsed: Record<number, boolean>;
+  filterCollapsed: Record<number, boolean>;
   visibleLimits: Record<number, number>;
   sort: InventorySortState | null;
 }
@@ -23,7 +24,12 @@ export type InventoryUiAction =
   | { type: "TOGGLE_TAG"; tag: TagFilterToken }
   | { type: "REMOVE_TAG"; tag: TagFilterToken }
   | { type: "CLEAR_ALL" }
-  | { type: "TOGGLE_COLLAPSE"; storageId: number; currentCollapsed: boolean }
+  | {
+      type: "TOGGLE_COLLAPSE";
+      storageId: number;
+      currentCollapsed: boolean;
+      isFiltering: boolean;
+    }
   | { type: "SHOW_MORE_CONTAINER"; storageId: number; baseLimit: number }
   | { type: "SHOW_FEWER_CONTAINER"; storageId: number }
   | { type: "TOGGLE_SORT"; key: InventorySortKey };
@@ -33,6 +39,7 @@ const INITIAL_UI_STATE: InventoryUiState = {
   focused: false,
   tagFilters: [],
   collapsed: {},
+  filterCollapsed: {},
   visibleLimits: {},
   sort: null,
 };
@@ -43,12 +50,18 @@ export const inventoryUiReducer = (
 ): InventoryUiState => {
   switch (action.type) {
     case "SET_QUERY":
-      return { ...state, query: action.query, visibleLimits: {} };
+      return {
+        ...state,
+        query: action.query,
+        filterCollapsed: {},
+        visibleLimits: {},
+      };
     case "SET_FOCUSED":
       return { ...state, focused: action.focused };
     case "TOGGLE_TAG":
       return {
         ...state,
+        filterCollapsed: {},
         visibleLimits: {},
         tagFilters: state.tagFilters.includes(action.tag)
           ? state.tagFilters.filter((tag) => tag !== action.tag)
@@ -57,12 +70,28 @@ export const inventoryUiReducer = (
     case "REMOVE_TAG":
       return {
         ...state,
+        filterCollapsed: {},
         visibleLimits: {},
         tagFilters: state.tagFilters.filter((tag) => tag !== action.tag),
       };
     case "CLEAR_ALL":
-      return { ...state, query: "", tagFilters: [], visibleLimits: {} };
+      return {
+        ...state,
+        query: "",
+        tagFilters: [],
+        filterCollapsed: {},
+        visibleLimits: {},
+      };
     case "TOGGLE_COLLAPSE":
+      if (action.isFiltering) {
+        return {
+          ...state,
+          filterCollapsed: {
+            ...state.filterCollapsed,
+            [action.storageId]: !action.currentCollapsed,
+          },
+        };
+      }
       return {
         ...state,
         collapsed: {

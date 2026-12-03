@@ -101,8 +101,9 @@ const buildInventoryRows = ({
       itemsByContainer.get(storageId) ?? [],
       effectiveSort,
     );
-    const isCollapsed =
-      !isFiltering && (ui.collapsed[storageId] ?? !storage.carrying);
+    const isCollapsed = isFiltering
+      ? Boolean(ui.filterCollapsed[storageId])
+      : (ui.collapsed[storageId] ?? !storage.carrying);
 
     const contentsWeight = items.reduce(
       (sum, item) => sum + item.weight * item.quantity,

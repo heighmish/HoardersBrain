@@ -45,7 +45,6 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
           effectiveWeight={row.effectiveWeight}
           valueCopper={row.valueCopper}
           isCollapsed={row.isCollapsed}
-          isSearching={isSearching}
           sort={sort}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
           onToggleCollapse={() =>
@@ -53,6 +52,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
               type: "TOGGLE_COLLAPSE",
               storageId: row.storage.storage_location_id,
               currentCollapsed: row.isCollapsed,
+              isFiltering: isSearching,
             })
           }
         />
