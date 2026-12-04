@@ -1,14 +1,16 @@
-import { ThemeColors } from "@/constants/theme";
+import { ThemeColors, layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   ActivityIndicator,
   Pressable,
   StyleProp,
+  StyleSheet,
   Text,
   ViewStyle,
 } from "react-native";
 
-type ButtonVariant = "primary" | "secondary";
+type ButtonVariant =
+  "primary" | "secondary" | "destructive" | "destructiveOutline";
 type ButtonSize = "sm" | "md";
 
 interface ButtonProps {
@@ -21,20 +23,43 @@ interface ButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 const buildVariantStyles = (
   colors: ThemeColors,
   variant: ButtonVariant,
-): { backgroundColor: string; borderColor?: string; borderWidth?: number; textColor: string } =>
-  variant === "primary"
-    ? { backgroundColor: colors.accent, textColor: colors.accentText }
-    : {
+): {
+  backgroundColor: string;
+  borderColor?: string;
+  borderWidth?: number;
+  textColor: string;
+} => {
+  switch (variant) {
+    case "primary":
+      return { backgroundColor: colors.accent, textColor: colors.accentText };
+    case "destructive":
+      return {
+        backgroundColor: colors.error,
+        textColor: colors.accentText,
+      };
+    case "destructiveOutline":
+      return {
         backgroundColor: colors.surface,
-        borderColor: colors.border,
-        borderWidth: 1,
+        borderColor: colors.error,
+        borderWidth: layout.hairline,
+        textColor: colors.error,
+      };
+    default:
+      return {
+        backgroundColor: colors.surface,
+        borderColor: colors.borderControl,
+        borderWidth: layout.hairline,
         textColor: colors.text,
       };
+  }
+};
 
 const Button: React.FC<ButtonProps> = ({
   title,
@@ -46,6 +71,8 @@ const Button: React.FC<ButtonProps> = ({
   loading = false,
   fullWidth = false,
   style,
+  accessibilityLabel,
+  accessibilityHint,
 }) => {
   const theme = useTheme();
   const variantStyles = buildVariantStyles(theme.colors, variant);
@@ -53,33 +80,33 @@ const Button: React.FC<ButtonProps> = ({
   const sizeStyles =
     size === "md"
       ? {
-          minHeight: theme.layout.controlMd,
-          paddingHorizontal: theme.spacing.lg,
+          minHeight: layout.controlMd,
+          paddingHorizontal: spacing.lg,
           type: theme.type.headline,
         }
       : {
-          minHeight: theme.layout.controlSm,
-          paddingHorizontal: theme.spacing.md,
+          minHeight: layout.controlSm,
+          paddingHorizontal: spacing.md,
           type: { ...theme.type.subhead, fontWeight: "600" as const },
         };
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
-      hitSlop={size === "sm" ? 4 : undefined}
+      // 36pt sm control + 6pt slop on each side clears the 48dp touch target.
+      hitSlop={size === "sm" ? 6 : undefined}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [
+        styles.button,
         {
           backgroundColor: variantStyles.backgroundColor,
           borderColor: variantStyles.borderColor,
           borderWidth: variantStyles.borderWidth ?? 0,
-          borderRadius: theme.radius.full,
-          alignItems: "center",
-          justifyContent: "center",
           alignSelf: fullWidth ? "stretch" : "flex-start",
           opacity: disabled
             ? theme.opacity.disabled
@@ -88,7 +115,6 @@ const Button: React.FC<ButtonProps> = ({
               : 1,
           minHeight: sizeStyles.minHeight,
           paddingHorizontal: sizeStyles.paddingHorizontal,
-          paddingVertical: theme.spacing.xs,
         },
         style,
       ]}
@@ -103,5 +129,14 @@ const Button: React.FC<ButtonProps> = ({
     </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  button: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+    paddingVertical: spacing.xs,
+  },
+});
 
 export default Button;
