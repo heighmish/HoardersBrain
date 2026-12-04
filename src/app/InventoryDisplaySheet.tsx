@@ -4,16 +4,16 @@ import {
   SectionLabel,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
-import ThemedText from "@/components/Basic/ThemedText";
+import SheetContainer from "@/components/Basic/SheetContainer";
 import { INVENTORY_COLUMNS } from "@/constants/inventoryColumns";
+import { spacing } from "@/constants/theme";
 import {
   InventoryDisplayPrefs,
   useInventoryDisplay,
 } from "@/stores/InventoryDisplayContext";
-import { useTheme } from "@/stores/ThemeContext";
+import { router } from "expo-router";
 import React from "react";
-import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 
 const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
   column.prefKey === null
@@ -28,8 +28,6 @@ const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
 );
 
 const InventoryDisplaySheet = () => {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { prefs, setPref } = useInventoryDisplay();
 
   const toggleRow = (
@@ -42,33 +40,24 @@ const InventoryDisplaySheet = () => {
       description={subtitle}
       value={prefs[key]}
       onValueChange={(value) => setPref(key, value)}
-      // The row is the single accessible switch control: hiding the native
-      // control avoids VoiceOver announcing a duplicate element.
-      switchAccessible={false}
       switchTestID={`display-toggle-${key}`}
     />
   );
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.surface }}
-      contentContainerStyle={{
-        padding: theme.spacing.md,
-        paddingBottom: insets.bottom + theme.spacing.lg,
-        gap: theme.spacing.md,
-      }}
+    <SheetContainer
+      title="Inventory display"
+      onClose={() => router.dismiss()}
       testID="inventory-display-sheet"
     >
-      <ThemedText variant="headline">Inventory display</ThemedText>
-
-      <View style={{ gap: theme.spacing.xs }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionLabel label="Layout" />
         <DisclosureCard background="background">
           {toggleRow("flatView", "Flat list", "Show all items in one list")}
         </DisclosureCard>
       </View>
 
-      <View style={{ gap: theme.spacing.xs }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionLabel label="Columns" />
         <DisclosureCard background="background">
           {COLUMN_TOGGLES.map((column, index) => (
@@ -80,7 +69,7 @@ const InventoryDisplaySheet = () => {
         </DisclosureCard>
       </View>
 
-      <View style={{ gap: theme.spacing.xs }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionLabel label="Row details" />
         <DisclosureCard background="background">
           {toggleRow("showTags", "Tags")}
@@ -94,7 +83,7 @@ const InventoryDisplaySheet = () => {
           )}
         </DisclosureCard>
       </View>
-    </ScrollView>
+    </SheetContainer>
   );
 };
 

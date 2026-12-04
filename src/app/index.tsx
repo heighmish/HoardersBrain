@@ -1,6 +1,6 @@
 import Button from "@/components/Basic/Button";
 import Input from "@/components/Basic/Input";
-import ThemedText from "@/components/Basic/ThemedText";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { createCharacterWithDefaultContainer } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -8,7 +8,7 @@ import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { Redirect } from "expo-router";
 import React, { useState } from "react";
-import { View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 export default function Index() {
   const theme = useTheme();
@@ -43,27 +43,28 @@ export default function Index() {
   };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background,
+    <KeyboardAwareScrollView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      contentContainerStyle={{
+        flexGrow: 1,
         justifyContent: "center",
         padding: theme.spacing.md,
         gap: theme.spacing.md,
       }}
+      keyboardShouldPersistTaps="handled"
     >
-      <ThemedText variant="title">Please create a character</ThemedText>
+      <ThemedText variant="title" accessibilityRole="header">
+        Please create a character
+      </ThemedText>
       <Input
         value={charNameInput}
         onChangeText={setCharNameInput}
+        onSubmitEditing={createCharacter}
+        returnKeyType="done"
         placeholder={"Character Name"}
         testID="character-name-input"
       />
-      {error !== null && (
-        <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-          {error}
-        </ThemedText>
-      )}
+      <InlineError message={error} />
       <Button
         title="Create Character"
         onPress={createCharacter}
@@ -71,8 +72,7 @@ export default function Index() {
         fullWidth
         loading={submitting}
         disabled={submitting || charNameInput.trim().length === 0}
-        style={{ height: 60 }}
       />
-    </View>
+    </KeyboardAwareScrollView>
   );
 }

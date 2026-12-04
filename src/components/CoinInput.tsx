@@ -5,13 +5,7 @@ import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import { COIN_DENOMINATIONS, CoinDenomination } from "@/utils/currency";
 import React from "react";
-import {
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  TextStyle,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 interface CoinInputProps {
   amountText: string;
@@ -22,8 +16,6 @@ interface CoinInputProps {
   testIdPrefix: string;
   /** `stacked` forces amount-over-denominations; `auto` follows text/width. */
   layout?: "auto" | "stacked";
-  /** Merged onto the amount Input last, for sheet surfaces that recolor fields. */
-  inputStyle?: StyleProp<TextStyle>;
   /** Input surface variant (`inset` for fields placed on surface-colored sheets). */
   inputVariant?: "default" | "inset";
   /** Equal-width denomination row instead of hugging wrap chips. */
@@ -38,7 +30,6 @@ const CoinInput: React.FC<CoinInputProps> = ({
   placeholder,
   testIdPrefix,
   layout: layoutMode = "auto",
-  inputStyle,
   inputVariant = "default",
   fullWidthUnits = false,
 }) => {
@@ -108,7 +99,7 @@ const CoinInput: React.FC<CoinInputProps> = ({
           value={amountText}
           onChangeText={onChangeAmountText}
           testID={`${testIdPrefix}-amount-input`}
-          style={[styles.amountInput, inputStyle]}
+          style={styles.amountInput}
         />
       </View>
       {unitRow}

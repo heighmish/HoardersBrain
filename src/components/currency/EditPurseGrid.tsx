@@ -1,10 +1,8 @@
 import Button from "@/components/Basic/Button";
 import Input, { type InputRef } from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
-import {
-  EDIT_COIN_ROWS,
-  currencySheetInputStyle,
-} from "@/constants/currencySheet";
+import { EDIT_COIN_ROWS } from "@/constants/currencySheet";
+import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   type CoinDenomination,
@@ -14,7 +12,7 @@ import {
 } from "@/utils/currency";
 import { formatSignedCopper } from "@/utils/ledger";
 import React, { useRef } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 interface EditPurseGridProps {
   purse: CoinPurse;
@@ -50,13 +48,10 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
   const editCopperDelta = purseToCopper(editedPurse) - purseToCopper(purse);
 
   return (
-    <View style={{ gap: theme.spacing.md }}>
-      <View style={{ gap: theme.spacing.sm }}>
+    <View style={styles.panel}>
+      <View style={styles.rows}>
         {EDIT_COIN_ROWS.map((row) => (
-          <View
-            key={row.map((coin) => coin.unit).join("-")}
-            style={{ flexDirection: "row", gap: theme.spacing.sm }}
-          >
+          <View key={row.map((coin) => coin.unit).join("-")} style={styles.row}>
             {row.map((coin) => {
               const isChanged = editedPurse[coin.key] !== purse[coin.key];
               return (
@@ -64,48 +59,33 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
                   key={coin.unit}
                   accessible={false}
                   onPress={() => editInputRefs.current[coin.unit]?.focus()}
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: theme.spacing.xs,
-                    backgroundColor: theme.colors.background,
-                    borderColor: isChanged
-                      ? theme.colors.accent
-                      : theme.colors.border,
-                    borderWidth: theme.layout.hairline,
-                    borderRadius: theme.radius.md,
-                    borderCurve: "continuous",
-                    paddingHorizontal: theme.spacing.md,
-                    minHeight: theme.layout.touchMin,
-                    opacity: pressed ? theme.opacity.pressed : 1,
-                  })}
+                  style={({ pressed }) => [
+                    styles.coinBox,
+                    {
+                      backgroundColor: theme.colors.background,
+                      // borderControl keeps an unchanged field edge above the
+                      // 3:1 non-text contrast floor (WCAG 1.4.11).
+                      borderColor: isChanged
+                        ? theme.colors.accent
+                        : theme.colors.borderControl,
+                      opacity: pressed ? theme.opacity.pressed : 1,
+                    },
+                  ]}
                 >
                   <Input
                     ref={(node) => {
                       editInputRefs.current[coin.unit] = node;
                     }}
+                    variant="bare"
                     keyboardType="number-pad"
                     value={draft[coin.unit]}
                     onChangeText={(value) => onChangeCoin(coin.unit, value)}
                     placeholder="0"
                     accessibilityLabel={coin.label}
                     testID={`currency-edit-${coin.unit}-input`}
-                    style={{
-                      flex: 1,
-                      alignSelf: "stretch",
-                      borderWidth: 0,
-                      backgroundColor: "transparent",
-                      paddingHorizontal: 0,
-                      paddingVertical: theme.spacing.xs,
-                      textAlignVertical: "center",
-                      fontVariant: ["tabular-nums"],
-                    }}
+                    style={styles.coinInput}
                   />
-                  <ThemedText
-                    variant="subhead"
-                    style={{ fontWeight: "600", flexShrink: 0 }}
-                  >
+                  <ThemedText variant="subhead" style={styles.coinUnit}>
                     {coin.unit}
                   </ThemedText>
                 </Pressable>
@@ -117,21 +97,24 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
       {editChanged ? (
         <ThemedText
           variant="caption"
-          style={{ fontVariant: ["tabular-nums"] }}
+          tabularNums
+          accessibilityLiveRegion="polite"
           testID="currency-edit-preview"
         >
           After editing: {formatPurseSummary(editedPurse)}
           {editCopperDelta !== 0 ? (
             <ThemedText
               variant="caption"
-              style={{
-                color:
-                  editCopperDelta > 0
-                    ? theme.colors.success
-                    : theme.colors.error,
-                fontWeight: "600",
-                fontVariant: ["tabular-nums"],
-              }}
+              tabularNums
+              style={[
+                styles.previewDelta,
+                {
+                  color:
+                    editCopperDelta > 0
+                      ? theme.colors.success
+                      : theme.colors.error,
+                },
+              ]}
             >
               {" "}
               ({formatSignedCopper(editCopperDelta)})
@@ -140,11 +123,12 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
         </ThemedText>
       ) : null}
       <Input
+        variant="inset"
+        returnKeyType="done"
         placeholder="Note (optional)"
         value={note}
         onChangeText={onChangeNote}
         testID="currency-edit-note-input"
-        style={currencySheetInputStyle(theme)}
       />
       <Button
         title="Save"
@@ -157,5 +141,42 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  panel: {
+    gap: spacing.md,
+  },
+  rows: {
+    gap: spacing.sm,
+  },
+  row: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  coinBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    borderWidth: layout.hairline,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+    paddingHorizontal: spacing.md,
+    minHeight: layout.touchMin,
+  },
+  coinInput: {
+    flex: 1,
+    alignSelf: "stretch",
+    textAlignVertical: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  coinUnit: {
+    fontWeight: "600",
+    flexShrink: 0,
+  },
+  previewDelta: {
+    fontWeight: "600",
+  },
+});
 
 export default EditPurseGrid;

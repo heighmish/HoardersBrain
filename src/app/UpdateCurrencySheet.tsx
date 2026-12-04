@@ -1,4 +1,5 @@
-import ThemedText from "@/components/Basic/ThemedText";
+import SheetContainer from "@/components/Basic/SheetContainer";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import CurrencyModePicker from "@/components/currency/CurrencyModePicker";
 import CurrencyTransactionPanel from "@/components/currency/CurrencyTransactionPanel";
 import EditPurseGrid from "@/components/currency/EditPurseGrid";
@@ -21,7 +22,6 @@ import {
   useCurrencySheetState,
 } from "@/hooks/useCurrencySheetState";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
 import {
   type CoinPurse,
   formatPurseSummary,
@@ -30,35 +30,20 @@ import {
 import { parseNonNegative, parseNonNegativeInt } from "@/utils/numbers";
 import { router } from "expo-router";
 import React from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Keyboard } from "react-native";
 
 const UpdateCurrencySheet = () => {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const character = useSelectedCharacter();
   const characterQuery = useCharacter(character.id);
   const gear = useCharacterGearCopper(character.id);
 
   if (characterQuery.status === "error") {
     return (
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          padding: theme.spacing.md,
-          paddingBottom: insets.bottom + theme.spacing.lg,
-        }}
-      >
+      <SheetContainer title="Currency" onClose={() => router.dismiss()}>
         <ThemedText variant="body">
           Failed to load currency information
         </ThemedText>
-      </View>
+      </SheetContainer>
     );
   }
 
@@ -88,8 +73,6 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
   gearCopper,
   itemsReady,
 }) => {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const db = useDatabase();
   const [state, dispatch] = useCurrencySheetState(initial);
   const { submitting, error, run, clearError } = useAsyncAction({
@@ -133,26 +116,12 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
     }, "Failed to update currency.");
   };
 
-  // On iOS, ScrollView must be the direct root of a fitToContents formSheet so
-  // native detent sizing doesn't collapse behind a KeyboardAvoidingView wrapper.
-  const sheetContent = (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.surface }}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: theme.spacing.md,
-        paddingBottom: insets.bottom + theme.spacing.lg,
-        gap: theme.spacing.md,
-      }}
+  return (
+    <SheetContainer
+      title="Currency"
+      subtitle={formatPurseSummary(purse)}
+      onClose={() => router.dismiss()}
     >
-      <View style={{ gap: theme.spacing.xs }}>
-        <ThemedText variant="headline">Currency</ThemedText>
-        <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
-          {formatPurseSummary(purse)}
-        </ThemedText>
-      </View>
-
       <WealthSummaryCard
         purseCopper={purseCopper}
         gearCopper={gearCopper}
@@ -194,26 +163,9 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         />
       )}
 
-      {error !== null && (
-        <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-          {error}
-        </ThemedText>
-      )}
-    </ScrollView>
+      <InlineError message={error} />
+    </SheetContainer>
   );
-
-  if (Platform.OS === "android") {
-    return (
-      <KeyboardAvoidingView
-        behavior="height"
-        style={{ backgroundColor: theme.colors.surface }}
-      >
-        {sheetContent}
-      </KeyboardAvoidingView>
-    );
-  }
-
-  return sheetContent;
 };
 
 export default UpdateCurrencySheet;

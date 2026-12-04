@@ -6,9 +6,8 @@ import {
   type CoinTxDraft,
   type TransactionDirection,
   TRANSACTION_COPY,
-  currencySheetInputStyle,
 } from "@/constants/currencySheet";
-import { useTheme } from "@/stores/ThemeContext";
+import { spacing } from "@/constants/theme";
 import {
   amountToCopper,
   type CoinDenomination,
@@ -37,7 +36,6 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
   onChangeDraft,
   onSubmit,
 }) => {
-  const theme = useTheme();
   const copy = TRANSACTION_COPY[direction];
   const parsedAmount = parseNonNegative(draft.amountText);
   const copper = amountToCopper(parsedAmount, draft.currency);
@@ -51,7 +49,7 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
     onChangeDraft({ currency });
 
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <View style={{ gap: spacing.md }}>
       <CoinInput
         amountText={draft.amountText}
         onChangeAmountText={(amountText) => onChangeDraft({ amountText })}
@@ -60,10 +58,7 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
         testIdPrefix={`currency-${direction}`}
         layout="stacked"
         fullWidthUnits
-        inputStyle={[
-          currencySheetInputStyle(theme),
-          { fontVariant: ["tabular-nums"] },
-        ]}
+        inputVariant="inset"
       />
       <PursePreview
         purse={purse}
@@ -78,11 +73,12 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
         }
       />
       <Input
+        variant="inset"
+        returnKeyType="done"
         placeholder={copy.notePlaceholder}
         value={draft.note}
         onChangeText={(note) => onChangeDraft({ note })}
         testID={`currency-${direction}-note-input`}
-        style={currencySheetInputStyle(theme)}
       />
       <Button
         title={
