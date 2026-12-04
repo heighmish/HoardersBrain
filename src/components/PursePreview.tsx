@@ -1,4 +1,4 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -43,7 +43,7 @@ const PursePreview: React.FC<PursePreviewProps> = ({
   }
 
   const renderSummary = (nextPurse: CoinPurse) => (
-    <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
+    <ThemedText variant="caption" tabularNums>
       {label}: {formatPurseSummary(nextPurse)}
     </ThemedText>
   );
@@ -67,22 +67,15 @@ const PursePreview: React.FC<PursePreviewProps> = ({
     <View style={{ gap: theme.spacing.xs }}>
       <ThemedText
         variant="caption"
-        style={{
-          color: theme.colors.warning,
-          fontVariant: ["tabular-nums"],
-        }}
+        tabularNums
+        accessibilityLiveRegion="polite"
+        style={{ color: theme.colors.warning }}
       >
         Exceeds purse ({deduction.availableGold.toFixed(2)} gp available)
         {skipPurse !== undefined ? " — purse will not be changed" : ""}
       </ThemedText>
       {skipPurse !== undefined || showUseAvailable ? (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: theme.spacing.xs,
-          }}
-        >
+        <ChipGroup>
           {skipPurse !== undefined ? (
             <BadgeChip
               label="Don't deduct"
@@ -101,7 +94,7 @@ const PursePreview: React.FC<PursePreviewProps> = ({
               color={theme.colors.accent}
             />
           ) : null}
-        </View>
+        </ChipGroup>
       ) : null}
     </View>
   );

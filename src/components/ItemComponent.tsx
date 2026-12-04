@@ -81,8 +81,8 @@ const ItemComponent: React.FC<ItemProps> = ({
   const theme = useTheme();
   const db = useDatabase();
   const { prefs } = useInventoryDisplay();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
-  const inlineMetrics = !isLargeText && !(isCompactWidth && fontScale > 1.15);
+  const { shouldStack } = useLayout();
+  const inlineMetrics = !shouldStack;
   const useAction = useAsyncAction();
 
   const hasRarityAccent = prefs.showRarity && item.rarity !== "Common";

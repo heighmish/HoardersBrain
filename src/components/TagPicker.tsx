@@ -1,7 +1,5 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { Tag } from "@/db/schema";
-import { useTheme } from "@/stores/ThemeContext";
-import { View } from "react-native";
 
 interface TagPickerProps {
   tags: readonly Tag[];
@@ -14,8 +12,6 @@ interface TagPickerProps {
  * children is selected, but only a directly selected tag is filled.
  */
 const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
-  const theme = useTheme();
-
   const activeTagIds = new Set(tags.map((tag) => tag.tag_id));
   const visibleSelectedTagIds = selectedTagIds.filter((id) =>
     activeTagIds.has(id),
@@ -31,13 +27,7 @@ const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
   }
 
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: theme.spacing.xs,
-      }}
-    >
+    <ChipGroup>
       {tags.map((tag) => {
         const children = childrenByParent.get(tag.tag_id) ?? [];
         const childSelected = children.some((child) =>
@@ -56,7 +46,7 @@ const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
           />
         );
       })}
-    </View>
+    </ChipGroup>
   );
 };
 

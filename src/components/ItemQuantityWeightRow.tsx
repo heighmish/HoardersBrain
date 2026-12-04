@@ -1,9 +1,10 @@
 import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import NumericInput from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
-import { useTheme } from "@/stores/ThemeContext";
+import { spacing } from "@/constants/theme";
+import { useLayout } from "@/hooks/useLayout";
 import { stepDecimalText, stepIntText } from "@/utils/numbers";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 interface ItemQuantityWeightRowProps {
   quantityText: string;
@@ -28,15 +29,16 @@ const ItemQuantityWeightRow = ({
   showWeight,
   totalWeightLabel,
 }: ItemQuantityWeightRowProps) => {
-  const theme = useTheme();
+  const { shouldStack } = useLayout();
 
   return (
-    <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+    <View style={[styles.row, shouldStack && styles.rowStacked]}>
       {showQuantity ? (
-        <View style={{ flex: 1, gap: theme.spacing.xs }}>
+        <View style={[styles.field, !shouldStack && styles.fieldGrow]}>
           <SectionLabel label="Quantity" />
           <NumericInput
             keyboardType="number-pad"
+            label="Quantity"
             value={quantityText}
             testID="item-quantity-input"
             onChangeText={onChangeQuantityText}
@@ -50,9 +52,10 @@ const ItemQuantityWeightRow = ({
         </View>
       ) : null}
       {showWeight ? (
-        <View style={{ flex: 1, gap: theme.spacing.xs }}>
+        <View style={[styles.field, !shouldStack && styles.fieldGrow]}>
           <SectionLabel label="Weight" />
           <NumericInput
+            label="Weight"
             value={weightText}
             testID="item-weight-input"
             onChangeText={onChangeWeightText}
@@ -64,10 +67,7 @@ const ItemQuantityWeightRow = ({
             }
           />
           {totalWeightLabel !== undefined ? (
-            <ThemedText
-              variant="caption"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
+            <ThemedText variant="caption" tabularNums>
               {totalWeightLabel}
             </ThemedText>
           ) : null}
@@ -76,5 +76,21 @@ const ItemQuantityWeightRow = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  rowStacked: {
+    flexDirection: "column",
+  },
+  field: {
+    gap: spacing.xs,
+  },
+  fieldGrow: {
+    flex: 1,
+  },
+});
 
 export default ItemQuantityWeightRow;

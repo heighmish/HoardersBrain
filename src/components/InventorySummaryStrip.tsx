@@ -112,7 +112,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   encumbranceReady,
 }) => {
   const theme = useTheme();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
+  const { shouldStack: stackTiles } = useLayout();
   const character = useCharacter(characterId);
 
   if (character.status === "error") {
@@ -129,7 +129,6 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
     return null;
   }
 
-  const stackTiles = isLargeText || (isCompactWidth && fontScale > 1.1);
   const goldValue = calculateTotalGoldValue(character.data);
   const compactPurse = formatCompactPurse(character.data);
   const currencyAccessibilityLabel = `Currency, ${goldValue.toFixed(2)} gp, ${formatPurseSummary(character.data)}`;

@@ -9,11 +9,12 @@ import {
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
-import Input from "@/components/Basic/Input";
+import Input, { InputRef } from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import { InlineError } from "@/components/Basic/ThemedText";
 import RarityPicker from "@/components/RarityPicker";
+import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   createStorageContainer,
@@ -29,17 +30,17 @@ import { returnToInventory } from "@/utils/navigation";
 import { parseNonNegative, stepDecimalText } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Keyboard, View } from "react-native";
+import { useRef, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 const CreateStorageForm = () => {
-  const theme = useTheme();
+  const { colors } = useTheme();
   const { storageId } = useLocalSearchParams<{ storageId?: string }>();
   const editingId = parseIdParam(storageId);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <AppHeader
         title={editingId === null ? "New container" : "Edit container"}
       />
@@ -79,9 +80,9 @@ interface StorageFormProps {
 }
 
 const StorageForm = ({ initialStorage }: StorageFormProps) => {
-  const theme = useTheme();
   const db = useDatabase();
   const character = useSelectedCharacter();
+  const descriptionRef = useRef<InputRef>(null);
   const isEditing = initialStorage !== null;
   const { submitting, error, run } = useAsyncAction({
     keepBusyOnSuccess: true,
@@ -153,39 +154,42 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.flex}>
       <KeyboardAwareScrollView
-        style={{ flex: 1 }}
+        style={styles.flex}
         bottomOffset={FORM_FOOTER_OFFSET}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.spacing.md,
-          gap: theme.spacing.md,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
-        <View style={{ gap: theme.spacing.sm }}>
+        <View style={styles.fieldGroup}>
           <Input
             placeholder="Name"
             value={storageInput.name}
             testID="storage-name-input"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => descriptionRef.current?.focus()}
             onChangeText={(text) =>
               setStorageInput((prev) => ({ ...prev, name: text }))
             }
           />
           <Input
+            ref={descriptionRef}
             placeholder="Description"
             value={storageInput.description ?? ""}
             testID="storage-description-input"
+            returnKeyType="done"
             onChangeText={(text) =>
               setStorageInput((prev) => ({ ...prev, description: text }))
             }
           />
         </View>
 
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Weight" />
           <NumericInput
+            label="Weight"
             value={weightText}
             testID="storage-weight-input"
             onChangeText={setWeightText}
@@ -194,7 +198,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           />
         </View>
 
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Encumbrance" />
           <DisclosureCard>
             <SwitchRow
@@ -227,7 +231,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           </DisclosureCard>
         </View>
 
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Optional details" />
           <DisclosureCard>
             <DisclosureRow
@@ -258,11 +262,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           </DisclosureCard>
         </View>
 
-        {error !== null && (
-          <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-            {error}
-          </ThemedText>
-        )}
+        <InlineError message={error} />
       </KeyboardAwareScrollView>
       <FormFooter>
         <Button
@@ -281,5 +281,21 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  fieldGroup: {
+    gap: spacing.sm,
+  },
+  sectionGroup: {
+    gap: spacing.xs,
+  },
+});
 
 export default CreateStorageForm;

@@ -1,5 +1,4 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
@@ -10,10 +9,11 @@ import {
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
-import Input from "@/components/Basic/Input";
+import Input, { InputRef } from "@/components/Basic/Input";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
+import ContainerPicker from "@/components/ContainerPicker";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import RarityPicker from "@/components/RarityPicker";
 import TagPicker from "@/components/TagPicker";
@@ -25,6 +25,7 @@ import ItemAcquisitionSection, {
   selectAcquisitionChoice,
 } from "@/components/item-form/ItemAcquisitionSection";
 import { Rarity } from "@/constants/databaseTypes";
+import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   createItem,
@@ -55,8 +56,8 @@ import {
 } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Keyboard, View } from "react-native";
+import { useRef, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ExpandedSection = "value" | "acquisition" | "rarity" | null;
@@ -124,7 +125,7 @@ const CreateItemForm = () => {
     : "New item";
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <AppHeader title={title} />
       {templateId === null ? (
         <ItemFormBody
@@ -190,8 +191,8 @@ const ItemFormBody = ({
   initialTemplate,
   initialName,
 }: ItemFormBodyProps) => {
-  const { colors, spacing } = useTheme();
   const db = useDatabase();
+  const descriptionRef = useRef<InputRef>(null);
   const [draft, setDraft] = useState(() =>
     createInitialDraft(initialTemplate, initialName),
   );
@@ -373,25 +374,30 @@ const ItemFormBody = ({
     setExpanded((prev) => (prev === section ? null : section));
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.flex}>
       <KeyboardAwareScrollView
-        style={{ flex: 1 }}
+        style={styles.flex}
         bottomOffset={FORM_FOOTER_OFFSET}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}
+        contentContainerStyle={styles.scrollContent}
       >
-        <View style={{ gap: spacing.sm }}>
+        <View style={styles.fieldGroup}>
           <Input
             placeholder="Name"
             value={draft.name}
             testID="item-name-input"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => descriptionRef.current?.focus()}
             onChangeText={(name) => patchDraft({ name })}
           />
           <Input
+            ref={descriptionRef}
             placeholder="Description"
             value={draft.description}
             testID="item-description-input"
+            returnKeyType="done"
             onChangeText={(description) => patchDraft({ description })}
           />
         </View>
@@ -406,35 +412,19 @@ const ItemFormBody = ({
         />
 
         {!isTemplate ? (
-          <View style={{ gap: spacing.xs }}>
+          <View style={styles.sectionGroup}>
             <SectionLabel label="Container" />
-            {containerList.length === 0 ? (
-              <ThemedText variant="subhead">No containers</ThemedText>
-            ) : (
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: spacing.xs,
-                }}
-              >
-                {containerList.map((container) => (
-                  <BadgeChip
-                    key={`container-${container.storage_location_id}`}
-                    label={container.name}
-                    onPress={() =>
-                      setSelectedContainerId(container.storage_location_id)
-                    }
-                    selected={container.storage_location_id === containerId}
-                    testID={`item-container-${container.storage_location_id}`}
-                  />
-                ))}
-              </View>
-            )}
+            <ContainerPicker
+              containers={containerList}
+              selectedId={containerId}
+              onSelect={setSelectedContainerId}
+              testIdPrefix="item-container"
+              emptyText="No containers"
+            />
           </View>
         ) : null}
 
-        <View style={{ gap: spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label={isTemplate ? "Default tags" : "Tags"} />
           {allTags.length === 0 ? (
             <ThemedText variant="subhead">No tags</ThemedText>
@@ -447,7 +437,7 @@ const ItemFormBody = ({
           )}
         </View>
 
-        <View style={{ gap: spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Optional details" />
           <DisclosureCard>
             <DisclosureRow
@@ -516,7 +506,7 @@ const ItemFormBody = ({
         </View>
 
         {!isTemplate ? (
-          <View style={{ gap: spacing.xs }}>
+          <View style={styles.sectionGroup}>
             <SectionLabel label="Library" />
             <DisclosureCard>
               <SwitchRow
@@ -533,8 +523,7 @@ const ItemFormBody = ({
         {isTemplate && initialTemplate !== null ? (
           <Button
             title="Delete template"
-            variant="secondary"
-            style={{ borderColor: colors.error }}
+            variant="destructiveOutline"
             testID="delete-template-button"
             loading={action.submitting}
             disabled={action.submitting}
@@ -543,11 +532,7 @@ const ItemFormBody = ({
           />
         ) : null}
 
-        {action.error !== null ? (
-          <ThemedText variant="caption" style={{ color: colors.error }}>
-            {action.error}
-          </ThemedText>
-        ) : null}
+        <InlineError message={action.error} />
       </KeyboardAwareScrollView>
       <FormFooter>
         <Button
@@ -566,5 +551,21 @@ const ItemFormBody = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  fieldGroup: {
+    gap: spacing.sm,
+  },
+  sectionGroup: {
+    gap: spacing.xs,
+  },
+});
 
 export default CreateItemForm;
