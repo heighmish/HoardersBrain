@@ -11,6 +11,14 @@ if [ -n "$hex_violations" ]; then
   status=1
 fi
 
+rgba_violations=$(grep -rnE "\brgba?\s*\(" src/app src/components || true)
+if [ -n "$rgba_violations" ]; then
+  echo "Raw rgb()/rgba() color literals in src/app or src/components:"
+  echo "$rgba_violations"
+  echo "Color values live in src/constants/theme*.ts and src/constants/rarity.ts. Use useTheme() colors or shadows. See TOKENS.md."
+  status=1
+fi
+
 fontsize_violations=$(grep -rnE "fontSize: *[0-9]" src/app src/components || true)
 if [ -n "$fontsize_violations" ]; then
   echo "Raw fontSize literals in src/app or src/components:"
@@ -48,7 +56,23 @@ dimensions_violations=$(grep -rnE "\b(useWindowDimensions|Dimensions\.get|PixelR
 if [ -n "$dimensions_violations" ]; then
   echo "Direct window dimension or fontScale reads in src/app or src/components:"
   echo "$dimensions_violations"
-  echo "Read responsive metrics through src/hooks/useLayout.ts instead."
+  echo "Use src/hooks/useLayout.ts (shouldStack) strictly for structural row-to-column switches; prefer flexbox wrapping otherwise. See TOKENS.md."
+  status=1
+fi
+
+pressin_violations=$(grep -rnE "\bonPressIn=" src/app src/components || true)
+if [ -n "$pressin_violations" ]; then
+  echo "onPressIn handlers in src/app or src/components:"
+  echo "$pressin_violations"
+  echo "Use onPress instead of onPressIn so VoiceOver/TalkBack double-tap activation works reliably and ScrollViews do not misfire. See TOKENS.md."
+  status=1
+fi
+
+pressed_opacity_violations=$(grep -rnE "(pressed\s*\?\s*0\.|pressed\s*&&\s*\{\s*opacity:\s*0\.)" src/app src/components || true)
+if [ -n "$pressed_opacity_violations" ]; then
+  echo "Hardcoded pressed opacity literals in src/app or src/components:"
+  echo "$pressed_opacity_violations"
+  echo "Use theme.opacity.pressed instead of hardcoded pressed opacity values. See TOKENS.md."
   status=1
 fi
 
