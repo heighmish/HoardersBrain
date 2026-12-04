@@ -1,11 +1,11 @@
 import ThemedText from "@/components/Basic/ThemedText";
-import { rarityColors } from "@/constants/rarity";
+import { getRarityColor } from "@/constants/rarity";
+import { layout, radius, spacing } from "@/constants/theme";
 import type { ItemTemplate } from "@/db/schema";
-import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 // Off-grid 3px accent bar matching ItemComponent's rarity indicator.
 const RARITY_BAR_WIDTH = 3;
@@ -26,7 +26,6 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   testID,
 }) => {
   const theme = useTheme();
-  const { isLargeText } = useLayout();
   const metadata = [
     showWeight ? `Weight ${formatWeight(template.weight)}` : "",
     template.value !== null && template.value_currency !== null
@@ -38,64 +37,88 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   const subtitle = [metadata, template.default_tags.join(", ")]
     .filter((part) => part.length > 0)
     .join(" · ");
-  const accessibilityLabel =
-    subtitle.length > 0 ? `${template.name}, ${subtitle}` : template.name;
+  // Rarity leads the spoken label so it is never conveyed by the accent bar alone.
+  const accessibilityLabel = [
+    template.name,
+    template.rarity !== "Common" ? template.rarity : "",
+    metadata,
+    template.default_tags.join(", "),
+  ]
+    .filter((part) => part.length > 0)
+    .join(", ");
 
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        paddingRight: theme.spacing.md,
-        gap: theme.spacing.sm,
-      }}
-    >
+    <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         testID={testID}
         onPress={onPress}
-        style={({ pressed }) => ({
-          flex: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          minHeight: theme.layout.touchMin,
-          paddingLeft: theme.spacing.md,
-          paddingVertical: theme.spacing.sm,
-          gap: theme.spacing.sm,
-          opacity: pressed ? theme.opacity.pressed : 1,
-        })}
+        style={({ pressed }) => [
+          styles.press,
+          { opacity: pressed ? theme.opacity.pressed : 1 },
+        ]}
       >
         {template.rarity !== "Common" ? (
           <View
-            style={{
-              width: RARITY_BAR_WIDTH,
-              alignSelf: "stretch",
-              borderRadius: theme.radius.full,
-              backgroundColor: rarityColors[template.rarity],
-            }}
+            style={[
+              styles.rarityBar,
+              {
+                backgroundColor: getRarityColor(
+                  template.rarity,
+                  theme.resolvedMode,
+                ),
+              },
+            ]}
           />
         ) : null}
-        <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.xs }}>
-          <ThemedText variant="body" numberOfLines={isLargeText ? 3 : 2}>
+        <View style={styles.textBlock}>
+          <ThemedText variant="body" numberOfLines={3}>
             {template.name}
           </ThemedText>
           {subtitle.length > 0 ? (
-            <ThemedText
-              variant="caption"
-              numberOfLines={isLargeText ? 2 : 1}
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
+            <ThemedText variant="caption" tabularNums>
               {subtitle}
             </ThemedText>
           ) : null}
         </View>
       </Pressable>
       {trailing != null ? (
-        <View style={{ flexShrink: 0 }}>{trailing}</View>
+        <View style={styles.trailing}>{trailing}</View>
       ) : null}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: spacing.md,
+    gap: spacing.sm,
+  },
+  press: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: layout.touchMin,
+    paddingLeft: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+  },
+  rarityBar: {
+    width: RARITY_BAR_WIDTH,
+    alignSelf: "stretch",
+    borderRadius: radius.full,
+  },
+  textBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  trailing: {
+    flexShrink: 0,
+  },
+});
 
 export default LibraryTemplateRow;

@@ -80,7 +80,6 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
       searchTestID="inventory-search-input"
       showClear={hasSearchInput}
       clearTestID="inventory-search-clear"
-      clearPressedOpacity={0.6}
       onClear={() => dispatch({ type: "CLEAR_ALL" })}
       leadingSlot={
         singleActiveTagChip !== undefined
@@ -139,9 +138,9 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
           style={{
             width: SEARCH_PILL_MIN_HEIGHT,
             height: SEARCH_PILL_MIN_HEIGHT,
-            backgroundColor: theme.colors.accent,
             alignItems: "center",
             justifyContent: "center",
+            backgroundColor: theme.colors.accent,
           }}
         >
           <AntDesign

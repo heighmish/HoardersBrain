@@ -1,6 +1,7 @@
 import OverlineLabel from "@/components/Basic/OverlineLabel";
-import ThemedText from "@/components/Basic/ThemedText";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import EncumbranceRing from "@/components/inventory/EncumbranceRing";
+import { layout, radius, spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useLayout } from "@/hooks/useLayout";
@@ -17,12 +18,20 @@ import {
   formatWeight,
   sumCarriedWeight,
 } from "@/utils/encumbrance";
+import type { EncumbranceTone } from "@/utils/encumbrance";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 const TILE_PADDING = 12; // Compact tile inset between sm (8) and md (16)
+
+// Spoken status words keep encumbrance meaning out of color alone.
+const ENCUMBRANCE_STATUS_LABEL: Record<EncumbranceTone, string> = {
+  success: "Normal",
+  warning: "Encumbered",
+  error: "Overloaded",
+};
 
 interface TileHeaderProps {
   label: string;
@@ -31,14 +40,7 @@ interface TileHeaderProps {
 const TileHeader: React.FC<TileHeaderProps> = ({ label }) => {
   const theme = useTheme();
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: theme.spacing.xs,
-      }}
-    >
+    <View style={styles.tileHeader}>
       <OverlineLabel style={{ flexShrink: 1 }}>{label}</OverlineLabel>
       <AntDesign
         name="right"
@@ -52,6 +54,9 @@ const TileHeader: React.FC<TileHeaderProps> = ({ label }) => {
 interface SummaryTileProps {
   label: string;
   accessibilityLabel: string;
+  accessibilityValue?: React.ComponentProps<
+    typeof Pressable
+  >["accessibilityValue"];
   testID: string;
   onPress: () => void;
   stacked: boolean;
@@ -61,6 +66,7 @@ interface SummaryTileProps {
 const SummaryTile: React.FC<SummaryTileProps> = ({
   label,
   accessibilityLabel,
+  accessibilityValue,
   testID,
   onPress,
   stacked,
@@ -72,22 +78,19 @@ const SummaryTile: React.FC<SummaryTileProps> = ({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityValue={accessibilityValue}
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => ({
-        flex: stacked ? undefined : 1,
-        backgroundColor: theme.colors.surface,
-        borderColor: theme.colors.border,
-        borderWidth: theme.layout.hairline,
-        boxShadow: theme.shadows.card,
-        borderRadius: theme.radius.lg,
-        borderCurve: "continuous",
-        padding: TILE_PADDING,
-        minHeight: theme.layout.touchMin,
-        justifyContent: "space-between",
-        gap: theme.spacing.xs,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      style={({ pressed }) => [
+        styles.tile,
+        {
+          flex: stacked ? undefined : 1,
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+          boxShadow: theme.shadows.card,
+          opacity: pressed ? theme.opacity.pressed : 1,
+        },
+      ]}
     >
       <TileHeader label={label} />
       {children}
@@ -115,15 +118,9 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   if (character.status === "error") {
     return (
       <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          borderRadius: theme.radius.md,
-          padding: theme.spacing.sm,
-        }}
+        style={[styles.errorShell, { backgroundColor: theme.colors.surface }]}
       >
-        <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-          Failed to load character summary
-        </ThemedText>
+        <InlineError message="Failed to load character summary" />
       </View>
     );
   }
@@ -143,23 +140,23 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
         const carried = sumCarriedWeight(items, containers);
         const max = character.data.max_encumbrance;
         const percent = calculateEncumbrancePercent(carried, max);
+        const tone = determineEncumbranceTone(carried, max);
         return {
+          carried,
           carriedFormatted: formatWeight(carried),
           max,
           percent,
           ratio: calculateEncumbranceFillRatio(carried, max),
-          color: theme.colors[determineEncumbranceTone(carried, max)],
+          tone,
+          statusLabel: ENCUMBRANCE_STATUS_LABEL[tone],
+          color: theme.colors[tone],
         };
       })()
     : null;
 
   return (
     <View
-      style={{
-        flexDirection: stackTiles ? "column" : "row",
-        alignItems: "stretch",
-        gap: theme.spacing.sm,
-      }}
+      style={[styles.strip, { flexDirection: stackTiles ? "column" : "row" }]}
       testID="inventory-summary-strip"
     >
       <SummaryTile
@@ -169,24 +166,20 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
         onPress={() => router.push("/UpdateCurrencySheet")}
         stacked={stackTiles}
       >
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.tileBody}>
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "baseline",
-              gap: theme.spacing.xs,
-              flexWrap: stackTiles ? "wrap" : "nowrap",
-            }}
+            style={[
+              styles.currencyAmountRow,
+              { flexWrap: stackTiles ? "wrap" : "nowrap" },
+            ]}
           >
             <ThemedText
               variant="headline"
+              tabularNums
               numberOfLines={1}
               adjustsFontSizeToFit={!stackTiles}
               minimumFontScale={0.75}
-              style={{
-                fontVariant: ["tabular-nums"],
-                flexShrink: 1,
-              }}
+              style={{ flexShrink: 1 }}
             >
               {goldValue.toFixed(2)}
             </ThemedText>
@@ -196,10 +189,8 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
           </View>
           <ThemedText
             variant="caption"
+            tabularNums
             numberOfLines={stackTiles ? 2 : 1}
-            style={{
-              fontVariant: ["tabular-nums"],
-            }}
           >
             {compactPurse}
           </ThemedText>
@@ -209,75 +200,60 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
       {encumbrance !== null ? (
         <SummaryTile
           label="Encumbrance"
-          accessibilityLabel={`Encumbrance, ${encumbrance.carriedFormatted} of ${encumbrance.max}, ${encumbrance.percent}% load`}
+          accessibilityLabel={`Encumbrance, ${encumbrance.carriedFormatted} of ${encumbrance.max}, ${encumbrance.percent}% load, ${encumbrance.statusLabel}`}
+          accessibilityValue={{
+            min: 0,
+            max: encumbrance.max,
+            now: encumbrance.carried,
+          }}
           testID="encumbrance-card"
           onPress={() => router.push("/CharacterSettings")}
           stacked={stackTiles}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: theme.spacing.sm,
-            }}
-          >
-            <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.xs }}>
+          <View style={styles.encumbranceRow}>
+            <View style={styles.encumbranceBody}>
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "baseline",
-                  flexWrap: stackTiles ? "wrap" : "nowrap",
-                }}
+                style={[
+                  styles.encumbranceAmountRow,
+                  { flexWrap: stackTiles ? "wrap" : "nowrap" },
+                ]}
               >
                 <ThemedText
                   variant="headline"
+                  tabularNums
                   numberOfLines={1}
                   adjustsFontSizeToFit={!stackTiles}
                   minimumFontScale={0.75}
-                  style={{
-                    fontVariant: ["tabular-nums"],
-                    flexShrink: 1,
-                  }}
+                  style={{ flexShrink: 1 }}
                 >
                   {encumbrance.carriedFormatted}
                 </ThemedText>
                 <ThemedText
                   variant="caption"
+                  tabularNums
                   numberOfLines={1}
-                  style={{
-                    fontVariant: ["tabular-nums"],
-                    flexShrink: 1,
-                  }}
+                  style={{ flexShrink: 1 }}
                 >
                   /{encumbrance.max}
                 </ThemedText>
               </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: theme.spacing.xs,
-                }}
-              >
+              <View style={styles.loadRow}>
                 <View
                   accessible={false}
-                  style={{
-                    width: 6, // Compact status dot beside load percentage
-                    height: 6,
-                    borderRadius: theme.radius.full,
-                    backgroundColor: encumbrance.color,
-                  }}
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: encumbrance.color },
+                  ]}
                 />
                 <ThemedText
                   variant="caption"
+                  tabularNums
                   numberOfLines={1}
-                  style={{
-                    fontVariant: ["tabular-nums"],
-                    flexShrink: 1,
-                  }}
+                  style={{ flexShrink: 1 }}
                 >
-                  {encumbrance.percent}% load
+                  {encumbrance.tone === "success"
+                    ? `${encumbrance.percent}% load`
+                    : `${encumbrance.percent}% load · ${encumbrance.statusLabel}`}
                 </ThemedText>
               </View>
             </View>
@@ -292,5 +268,64 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  errorShell: {
+    borderRadius: radius.md,
+    padding: spacing.sm,
+  },
+  strip: {
+    alignItems: "stretch",
+    gap: spacing.sm,
+  },
+  tile: {
+    borderWidth: layout.hairline,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+    padding: TILE_PADDING,
+    minHeight: layout.touchMin,
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  tileHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  tileBody: {
+    gap: spacing.xs,
+  },
+  currencyAmountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: spacing.xs,
+  },
+  encumbranceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  encumbranceBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  encumbranceAmountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  loadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  statusDot: {
+    width: 6, // Compact status dot beside load percentage
+    height: 6,
+    borderRadius: radius.full,
+  },
+});
 
 export default InventorySummaryStrip;

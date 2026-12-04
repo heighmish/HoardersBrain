@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Input from "@/components/Basic/Input";
+import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 
-export const SEARCH_PILL_MIN_HEIGHT = 48; // Floating search pill minimum touch height
+export const SEARCH_PILL_MIN_HEIGHT = layout.rowMin;
 
 interface DockActionButtonProps {
   accessibilityLabel: string;
@@ -37,16 +38,18 @@ export const DockActionButton: React.FC<DockActionButtonProps> = ({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       testID={testID}
-      style={{
-        borderRadius: theme.radius.full,
-        backgroundColor: theme.colors.background,
-        boxShadow: theme.shadows.raised,
-      }}
+      style={[
+        styles.dockAction,
+        {
+          backgroundColor: theme.colors.background,
+          boxShadow: theme.shadows.raised,
+        },
+      ]}
     >
       {({ pressed }) => (
         <View
           style={[
-            { borderRadius: theme.radius.full },
+            styles.dockActionInner,
             style,
             { opacity: pressed ? theme.opacity.pressed : 1 },
           ]}
@@ -72,7 +75,6 @@ interface FloatingSearchDockProps {
   showClear: boolean;
   clearTestID: string;
   onClear: () => void;
-  clearPressedOpacity?: number;
   /** Rendered inside the pill, between the search icon and the input. */
   leadingSlot?: ReactNode;
   /** Rendered above the search pill row. */
@@ -94,7 +96,6 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
   showClear,
   clearTestID,
   onClear,
-  clearPressedOpacity,
   leadingSlot,
   topSlot,
   trailingSlot,
@@ -114,46 +115,32 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
       pointerEvents="box-none"
       offset={{ closed: 0, opened: tabBarOffset }}
       onLayout={handleLayout}
-      style={{
-        position: "absolute",
-        left: theme.spacing.sm,
-        right: theme.spacing.sm,
-        bottom: theme.spacing.md,
-        // Yoga collapses the gap when only one child renders.
-        gap: theme.spacing.sm,
-      }}
+      style={styles.dock}
     >
       {topSlot}
-      <View
-        pointerEvents="box-none"
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.sm,
-        }}
-      >
+      <View pointerEvents="box-none" style={styles.row}>
         <View
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.spacing.xs,
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderWidth: 1,
-            borderRadius: theme.radius.full,
-            paddingHorizontal: theme.spacing.md,
-            minHeight: SEARCH_PILL_MIN_HEIGHT,
-            boxShadow: theme.shadows.raised,
-          }}
+          style={[
+            styles.pill,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.borderControl,
+              boxShadow: theme.shadows.raised,
+            },
+          ]}
         >
           <Ionicons
             name="search-outline"
             size={18}
             color={theme.colors.textMuted}
+            accessible={false}
+            importantForAccessibility="no"
           />
           {leadingSlot}
           <Input
+            variant="bare"
+            accessibilityRole="search"
+            accessibilityLabel={placeholder}
             placeholder={placeholder}
             value={value}
             onChangeText={onChangeText}
@@ -161,24 +148,16 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
             onBlur={onBlur}
             returnKeyType="search"
             testID={searchTestID}
-            style={{
-              flex: 1,
-              borderWidth: 0,
-              backgroundColor: "transparent",
-              paddingHorizontal: 0,
-              paddingVertical: theme.spacing.xs,
-            }}
+            style={styles.input}
           />
           {showClear ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Clear search"
               onPress={onClear}
-              hitSlop={8}
+              hitSlop={13}
               style={({ pressed }) => ({
-                opacity: pressed
-                  ? (clearPressedOpacity ?? theme.opacity.pressed)
-                  : 1,
+                opacity: pressed ? theme.opacity.pressed : 1,
               })}
               testID={clearTestID}
             >
@@ -195,5 +174,41 @@ const FloatingSearchDock: React.FC<FloatingSearchDockProps> = ({
     </KeyboardStickyView>
   );
 };
+
+const styles = StyleSheet.create({
+  dock: {
+    position: "absolute",
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.md,
+    // Yoga collapses the gap when only one child renders.
+    gap: spacing.sm,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  pill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    borderWidth: layout.hairline,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    minHeight: SEARCH_PILL_MIN_HEIGHT,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: spacing.xs,
+  },
+  dockAction: {
+    borderRadius: radius.full,
+  },
+  dockActionInner: {
+    borderRadius: radius.full,
+  },
+});
 
 export default FloatingSearchDock;

@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText from "@/components/Basic/ThemedText";
+import { layout, radius, spacing } from "@/constants/theme";
 import { Ledger, LedgerKind } from "@/db/schema";
 import { LedgerRowStates } from "@/hooks/useLedgerRowStates";
 import { useTheme } from "@/stores/ThemeContext";
@@ -71,13 +72,7 @@ const LedgerRowItem = ({
 
   if (row.type === "day") {
     return (
-      <View
-        style={{
-          paddingHorizontal: theme.spacing.xs,
-          paddingTop: theme.spacing.sm,
-          paddingBottom: theme.spacing.xs,
-        }}
-      >
+      <View style={styles.dayHeader}>
         <SectionLabel label={row.title} />
       </View>
     );
@@ -85,7 +80,12 @@ const LedgerRowItem = ({
 
   const { entry, isFirstInDay, isLastInDay } = row;
   const parsedTimestamp = parseLedgerTimestamp(entry.timestamp);
-  const hasDelta = entry.copper_delta !== null && entry.copper_delta !== 0;
+  const timeLabel =
+    parsedTimestamp !== null ? formatLedgerTime(parsedTimestamp) : "";
+  const deltaLabel =
+    entry.copper_delta !== null && entry.copper_delta !== 0
+      ? formatSignedCopper(entry.copper_delta)
+      : "";
   const deltaColor =
     (entry.copper_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
 
@@ -104,104 +104,150 @@ const LedgerRowItem = ({
     rowStates.latestDeletedContainerLedgerId.get(entry.storage_location_id) ===
       entry.ledger_id;
 
-  const isPressable =
-    entry.item_id !== null && rowStates.activeItemIds.has(entry.item_id);
+  const activeItemId =
+    entry.item_id !== null && rowStates.activeItemIds.has(entry.item_id)
+      ? entry.item_id
+      : null;
 
-  const rowStyle = {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    minHeight: theme.layout.touchMin,
-    borderTopLeftRadius: isFirstInDay ? theme.radius.lg : 0,
-    borderTopRightRadius: isFirstInDay ? theme.radius.lg : 0,
-    borderBottomLeftRadius: isLastInDay ? theme.radius.lg : 0,
-    borderBottomRightRadius: isLastInDay ? theme.radius.lg : 0,
-    borderCurve: "continuous" as const,
-    borderColor: theme.colors.border,
-    borderBottomWidth: isLastInDay ? 0 : theme.layout.hairline,
-    marginBottom: isLastInDay ? theme.spacing.sm : 0,
-  } as const;
+  const rowMetaSummary = [timeLabel, deltaLabel]
+    .filter((part) => part.length > 0)
+    .join(", ");
+  const a11yProps = {
+    accessibilityLabel: entry.message,
+    accessibilityValue:
+      rowMetaSummary.length > 0 ? { text: rowMetaSummary } : undefined,
+  };
 
-  const body = (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.sm,
-      }}
-    >
+  const bodyContent = (
+    <>
       <Ionicons
         name={ENTRY_ICON[entry.kind]}
         size={18}
         color={theme.colors.textMuted}
+        accessible={false}
+        importantForAccessibility="no"
       />
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+      <View style={styles.textBlock}>
         <ThemedText variant="subhead" style={{ color: theme.colors.text }}>
           {entry.message}
         </ThemedText>
-        {parsedTimestamp !== null ? (
-          <ThemedText
-            variant="caption"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {formatLedgerTime(parsedTimestamp)}
+        {timeLabel.length > 0 ? (
+          <ThemedText variant="caption" tabularNums>
+            {timeLabel}
           </ThemedText>
         ) : null}
       </View>
-      <View style={{ alignItems: "flex-end", gap: theme.spacing.xs }}>
-        {hasDelta && entry.copper_delta !== null ? (
-          <ThemedText
-            variant="caption"
-            style={{
-              color: deltaColor,
-              fontWeight: "600",
-              fontVariant: ["tabular-nums"],
+      {deltaLabel.length > 0 ? (
+        <ThemedText
+          variant="caption"
+          tabularNums
+          style={[styles.delta, { color: deltaColor }]}
+        >
+          {deltaLabel}
+        </ThemedText>
+      ) : null}
+    </>
+  );
+
+  const restorePill =
+    showItemRestore || showContainerRestore ? (
+      <RowActionPill
+        label="Restore"
+        accessibilityLabel="Restore"
+        accessibilityHint={entry.message}
+        disabled={restoring}
+        onPress={() => onRestore(entry)}
+        testID={
+          showItemRestore
+            ? `ledger-restore-item-${entry.item_id}`
+            : `ledger-restore-container-${entry.storage_location_id}`
+        }
+      />
+    ) : null;
+
+  return (
+    <View
+      style={[
+        styles.row,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+        },
+        isFirstInDay && styles.rowFirst,
+        isLastInDay && styles.rowLast,
+      ]}
+    >
+      <View style={styles.rowInner}>
+        {activeItemId !== null ? (
+          <Pressable
+            {...a11yProps}
+            accessibilityRole="button"
+            onPress={() => {
+              router.push({
+                pathname: "/ItemDetail",
+                params: { itemId: activeItemId },
+              });
             }}
+            style={({ pressed }) => [
+              styles.body,
+              pressed && { opacity: theme.opacity.pressed },
+            ]}
+            testID={`ledger-entry-${entry.ledger_id}`}
           >
-            {formatSignedCopper(entry.copper_delta)}
-          </ThemedText>
-        ) : null}
-        {showItemRestore || showContainerRestore ? (
-          <RowActionPill
-            label="Restore"
-            accessibilityLabel="Restore"
-            disabled={restoring}
-            hitSlop={8}
-            onPress={(event) => {
-              event.stopPropagation();
-              onRestore(entry);
-            }}
-            testID={
-              showItemRestore
-                ? `ledger-restore-item-${entry.item_id}`
-                : `ledger-restore-container-${entry.storage_location_id}`
-            }
-          />
-        ) : null}
+            {bodyContent}
+          </Pressable>
+        ) : (
+          <View accessible {...a11yProps} style={styles.body}>
+            {bodyContent}
+          </View>
+        )}
+        {restorePill}
       </View>
     </View>
   );
-
-  if (!isPressable || entry.item_id === null) {
-    return <View style={rowStyle}>{body}</View>;
-  }
-
-  const itemId = entry.item_id;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => {
-        router.push({ pathname: "/ItemDetail", params: { itemId } });
-      }}
-      style={({ pressed }) => ({
-        ...rowStyle,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
-      testID={`ledger-entry-${entry.ledger_id}`}
-    >
-      {body}
-    </Pressable>
-  );
 };
+
+const styles = StyleSheet.create({
+  dayHeader: {
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  row: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: layout.touchMin,
+    borderCurve: "continuous",
+    borderBottomWidth: layout.hairline,
+  },
+  rowFirst: {
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  rowLast: {
+    borderBottomWidth: 0,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    marginBottom: spacing.sm,
+  },
+  rowInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  body: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  textBlock: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  delta: {
+    fontWeight: "600",
+  },
+});
 
 export default LedgerRowItem;

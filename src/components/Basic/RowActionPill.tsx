@@ -1,13 +1,13 @@
 import { layout, radius, spacing } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
-import type { GestureResponderEvent } from "react-native";
 import { Pressable, StyleSheet } from "react-native";
 
 interface RowActionPillProps {
   label: string;
-  onPress: (event: GestureResponderEvent) => void;
+  onPress: () => void;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   disabled?: boolean;
   hitSlop?: number;
   tabularNums?: boolean;
@@ -15,13 +15,14 @@ interface RowActionPillProps {
 }
 
 /**
- * Compact outlined pill for a single row action (quick use, restore). Callers
- * stop propagation themselves when the pill sits inside a pressable row.
+ * Compact outlined pill for a single row action (quick use, restore). Render
+ * as a sibling to the row's Pressable rather than nested inside it.
  */
 const RowActionPill: React.FC<RowActionPillProps> = ({
   label,
   onPress,
   accessibilityLabel,
+  accessibilityHint,
   disabled = false,
   hitSlop = 10,
   tabularNums = false,
@@ -33,6 +34,7 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPress}

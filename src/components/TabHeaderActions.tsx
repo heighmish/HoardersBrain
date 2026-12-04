@@ -1,7 +1,8 @@
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import ThemedText from "@/components/Basic/ThemedText";
+import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 
 interface CharacterSwitcherButtonProps {
@@ -18,18 +19,15 @@ export const CharacterSwitcherButton: React.FC<
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={characterName}
+      accessibilityHint="Opens character switcher"
       testID={testID}
       onPress={() => {
         router.push("/ChangeCharacterSheet");
       }}
-      style={({ pressed }) => ({
-        paddingLeft: theme.spacing.sm,
-        maxWidth: 220, // Keeps switcher clear of headerRight icons on narrow screens
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.xs,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      style={({ pressed }) => [
+        styles.switcher,
+        { opacity: pressed ? theme.opacity.pressed : 1 },
+      ]}
     >
       <ThemedText
         variant="headline"
@@ -54,7 +52,6 @@ interface HeaderIconButtonProps {
   testID: string;
   onPress: () => void;
   selected?: boolean;
-  pressedOpacity?: number;
   children: React.ReactNode;
 }
 
@@ -64,7 +61,6 @@ export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
   testID,
   onPress,
   selected,
-  pressedOpacity,
   children,
 }) => {
   const theme = useTheme();
@@ -76,12 +72,13 @@ export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
       accessibilityState={selected !== undefined ? { selected } : undefined}
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => ({
-        padding: theme.spacing.sm,
-        borderRadius: theme.radius.sm,
-        backgroundColor: selected ? theme.colors.background : undefined,
-        opacity: pressed ? (pressedOpacity ?? theme.opacity.pressed) : 1,
-      })}
+      style={({ pressed }) => [
+        styles.iconButton,
+        {
+          backgroundColor: selected ? theme.colors.background : undefined,
+          opacity: pressed ? theme.opacity.pressed : 1,
+        },
+      ]}
     >
       {children}
     </Pressable>
@@ -90,12 +87,10 @@ export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
 
 interface SettingsHeaderButtonProps {
   testID: string;
-  pressedOpacity?: number;
 }
 
 export const SettingsHeaderButton: React.FC<SettingsHeaderButtonProps> = ({
   testID,
-  pressedOpacity,
 }) => {
   const theme = useTheme();
 
@@ -103,7 +98,6 @@ export const SettingsHeaderButton: React.FC<SettingsHeaderButtonProps> = ({
     <HeaderIconButton
       accessibilityLabel="Settings"
       testID={testID}
-      pressedOpacity={pressedOpacity}
       onPress={() => {
         router.push("/Settings");
       }}
@@ -112,3 +106,22 @@ export const SettingsHeaderButton: React.FC<SettingsHeaderButtonProps> = ({
     </HeaderIconButton>
   );
 };
+
+const styles = StyleSheet.create({
+  switcher: {
+    paddingLeft: spacing.sm,
+    maxWidth: 220, // Keeps switcher clear of headerRight icons on narrow screens
+    minHeight: layout.touchMin,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  iconButton: {
+    padding: spacing.sm,
+    borderRadius: radius.sm,
+    minWidth: layout.touchMin,
+    minHeight: layout.touchMin,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

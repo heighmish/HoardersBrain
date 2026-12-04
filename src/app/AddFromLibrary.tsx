@@ -1,16 +1,17 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
   DisclosureCard,
   SectionLabel,
 } from "@/components/Basic/DisclosureSection";
+import EmptyState from "@/components/Basic/EmptyState";
 import FormFooter from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import { InlineError } from "@/components/Basic/ThemedText";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { addTemplatesToContainer } from "@/db/repositories";
@@ -187,13 +188,7 @@ const AddFromLibraryBody = ({
             {containerList.length > 0 ? (
               <View style={{ gap: theme.spacing.xs }}>
                 <SectionLabel label="Container" />
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: theme.spacing.xs,
-                  }}
-                >
+                <ChipGroup>
                   {containerList.map((container) => (
                     <BadgeChip
                       key={`library-container-chip-${container.storage_location_id}`}
@@ -205,12 +200,12 @@ const AddFromLibraryBody = ({
                       testID={`library-container-chip-${container.storage_location_id}`}
                     />
                   ))}
-                </View>
+                </ChipGroup>
               </View>
             ) : null}
 
             {templates.data.length === 0 ? (
-              <ThemedText variant="subhead">No templates</ThemedText>
+              <EmptyState message="No templates" showIcon={false} />
             ) : (
               <>
                 {showCreateRow ? (
@@ -272,14 +267,7 @@ const AddFromLibraryBody = ({
               </>
             )}
 
-            {action.error !== null ? (
-              <ThemedText
-                variant="caption"
-                style={{ color: theme.colors.error }}
-              >
-                {action.error}
-              </ThemedText>
-            ) : null}
+            <InlineError message={action.error} />
           </ScrollView>
 
           <FormFooter>

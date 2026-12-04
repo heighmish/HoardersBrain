@@ -1,5 +1,5 @@
+import EmptyState from "@/components/Basic/EmptyState";
 import AddContainerButton from "@/components/inventory/AddContainerButton";
-import InventoryEmptyState from "@/components/inventory/InventoryEmptyState";
 import InventoryHeaderActions from "@/components/inventory/InventoryHeaderActions";
 import InventoryRowItem from "@/components/inventory/InventoryRowItem";
 import InventorySearchDock from "@/components/inventory/InventorySearchDock";
@@ -121,7 +121,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
           paddingBottom: dockHeight + theme.spacing.md,
         }}
         keyExtractor={(row) => row.key}
-        ListEmptyComponent={isFiltering ? <InventoryEmptyState /> : undefined}
+        ListEmptyComponent={isFiltering ? <EmptyState /> : undefined}
         ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
       />
       <InventorySearchDock
