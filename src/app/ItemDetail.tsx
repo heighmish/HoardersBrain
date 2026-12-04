@@ -49,17 +49,10 @@ import {
   useItemDetailState,
 } from "@/hooks/useItemDetailState";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
-import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
 import { CoinPurse, toCoinPurse } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
-import {
-  findTemplateByName,
-  formatValueSummary,
-  templateMatchesDraft,
-} from "@/utils/itemTemplates";
 import { returnToInventory } from "@/utils/navigation";
-import { toNonNegative } from "@/utils/numbers";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
@@ -144,12 +137,12 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const db = useDatabase();
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
-  const templates = useItemTemplates();
 
   const action = useAsyncAction<ActionKind>();
 
@@ -200,22 +193,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
       : characterQuery.data.weight_tracking;
 
   const canSave = !busy && name.trim().length > 0;
-
-  const matchingTemplate = findTemplateByName(templates.data, name);
-  const isTemplateInSync = templateMatchesDraft(
-    matchingTemplate,
-    {
-      name,
-      description,
-      weight: parsedWeight,
-      rarity,
-      value: parsedDraftValue,
-      valueCurrency,
-      tagNames: activeSelectedTags.map((tag) => tag.name),
-    },
-    { compareWeight: weightTracking },
-  );
-  const valueSummary = formatValueSummary(valueText, valueCurrency);
+  const valueSummary =
+    valueText.trim().length > 0
+      ? `${valueText.trim()} ${valueCurrency}`
+      : "Add";
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     if (section !== "value") {
@@ -281,17 +262,13 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
         await upsertItemTemplate(db, {
           name: name.trim(),
           description: normalizedDescription,
-          // A weight-tracking-off character must not zero out a shared
-          // template's weight when updating it.
-          weight:
-            !weightTracking && matchingTemplate !== undefined
-              ? toNonNegative(matchingTemplate.weight)
-              : parsedWeight,
+          weight: parsedWeight,
           rarity,
           value: parsedDraftValue,
           value_currency: parsedDraftValue === null ? null : valueCurrency,
           default_tags: activeSelectedTags.map((tag) => tag.name),
         });
+        setSavedToLibrary(true);
       },
       "Failed to save template.",
     );
@@ -579,20 +556,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           <SectionLabel label="Actions" />
           <DisclosureCard>
             <CardActionRow
-              label={
-                matchingTemplate !== undefined
-                  ? "Update library template"
-                  : "Save to library"
-              }
-              trailingLabel={
-                isTemplateInSync
-                  ? "Saved"
-                  : matchingTemplate !== undefined
-                    ? "Update"
-                    : "Save"
-              }
-              trailingTone={isTemplateInSync ? "muted" : "accent"}
-              disabled={busy || isTemplateInSync || name.trim().length === 0}
+              label="Save to library"
+              trailingLabel={savedToLibrary ? "Saved" : "Save"}
+              trailingTone={savedToLibrary ? "muted" : "accent"}
+              disabled={busy || name.trim().length === 0}
               onPress={handleSaveToLibrary}
               testID="item-save-to-library-button"
             />

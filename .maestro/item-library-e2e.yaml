@@ -2,13 +2,13 @@ appId: com.heighmish.HoardersBrain
 tags:
   - e2e
   - item-library
-name: Item library save, quick-add stacking, prefill, edit, and delete end to end
+name: Item library save, staged add, prefill, edit, and delete end to end
 ---
 # End-to-end Item Library journey:
 # 1. Cold boot auto-seeds Sample Character (empty library).
 # 2. Open Breastplate -> Save to library -> verify Saved state.
 # 3. Settings -> Item Library -> verify Breastplate -> create Healing Draught template.
-# 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Healing Draught prefilled -> quick-add it twice (+2) -> Done -> verify in Inventory.
+# 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Healing Draught prefilled -> stage 2 via the inline - / qty / + stepper -> Add 2 items -> verify in Inventory.
 # 5. Tap FAB (+) -> search "Custom Compass" -> tap + Create "Custom Compass" -> toggle Save to library -> Create.
 # 6. Verify Custom Compass in Settings -> Item Library -> edit & delete it.
 - launchApp:
@@ -120,26 +120,29 @@ name: Item library save, quick-add stacking, prefill, edit, and delete end to en
       id: add-library-search-input
     timeout: 30000
 
-# Quick-add Healing Draught twice so it stacks to 2.
+# Stage Healing Draught through the inline - / qty / + stepper, then confirm.
 - tapOn:
     id: library-quick-add-2
 - extendedWaitUntil:
     visible:
-      id: library-done-button
+      id: library-qty-inc-2
     timeout: 30000
-- assertVisible: "Added Healing Draught"
 - tapOn:
-    id: library-quick-add-2
+    id: library-qty-inc-2
+- tapOn:
+    id: library-qty-inc-2
+- tapOn:
+    id: library-qty-dec-2
 - extendedWaitUntil:
-    visible: "Added Healing Draught \\(\\+1\\)"
+    visible: "Add 2 items"
     timeout: 30000
 - tapOn:
-    id: library-done-button
+    id: library-add-confirm-button
 - extendedWaitUntil:
     visible:
       id: fab-add-item
     timeout: 30000
-# Expand Equipped (default 5-item cap) so the stacked Healing Draught is visible.
+# Expand Equipped (default 5-item cap) so the staged Healing Draught is visible.
 - tapOn:
     id: container-expand-1
 - extendedWaitUntil:

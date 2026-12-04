@@ -1,5 +1,4 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardActionRow,
@@ -17,6 +16,7 @@ import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import RarityPicker from "@/components/RarityPicker";
 import TagPicker from "@/components/TagPicker";
+import { Rarity } from "@/constants/databaseTypes";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   createItemTemplate,
@@ -29,16 +29,12 @@ import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItemTemplate } from "@/hooks/useItemTemplate";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import type { CoinDenomination } from "@/utils/currency";
 import {
-  createTemplateDraft,
-  formatValueSummary,
   normalizeTemplateTagNames,
-  parseTemplateDraft,
   resolveTemplateTagIds,
-  templateMatchesDraft,
 } from "@/utils/itemTemplates";
-import type { TemplateDraft } from "@/utils/itemTemplates";
-import { stepDecimalText } from "@/utils/numbers";
+import { parseOptionalNonNegative, stepDecimalText } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -46,6 +42,37 @@ import { Keyboard, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 type ExpandedSection = "value" | "rarity" | null;
+
+interface TemplateDraft {
+  name: string;
+  description: string;
+  weightText: string;
+  rarity: Rarity;
+  valueText: string;
+  valueCurrency: CoinDenomination;
+  tagNames: string[];
+}
+
+const initialDraft = (template: ItemTemplate | null): TemplateDraft =>
+  template === null
+    ? {
+        name: "",
+        description: "",
+        weightText: "1",
+        rarity: "Common",
+        valueText: "",
+        valueCurrency: "gp",
+        tagNames: [],
+      }
+    : {
+        name: template.name,
+        description: template.description ?? "",
+        weightText: String(template.weight),
+        rarity: template.rarity,
+        valueText: template.value === null ? "" : String(template.value),
+        valueCurrency: template.value_currency ?? "gp",
+        tagNames: normalizeTemplateTagNames(template.default_tags),
+      };
 
 const TemplateForm = () => {
   const theme = useTheme();
@@ -96,11 +123,11 @@ const EditTemplateLoader = ({ templateId }: { templateId: number }) => {
   );
 };
 
-interface TemplateFormBodyProps {
+const TemplateFormBody = ({
+  initialTemplate,
+}: {
   initialTemplate: ItemTemplate | null;
-}
-
-const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
+}) => {
   const theme = useTheme();
   const db = useDatabase();
   const character = useSelectedCharacter();
@@ -114,7 +141,7 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
   });
 
   const [draft, setDraft] = useState<TemplateDraft>(() =>
-    createTemplateDraft(initialTemplate),
+    initialDraft(initialTemplate),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
@@ -151,59 +178,47 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
     });
   };
 
-  const removeTagName = (tagName: string) => {
-    const key = tagName.trim().toLowerCase();
-    patchDraft({
-      tagNames: draft.tagNames.filter(
-        (existing) => existing.trim().toLowerCase() !== key,
-      ),
-    });
-  };
-
   const toggle = (section: Exclude<ExpandedSection, null>) =>
     setExpanded((prev) => (prev === section ? null : section));
 
-  const parsedDraft = parseTemplateDraft(draft);
   const selectedTagIds = resolveTemplateTagIds(draft.tagNames, allTags);
 
-  const availableTagKeys = new Set(
-    allTags.map((tag) => tag.name.trim().toLowerCase()),
-  );
-  const unmatchedTagNames = draft.tagNames.filter(
-    (tagName) => !availableTagKeys.has(tagName.trim().toLowerCase()),
-  );
-
-  const isDirty =
-    initialTemplate !== null &&
-    (!parsedDraft.ok ||
-      !templateMatchesDraft(initialTemplate, {
-        name: parsedDraft.value.name,
-        description: parsedDraft.value.description ?? "",
-        weight: parsedDraft.value.weight,
-        rarity: parsedDraft.value.rarity,
-        value: parsedDraft.value.value,
-        valueCurrency: parsedDraft.value.value_currency ?? "gp",
-        tagNames: parsedDraft.value.default_tags,
-      }));
-
-  const submit = () => {
-    const parsed = parseTemplateDraft(draft);
-    if (!parsed.ok) {
-      setValidationError(parsed.error);
+  const handleSave = () => {
+    const name = draft.name.trim();
+    if (name.length === 0) {
+      setValidationError("Enter a template name.");
       return;
     }
-    if (initialTemplate !== null && !isDirty) {
+    const weight = parseOptionalNonNegative(draft.weightText);
+    if (weight === null) {
+      setValidationError("Weight must be zero or more.");
+      return;
+    }
+    const value = parseOptionalNonNegative(draft.valueText);
+    if (value === null && draft.valueText.trim().length > 0) {
+      setValidationError("Value must be zero or more.");
       return;
     }
 
     setValidationError(null);
     Keyboard.dismiss();
 
+    const description = draft.description.trim();
+    const input = {
+      name,
+      description: description.length > 0 ? description : null,
+      weight,
+      rarity: draft.rarity,
+      value,
+      value_currency: value === null ? null : draft.valueCurrency,
+      default_tags: draft.tagNames,
+    };
+
     void run(async () => {
       if (initialTemplate === null) {
-        await createItemTemplate(db, parsed.value);
+        await createItemTemplate(db, input);
       } else {
-        await updateItemTemplate(db, initialTemplate.template_id, parsed.value);
+        await updateItemTemplate(db, initialTemplate.template_id, input);
       }
       leaveTemplateForm();
     }, "Failed to save template.");
@@ -221,7 +236,10 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
     }, "Failed to delete template.");
   };
 
-  const valueSummary = formatValueSummary(draft.valueText, draft.valueCurrency);
+  const valueSummary =
+    draft.valueText.trim().length > 0
+      ? `${draft.valueText.trim()} ${draft.valueCurrency}`
+      : "Add";
   const formError = validationError ?? actionError;
 
   return (
@@ -274,29 +292,6 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
               onToggle={toggleTag}
             />
           )}
-          {unmatchedTagNames.length > 0 ? (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: theme.spacing.xs,
-              }}
-            >
-              {unmatchedTagNames.map((tagName) => (
-                <BadgeChip
-                  key={`template-extra-tag-${tagName.trim().toLowerCase()}`}
-                  label={tagName}
-                  onPress={() => removeTagName(tagName)}
-                  selected
-                  accessibilityLabel={`Remove ${tagName}`}
-                  testID={`template-extra-tag-${tagName
-                    .trim()
-                    .toLowerCase()
-                    .replace(/\s+/g, "-")}`}
-                />
-              ))}
-            </View>
-          ) : null}
         </View>
 
         <View style={{ gap: theme.spacing.xs }}>
@@ -369,14 +364,10 @@ const TemplateFormBody = ({ initialTemplate }: TemplateFormBodyProps) => {
       <FormFooter>
         <Button
           title={initialTemplate === null ? "Create" : "Save"}
-          onPress={submit}
+          onPress={handleSave}
           testID="save-template-button"
           loading={submitting}
-          disabled={
-            submitting ||
-            draft.name.trim().length === 0 ||
-            (initialTemplate !== null && !isDirty)
-          }
+          disabled={submitting || draft.name.trim().length === 0}
           fullWidth
         />
       </FormFooter>

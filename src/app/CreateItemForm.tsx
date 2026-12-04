@@ -36,7 +36,6 @@ import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItemTemplate } from "@/hooks/useItemTemplate";
-import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -44,11 +43,7 @@ import {
   CoinDenomination,
   toCoinPurse,
 } from "@/utils/currency";
-import {
-  findTemplateByName,
-  formatValueSummary,
-  resolveTemplateTagIds,
-} from "@/utils/itemTemplates";
+import { resolveTemplateTagIds } from "@/utils/itemTemplates";
 import { dismissToInventory, returnToInventory } from "@/utils/navigation";
 import {
   parseClampedPositiveInt,
@@ -218,9 +213,6 @@ const ItemFormBody = ({
     activeTagIds.has(id),
   );
 
-  const templates = useItemTemplates();
-  const matchingTemplate = findTemplateByName(templates.data, draft.name);
-
   const toggleTag = (tagId: number) => {
     setTagSelection((prev) => {
       const current = prev ?? templateTagIds;
@@ -326,7 +318,10 @@ const ItemFormBody = ({
     );
   };
 
-  const valueSummary = formatValueSummary(draft.valueText, draft.valueCurrency);
+  const valueSummary =
+    draft.valueText.trim().length > 0
+      ? `${draft.valueText.trim()} ${draft.valueCurrency}`
+      : "Add";
   const acquisitionSummary =
     ACQUISITION_OPTIONS.find((option) => option.id === acquisition.kind)
       ?.label ?? "None";
@@ -453,11 +448,6 @@ const ItemFormBody = ({
           <DisclosureCard>
             <SwitchRow
               label="Save to library"
-              description={
-                matchingTemplate !== undefined
-                  ? "Updates existing template"
-                  : undefined
-              }
               value={saveToLibrary}
               onValueChange={setSaveToLibrary}
               testID="save-to-library-row"
