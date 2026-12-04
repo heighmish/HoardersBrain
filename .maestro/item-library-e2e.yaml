@@ -120,13 +120,13 @@ name: Item library save, staged add, prefill, edit, and delete end to end
       id: add-library-search-input
     timeout: 30000
 
-# Stage Healing Draught through the inline - / qty / + stepper, then confirm.
+# Stage Healing Draught through the fixed-width - / qty / + stepper, then confirm.
 - tapOn:
-    id: library-quick-add-2
-- extendedWaitUntil:
-    visible:
-      id: library-qty-inc-2
-    timeout: 30000
+    id: library-qty-dec-2
+- assertVisible:
+    id: add-library-search-input
+- tapOn:
+    id: library-qty-inc-2
 - tapOn:
     id: library-qty-inc-2
 - tapOn:
