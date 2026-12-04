@@ -1,28 +1,22 @@
+import { layout, radius, spacing } from "@/constants/theme";
+import ThemedText from "@/components/Basic/ThemedText";
+import OverlineLabel from "@/components/Basic/OverlineLabel";
+import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { ReactNode } from "react";
-import { Pressable, Switch, View } from "react-native";
-import ThemedText from "@/components/Basic/ThemedText";
-import { useTheme } from "@/stores/ThemeContext";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 export const SectionLabel = ({ label }: { label: string }) => (
-  <ThemedText
-    variant="caption"
-    style={{ textTransform: "uppercase", letterSpacing: 0.5 }}
-  >
+  <OverlineLabel bold={false} asHeader>
     {label}
-  </ThemedText>
+  </OverlineLabel>
 );
 
 export const CardDivider = () => {
   const theme = useTheme();
 
   return (
-    <View
-      style={{
-        height: theme.layout.hairline,
-        backgroundColor: theme.colors.border,
-      }}
-    />
+    <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
   );
 };
 
@@ -39,14 +33,13 @@ export const DisclosureCard = ({
 
   return (
     <View
-      style={{
-        backgroundColor: theme.colors[background],
-        borderColor: theme.colors.border,
-        borderWidth: theme.layout.hairline,
-        borderRadius: theme.radius.md,
-        borderCurve: "continuous",
-        overflow: "hidden",
-      }}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.colors[background],
+          borderColor: theme.colors.border,
+        },
+      ]}
     >
       {children}
     </View>
@@ -65,21 +58,11 @@ interface DisclosureBodyProps {
 export const DisclosureBody = ({
   children,
   gap = "sm",
-}: DisclosureBodyProps) => {
-  const theme = useTheme();
-
-  return (
-    <View
-      style={{
-        paddingHorizontal: theme.spacing.md,
-        paddingBottom: theme.spacing.md,
-        gap: gap === "none" ? undefined : theme.spacing[gap],
-      }}
-    >
-      {children}
-    </View>
-  );
-};
+}: DisclosureBodyProps) => (
+  <View style={[styles.body, gap !== "none" && { gap: spacing[gap] }]}>
+    {children}
+  </View>
+);
 
 interface SwitchRowProps {
   label: string;
@@ -88,14 +71,18 @@ interface SwitchRowProps {
   onValueChange: (value: boolean) => void;
   testID?: string;
   switchTestID?: string;
+  /** Deprecated: kept only for callers cleaned up in downstream stacked PRs. */
   switchAccessible?: boolean;
+  /** Removes default row padding when nested inside a padded DisclosureBody. */
+  flush?: boolean;
+  /** Deprecated: prefer `flush`; kept for downstream stacked PRs. */
   paddingHorizontal?: number;
   paddingVertical?: number;
 }
 
 /**
- * Label + description row with a trailing Switch. The row itself is the
- * accessible switch control so the whole row is a single VoiceOver target.
+ * Label + description row with a trailing Switch. The row itself is the single
+ * accessible switch control on both platforms; the inner Switch is decorative.
  */
 export const SwitchRow = ({
   label,
@@ -104,44 +91,49 @@ export const SwitchRow = ({
   onValueChange,
   testID,
   switchTestID,
-  switchAccessible,
+  flush = false,
   paddingHorizontal,
   paddingVertical,
 }: SwitchRowProps) => {
   const theme = useTheme();
+  const rowPadding = flush
+    ? styles.switchRowFlush
+    : paddingHorizontal !== undefined || paddingVertical !== undefined
+      ? {
+          paddingHorizontal: paddingHorizontal ?? spacing.md,
+          paddingVertical: paddingVertical ?? spacing.sm,
+        }
+      : styles.switchRowPadded;
 
   return (
     <Pressable
       onPress={() => onValueChange(!value)}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
-      testID={testID}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: theme.spacing.md,
-        paddingHorizontal: paddingHorizontal ?? theme.spacing.md,
-        paddingVertical: paddingVertical ?? theme.spacing.sm,
-        minHeight: theme.layout.touchMin,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      testID={testID ?? switchTestID}
+      style={({ pressed }) => [
+        styles.switchRow,
+        rowPadding,
+        pressed && { opacity: theme.opacity.pressed },
+      ]}
     >
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+      <View style={styles.switchText}>
         <ThemedText variant="body">{label}</ThemedText>
         {description !== undefined ? (
           <ThemedText variant="caption">{description}</ThemedText>
         ) : null}
       </View>
       <Switch
-        accessible={switchAccessible}
+        accessible={false}
+        importantForAccessibility="no"
+        pointerEvents="none"
         value={value}
         onValueChange={onValueChange}
         trackColor={{
-          false: theme.colors.border,
+          false: theme.colors.borderControl,
           true: theme.colors.accent,
         }}
-        testID={switchTestID}
+        testID={testID !== undefined ? switchTestID : undefined}
       />
     </Pressable>
   );
@@ -172,44 +164,91 @@ export const DisclosureRow = ({
       accessibilityRole="button"
       accessibilityState={{ expanded: isOpen }}
       testID={testID}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        minHeight: theme.layout.touchMin,
-        paddingHorizontal: theme.spacing.md,
-        paddingVertical: theme.spacing.sm,
-        gap: theme.spacing.sm,
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      style={({ pressed }) => [
+        styles.disclosureRow,
+        pressed && { opacity: theme.opacity.pressed },
+      ]}
     >
-      <ThemedText variant="body" style={{ flexShrink: 1 }}>
+      <ThemedText variant="body" style={styles.disclosureLabel}>
         {label}
       </ThemedText>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.xs,
-          flexShrink: 1,
-        }}
-      >
+      <View style={styles.summaryGroup}>
         <ThemedText
           variant="subhead"
-          numberOfLines={1}
-          style={{
-            color: highlighted ? theme.colors.accent : theme.colors.textMuted,
-            flexShrink: 1,
-          }}
+          numberOfLines={2}
+          style={[
+            styles.summary,
+            {
+              color: highlighted ? theme.colors.accent : theme.colors.textMuted,
+            },
+          ]}
         >
           {summary}
         </ThemedText>
         <AntDesign
           name={isOpen ? "up" : "down"}
-          size={theme.layout.icon.xs}
+          size={layout.icon.xs}
           color={theme.colors.textMuted}
+          importantForAccessibility="no"
         />
       </View>
     </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  divider: {
+    height: layout.hairline,
+  },
+  card: {
+    borderWidth: layout.hairline,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  body: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  switchRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: layout.touchMin,
+  },
+  switchRowPadded: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  switchRowFlush: {
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
+  switchText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  disclosureRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    minHeight: layout.touchMin,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+  },
+  disclosureLabel: {
+    flexShrink: 1,
+  },
+  summaryGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    flexShrink: 1,
+  },
+  summary: {
+    flexShrink: 1,
+  },
+});

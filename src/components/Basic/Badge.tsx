@@ -1,59 +1,14 @@
+import { layout, radius, spacing } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
-import { Pressable, View } from "react-native";
-
-type BadgeTone = "success" | "warning" | "error";
-
-interface BadgeProps {
-  text: string;
-  tone?: BadgeTone;
-  color?: string;
-  textColor?: string;
-  filled?: boolean;
-  testID?: string;
-}
-
-const Badge: React.FC<BadgeProps> = ({
-  text,
-  tone,
-  color,
-  textColor,
-  filled = true,
-  testID,
-}) => {
-  const theme = useTheme();
-  const fillColor =
-    tone !== undefined
-      ? theme.colors[tone]
-      : (color ?? theme.colors.accent);
-
-  return (
-    <View
-      testID={testID}
-      style={{
-        backgroundColor: filled ? fillColor : "transparent",
-        borderColor: fillColor,
-        borderWidth: 1,
-        borderRadius: theme.radius.full,
-        paddingHorizontal: theme.spacing.sm,
-        paddingVertical: theme.spacing.xs,
-        alignSelf: "flex-start",
-      }}
-    >
-      <ThemedText
-        variant="subhead"
-        style={{
-          color: filled
-            ? (textColor ?? theme.colors.accentText)
-            : theme.colors.text,
-          fontWeight: "600",
-        }}
-      >
-        {text}
-      </ThemedText>
-    </View>
-  );
-};
+import {
+  AccessibilityRole,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
 
 interface BadgeChipProps {
   label: string;
@@ -62,17 +17,15 @@ interface BadgeChipProps {
   filled?: boolean;
   color?: string;
   textColor?: string;
-  tone?: BadgeTone;
   testID?: string;
   accessibilityLabel?: string;
+  accessibilityRole?: "button" | "radio";
 }
 
 /**
- * Selectable badge rendered as a button. `selected` doubles as the default
- * fill state so pickers only describe selection once. When neither `color` nor
- * `tone` is given and `selected` is defined, the color defaults to accent for
- * selected chips and border for unselected ones; pass `color` or `tone`
- * explicitly to override.
+ * Selectable pill button. `selected` doubles as the default fill state so
+ * pickers only describe selection once. When `color` is omitted and `selected`
+ * is defined, defaults to accent (selected) or borderControl (unselected).
  */
 export const BadgeChip: React.FC<BadgeChipProps> = ({
   label,
@@ -81,37 +34,96 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
   filled,
   color,
   textColor,
-  tone,
   testID,
   accessibilityLabel,
+  accessibilityRole = "button",
 }) => {
   const theme = useTheme();
-  const resolvedColor =
+  const isFilled = filled ?? selected ?? true;
+  const fillColor =
     color ??
-    (tone === undefined && selected !== undefined
+    (selected !== undefined
       ? selected
         ? theme.colors.accent
-        : theme.colors.border
-      : undefined);
+        : theme.colors.borderControl
+      : theme.colors.accent);
 
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={selected !== undefined ? { selected } : undefined}
       testID={testID}
-      style={({ pressed }) => ({
-        opacity: pressed ? theme.opacity.pressed : 1,
-      })}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      style={({ pressed }) =>
+        pressed ? { opacity: theme.opacity.pressed } : undefined
+      }
     >
-      <Badge
-        text={label}
-        color={resolvedColor}
-        textColor={textColor}
-        tone={tone}
-        filled={filled ?? selected ?? true}
-      />
+      <View
+        style={[
+          styles.badge,
+          {
+            backgroundColor: isFilled ? fillColor : "transparent",
+            borderColor: fillColor,
+          },
+        ]}
+      >
+        <ThemedText
+          variant="subhead"
+          style={[
+            styles.label,
+            {
+              color: isFilled
+                ? (textColor ?? theme.colors.accentText)
+                : theme.colors.text,
+            },
+          ]}
+        >
+          {label}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 };
+
+interface ChipGroupProps {
+  children: React.ReactNode;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Wrapping row used to lay out a set of badge chips. */
+export const ChipGroup: React.FC<ChipGroupProps> = ({
+  children,
+  accessibilityRole,
+  accessibilityLabel,
+  style,
+}) => (
+  <View
+    accessibilityRole={accessibilityRole}
+    accessibilityLabel={accessibilityLabel}
+    style={[styles.chipGroup, style]}
+  >
+    {children}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  badge: {
+    alignSelf: "flex-start",
+    borderWidth: layout.hairline,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  label: {
+    fontWeight: "600",
+  },
+  chipGroup: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+});

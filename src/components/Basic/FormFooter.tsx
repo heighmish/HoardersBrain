@@ -1,4 +1,6 @@
+import { layout, spacing } from "@/constants/theme";
 import { ReactNode } from "react";
+import { StyleSheet } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/stores/ThemeContext";
@@ -20,18 +22,26 @@ const FormFooter = ({ children }: FormFooterProps) => {
   return (
     <KeyboardStickyView
       offset={{ closed: 0, opened: openedOffset }}
-      style={{
-        backgroundColor: theme.colors.surface,
-        borderTopWidth: theme.layout.hairline,
-        borderTopColor: theme.colors.border,
-        paddingHorizontal: theme.spacing.md,
-        paddingTop: theme.spacing.sm,
-        paddingBottom: Math.max(insets.bottom, theme.spacing.sm),
-      }}
+      style={[
+        styles.footer,
+        {
+          backgroundColor: theme.colors.surface,
+          borderTopColor: theme.colors.border,
+          paddingBottom: Math.max(insets.bottom, theme.spacing.sm),
+        },
+      ]}
     >
       {children}
     </KeyboardStickyView>
   );
 };
+
+const styles = StyleSheet.create({
+  footer: {
+    borderTopWidth: layout.hairline,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+});
 
 export default FormFooter;

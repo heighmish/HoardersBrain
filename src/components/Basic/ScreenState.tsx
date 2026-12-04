@@ -1,8 +1,9 @@
+import { spacing } from "@/constants/theme";
 import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
 import type { QueryState } from "@/hooks/queryState";
 import { useTheme } from "@/stores/ThemeContext";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 interface ScreenStateProps {
   kind: "loading" | "message";
@@ -23,18 +24,12 @@ const ScreenState: React.FC<ScreenStateProps> = ({
 
   return (
     <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background,
-        alignItems: "center",
-        justifyContent: "center",
-        padding: theme.spacing.md,
-        gap: theme.spacing.md,
-      }}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
       testID="screen-state"
     >
       {kind === "loading" ? (
         <ActivityIndicator
+          accessibilityLabel="Loading"
           color={theme.colors.accent}
           testID="screen-state-loading"
         />
@@ -42,7 +37,7 @@ const ScreenState: React.FC<ScreenStateProps> = ({
         message !== undefined && (
           <ThemedText
             variant="body"
-            style={{ color: theme.colors.textMuted, textAlign: "center" }}
+            style={[styles.message, { color: theme.colors.textMuted }]}
             testID="screen-state-message"
           >
             {message}
@@ -60,6 +55,19 @@ const ScreenState: React.FC<ScreenStateProps> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  message: {
+    textAlign: "center",
+  },
+});
 
 type QueryScreenStatus = Exclude<QueryState<unknown>["status"], "ready">;
 

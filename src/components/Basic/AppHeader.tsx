@@ -1,10 +1,11 @@
+import { layout, spacing } from "@/constants/theme";
+import ThemedText from "@/components/Basic/ThemedText";
+import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ThemedText from "@/components/Basic/ThemedText";
-import { useTheme } from "@/stores/ThemeContext";
 
 interface AppHeaderProps {
   title: string;
@@ -17,32 +18,26 @@ const AppHeader = ({ title, rightAction }: AppHeaderProps) => {
 
   return (
     <View
-      style={{
-        backgroundColor: theme.colors.surface,
-        paddingTop: insets.top,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.border,
-      }}
+      style={[
+        styles.header,
+        {
+          backgroundColor: theme.colors.surface,
+          paddingTop: insets.top,
+          borderBottomColor: theme.colors.border,
+        },
+      ]}
     >
-      <View
-        style={{
-          minHeight: theme.layout.touchMin,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.md,
-          paddingVertical: theme.spacing.xs,
-        }}
-      >
+      <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
           testID="back-button"
-          hitSlop={10}
+          hitSlop={6}
           onPress={() => router.back()}
-          style={({ pressed }) => ({
-            opacity: pressed ? theme.opacity.pressed : 1,
-          })}
+          style={({ pressed }) => [
+            styles.backButton,
+            { opacity: pressed ? theme.opacity.pressed : 1 },
+          ]}
         >
           <AntDesign
             name="arrow-left"
@@ -50,15 +45,47 @@ const AppHeader = ({ title, rightAction }: AppHeaderProps) => {
             color={theme.colors.accent}
           />
         </Pressable>
-        <ThemedText variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+        <ThemedText
+          variant="headline"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.5}
+          accessibilityRole="header"
+          style={styles.title}
+        >
           {title}
         </ThemedText>
         {rightAction != null ? (
-          <View style={{ flexShrink: 0 }}>{rightAction}</View>
+          <View style={styles.rightAction}>{rightAction}</View>
         ) : null}
       </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  header: {
+    borderBottomWidth: layout.hairline,
+  },
+  row: {
+    minHeight: layout.touchMin,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  backButton: {
+    minWidth: layout.touchMin,
+    minHeight: layout.touchMin,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    flex: 1,
+  },
+  rightAction: {
+    flexShrink: 0,
+  },
+});
 
 export default AppHeader;

@@ -1,7 +1,8 @@
+import { layout, radius, spacing } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 const COMPACT_MAX_WIDTH = 160; // Keeps a long tag name from crowding search text
 
@@ -42,7 +43,7 @@ const Chip: React.FC<ChipProps> = ({
       accessibilityState={
         removable ? undefined : { selected: Boolean(selected) }
       }
-      hitSlop={8}
+      hitSlop={compact ? 12 : 8}
       onPress={onPress}
       testID={testID}
       style={{
@@ -53,28 +54,29 @@ const Chip: React.FC<ChipProps> = ({
         backgroundColor: compact
           ? theme.colors.surface
           : theme.colors.background,
-        borderRadius: theme.radius.full,
+        borderRadius: radius.full,
         boxShadow: elevated ? theme.shadows.card : undefined,
       }}
     >
       {({ pressed }) => (
         <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.spacing.xs,
-            backgroundColor: active
-              ? theme.colors.accent
-              : theme.colors.surface,
-            borderColor: active ? theme.colors.accent : theme.colors.border,
-            // Removable pills are accent-filled, so a border would only add size.
-            borderWidth: removable ? 0 : 1,
-            borderRadius: theme.radius.full,
-            paddingHorizontal: removable ? theme.spacing.sm : theme.spacing.md,
-            // 2 is off-grid: a compact active chip must not grow the search pill.
-            paddingVertical: compact ? 2 : theme.spacing.xs,
-            opacity: pressed ? theme.opacity.pressed : 1,
-          }}
+          style={[
+            styles.content,
+            {
+              backgroundColor: active
+                ? theme.colors.accent
+                : theme.colors.surface,
+              borderColor: active
+                ? theme.colors.accent
+                : theme.colors.borderControl,
+              // Removable pills are accent-filled, so a border would only add size.
+              borderWidth: removable ? 0 : layout.hairline,
+              paddingHorizontal: removable ? spacing.sm : spacing.md,
+              // 2 is off-grid: a compact active chip must not grow the search pill.
+              paddingVertical: compact ? 2 : spacing.xs,
+              opacity: pressed ? theme.opacity.pressed : 1,
+            },
+          ]}
         >
           <ThemedText
             variant="caption"
@@ -88,12 +90,27 @@ const Chip: React.FC<ChipProps> = ({
             {label}
           </ThemedText>
           {removable ? (
-            <AntDesign name="close" size={10} color={theme.colors.accentText} />
+            <AntDesign
+              name="close"
+              size={10}
+              color={theme.colors.accentText}
+              importantForAccessibility="no"
+              accessibilityElementsHidden
+            />
           ) : null}
         </View>
       )}
     </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    borderRadius: radius.full,
+  },
+});
 
 export default Chip;

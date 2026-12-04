@@ -1,3 +1,4 @@
+import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   Pressable,
@@ -18,12 +19,9 @@ interface NumericInputProps extends TextInputProps {
   incrementTestID?: string;
   decrementAccessibilityLabel?: string;
   incrementAccessibilityLabel?: string;
+  /** Field name used to derive the input and stepper accessibility labels. */
+  label?: string;
 }
-
-// Off-grid compact dimensions for inline row steppers (fixed width prevents
-// layout shift when decrementing down to 0).
-const COMPACT_STEPPER_WIDTH = 108;
-const COMPACT_STEPPER_HEIGHT = 36;
 
 const NumericInput: React.FC<NumericInputProps> = ({
   buttonIncrement,
@@ -33,13 +31,21 @@ const NumericInput: React.FC<NumericInputProps> = ({
   decrementDisabled = false,
   decrementTestID = "numeric-decrement",
   incrementTestID = "numeric-increment",
-  decrementAccessibilityLabel = "Decrement",
-  incrementAccessibilityLabel = "Increment",
+  decrementAccessibilityLabel,
+  incrementAccessibilityLabel,
+  label,
   ...props
 }) => {
   const theme = useTheme();
-  const radius = compact ? theme.radius.sm : theme.radius.md;
-  const borderColor = active ? theme.colors.accent : theme.colors.border;
+  const cornerRadius = compact ? radius.sm : radius.md;
+  const borderColor = active ? theme.colors.accent : theme.colors.borderControl;
+
+  const resolvedDecrementLabel =
+    decrementAccessibilityLabel ??
+    (label !== undefined ? `Decrease ${label}` : "Decrement");
+  const resolvedIncrementLabel =
+    incrementAccessibilityLabel ??
+    (label !== undefined ? `Increase ${label}` : "Increment");
 
   return (
     <View
@@ -47,30 +53,26 @@ const NumericInput: React.FC<NumericInputProps> = ({
         styles.group,
         {
           borderColor,
-          borderRadius: radius,
+          borderRadius: cornerRadius,
           backgroundColor: theme.colors.surface,
-        },
-        compact && {
-          width: COMPACT_STEPPER_WIDTH,
-          height: COMPACT_STEPPER_HEIGHT,
         },
       ]}
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={decrementAccessibilityLabel}
+        accessibilityLabel={resolvedDecrementLabel}
         accessibilityState={{ disabled: decrementDisabled }}
         testID={decrementTestID}
+        hitSlop={4}
         // Keep the Pressable mounted and absorbing taps when at 0 so repeated
         // decrements never fall through to an underlying row.
-        onPressIn={decrementDisabled ? undefined : buttonDecrement}
+        onPress={decrementDisabled ? undefined : buttonDecrement}
         style={({ pressed }) => [
           styles.numberButton,
           {
-            minHeight: compact ? COMPACT_STEPPER_HEIGHT : theme.layout.touchMin,
-            paddingVertical: compact ? 0 : theme.spacing.xs,
-            borderTopLeftRadius: radius,
-            borderBottomLeftRadius: radius,
+            paddingVertical: compact ? 0 : spacing.xs,
+            borderTopLeftRadius: cornerRadius,
+            borderBottomLeftRadius: cornerRadius,
           },
           decrementDisabled
             ? { opacity: theme.opacity.disabled }
@@ -93,6 +95,7 @@ const NumericInput: React.FC<NumericInputProps> = ({
         </Text>
       </Pressable>
       <TextInput
+        accessibilityLabel={props.accessibilityLabel ?? label}
         style={[
           styles.numberField,
           {
@@ -114,16 +117,16 @@ const NumericInput: React.FC<NumericInputProps> = ({
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={incrementAccessibilityLabel}
+        accessibilityLabel={resolvedIncrementLabel}
         testID={incrementTestID}
-        onPressIn={buttonIncrement}
+        hitSlop={4}
+        onPress={buttonIncrement}
         style={({ pressed }) => [
           styles.numberButton,
           {
-            minHeight: compact ? COMPACT_STEPPER_HEIGHT : theme.layout.touchMin,
-            paddingVertical: compact ? 0 : theme.spacing.xs,
-            borderTopRightRadius: radius,
-            borderBottomRightRadius: radius,
+            paddingVertical: compact ? 0 : spacing.xs,
+            borderTopRightRadius: cornerRadius,
+            borderBottomRightRadius: cornerRadius,
           },
           pressed && { opacity: theme.opacity.pressed },
         ]}
@@ -145,12 +148,15 @@ const NumericInput: React.FC<NumericInputProps> = ({
 const styles = StyleSheet.create({
   group: {
     flexDirection: "row",
-    borderWidth: 1,
+    // Off-grid floor keeps 200% Dynamic Type from clipping the value.
+    minWidth: 116,
+    borderWidth: layout.hairline,
   },
   numberButton: {
     justifyContent: "center",
     alignItems: "center",
     flex: 1,
+    minHeight: layout.touchMin,
   },
   numberButtonText: {
     textAlign: "center",
@@ -158,8 +164,8 @@ const styles = StyleSheet.create({
   numberField: {
     textAlign: "center",
     flex: 2,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderLeftWidth: layout.hairline,
+    borderRightWidth: layout.hairline,
   },
 });
 

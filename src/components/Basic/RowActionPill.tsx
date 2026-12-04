@@ -1,7 +1,8 @@
+import { layout, radius, spacing } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import type { GestureResponderEvent } from "react-native";
-import { Pressable } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 
 interface RowActionPillProps {
   label: string;
@@ -22,7 +23,7 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
   onPress,
   accessibilityLabel,
   disabled = false,
-  hitSlop,
+  hitSlop = 10,
   tabularNums = false,
   testID,
 }) => {
@@ -35,18 +36,17 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPress}
-      style={({ pressed }) => ({
-        borderWidth: 1,
-        borderColor: theme.colors.accent,
-        borderRadius: theme.radius.full,
-        paddingHorizontal: theme.spacing.sm,
-        paddingVertical: theme.spacing.xs,
-        opacity: disabled
-          ? theme.opacity.disabled
-          : pressed
-            ? theme.opacity.pressed
-            : 1,
-      })}
+      style={({ pressed }) => [
+        styles.pill,
+        {
+          borderColor: theme.colors.accent,
+          opacity: disabled
+            ? theme.opacity.disabled
+            : pressed
+              ? theme.opacity.pressed
+              : 1,
+        },
+      ]}
       testID={testID}
     >
       <ThemedText
@@ -62,5 +62,16 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
     </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  pill: {
+    // 28pt off-grid pill + 10pt slop clears the 48dp touch target.
+    minHeight: 28,
+    borderWidth: layout.hairline,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+});
 
 export default RowActionPill;
