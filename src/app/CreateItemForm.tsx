@@ -38,7 +38,7 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
-import { useItemTemplate } from "@/hooks/useItemTemplates";
+import { useItemTemplate, useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -46,7 +46,12 @@ import {
   CoinDenomination,
   toCoinPurse,
 } from "@/utils/currency";
-import { resolveTemplateTagIds } from "@/utils/itemTemplates";
+import {
+  findItemTemplateByName,
+  getTemplateMatchStatus,
+  preserveUnavailableTemplateTags,
+  resolveTemplateTagIds,
+} from "@/utils/itemTemplates";
 import { dismissToInventory, returnToInventory } from "@/utils/navigation";
 import {
   parseClampedPositiveInt,
@@ -218,6 +223,7 @@ const ItemFormBody = ({
     characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
 
   const allTags = useCharacterTags(characterId);
+  const templates = useItemTemplates();
   const activeTagIds = new Set(allTags.map((tag) => tag.tag_id));
   const templateTagIds =
     initialTemplate === null
@@ -234,6 +240,25 @@ const ItemFormBody = ({
         ? current.filter((id) => id !== tagId)
         : [...current, tagId];
     });
+
+  const selectedTagNames = allTags
+    .filter((tag) => visibleSelectedTagIds.includes(tag.tag_id))
+    .map((tag) => tag.name);
+  const matchingTemplate = findItemTemplateByName(templates.data, draft.name);
+  const draftValue = parseOptionalNonNegative(draft.valueText);
+  const templateStatus = getTemplateMatchStatus(
+    matchingTemplate,
+    {
+      description:
+        draft.description.trim().length > 0 ? draft.description.trim() : null,
+      weight: parseNonNegative(draft.weightText),
+      rarity: draft.rarity,
+      value: draftValue,
+      value_currency: draftValue === null ? null : draft.valueCurrency,
+      tagNames: selectedTagNames,
+    },
+    { compareWeight: weightTracking, availableTags: allTags },
+  );
 
   const containerList = useCharacterContainers(characterId).data;
   const containerId =
@@ -291,15 +316,10 @@ const ItemFormBody = ({
     const valueCurrency = value === null ? null : draft.valueCurrency;
 
     if (isTemplate) {
-      const availableLower = new Set(
-        allTags.map((tag) => tag.name.trim().toLowerCase()),
+      const preservedTags = preserveUnavailableTemplateTags(
+        initialTemplate?.default_tags ?? [],
+        allTags,
       );
-      const preservedTags = (initialTemplate?.default_tags ?? []).filter(
-        (tagName) => !availableLower.has(tagName.trim().toLowerCase()),
-      );
-      const selectedTagNames = allTags
-        .filter((tag) => visibleSelectedTagIds.includes(tag.tag_id))
-        .map((tag) => tag.name);
 
       void action.run(async () => {
         await saveItemTemplate(
@@ -341,7 +361,9 @@ const ItemFormBody = ({
         },
         visibleSelectedTagIds,
         buildAcquisition(),
-        saveToLibrary ? { saveToLibrary: true } : undefined,
+        saveToLibrary && templateStatus !== "synced"
+          ? { saveToLibrary: true }
+          : undefined,
       );
       dismissToInventory();
     }, "Failed to save item.");
@@ -505,12 +527,16 @@ const ItemFormBody = ({
           </DisclosureCard>
         </View>
 
-        {!isTemplate ? (
+        {!isTemplate && templates.isReady && templateStatus !== "synced" ? (
           <View style={styles.sectionGroup}>
             <SectionLabel label="Library" />
             <DisclosureCard>
               <SwitchRow
-                label="Save to library"
+                label={
+                  templateStatus === "modified"
+                    ? "Update library template"
+                    : "Save to library"
+                }
                 value={saveToLibrary}
                 onValueChange={setSaveToLibrary}
                 testID="save-to-library-row"

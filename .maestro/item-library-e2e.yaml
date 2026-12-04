@@ -6,7 +6,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
 ---
 # End-to-end Item Library journey:
 # 1. Cold boot auto-seeds Sample Character (empty library).
-# 2. Open Breastplate -> Save to library -> verify Saved state.
+# 2. Open Breastplate -> Save to library -> verify In library badge.
 # 3. Settings -> Item Library -> verify Breastplate -> create Healing Draught template.
 # 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Healing Draught prefilled -> stage 2 via the inline - / qty / + stepper -> Add 2 items -> verify in Inventory.
 # 5. Tap FAB (+) -> search "Custom Compass" -> tap + Create "Custom Compass" -> toggle Save to library -> Create.
@@ -26,15 +26,15 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     visible:
       id: item-detail-screen
     timeout: 30000
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
       id: item-save-to-library-button
-    direction: DOWN
     timeout: 30000
 - tapOn:
     id: item-save-to-library-button
 - extendedWaitUntil:
-    visible: ".*Saved.*"
+    visible:
+      id: item-in-library-badge
     timeout: 30000
 - tapOn:
     id: back-button
