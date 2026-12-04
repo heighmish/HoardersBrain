@@ -3,7 +3,7 @@ import { rarityColors } from "@/constants/rarity";
 import type { ItemTemplate } from "@/db/schema";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
-import { formatTemplateMetadata } from "@/utils/itemTemplates";
+import { formatWeight } from "@/utils/encumbrance";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
@@ -27,12 +27,15 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
 }) => {
   const theme = useTheme();
   const { isLargeText } = useLayout();
-  const metadata = formatTemplateMetadata(template, { showWeight });
-  const hasTags = template.default_tags.length > 0;
-  const subtitle = [
-    metadata,
-    hasTags ? template.default_tags.join(", ") : "",
+  const metadata = [
+    showWeight ? `Weight ${formatWeight(template.weight)}` : "",
+    template.value !== null && template.value_currency !== null
+      ? `${template.value} ${template.value_currency}`
+      : "",
   ]
+    .filter((part) => part.length > 0)
+    .join(" · ");
+  const subtitle = [metadata, template.default_tags.join(", ")]
     .filter((part) => part.length > 0)
     .join(" · ");
   const accessibilityLabel =
@@ -88,7 +91,9 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
           ) : null}
         </View>
       </Pressable>
-      {trailing != null ? <View style={{ flexShrink: 0 }}>{trailing}</View> : null}
+      {trailing != null ? (
+        <View style={{ flexShrink: 0 }}>{trailing}</View>
+      ) : null}
     </View>
   );
 };

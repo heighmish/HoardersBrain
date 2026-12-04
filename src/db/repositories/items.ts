@@ -9,7 +9,7 @@ import {
   tagsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
-import { upsertItemTemplateInTx } from "./itemTemplates";
+import { saveItemTemplateInTx } from "./itemTemplates";
 import {
   formatNoteSuffix,
   insertLedgerEntryInTransaction,
@@ -181,10 +181,7 @@ export const createItem = async (
   values: ItemCreateInput,
   tagIds?: readonly number[],
   acquisition?: ItemAcquisition,
-  options?: {
-    saveToLibrary?: boolean;
-    templateWeight?: NonNegativeNumber;
-  },
+  options?: { saveToLibrary?: boolean },
 ): Promise<Item> =>
   db.transaction((tx) => {
     const created = tx.insert(itemsTable).values(values).returning().get();
@@ -192,10 +189,11 @@ export const createItem = async (
       setItemTagsInTransaction(tx, created.item_id, tagIds);
     }
     if (options?.saveToLibrary === true) {
-      const nameByTagId = new Map(
-        (tagIds !== undefined && tagIds.length > 0
-          ? tx
-              .select({ tag_id: tagsTable.tag_id, name: tagsTable.name })
+      const tagNames =
+        tagIds === undefined || tagIds.length === 0
+          ? []
+          : tx
+              .select({ name: tagsTable.name })
               .from(tagsTable)
               .where(
                 and(
@@ -204,25 +202,20 @@ export const createItem = async (
                 ),
               )
               .all()
-          : []
-        ).map((row) => [row.tag_id, row.name] as const),
+              .map((row) => row.name);
+      saveItemTemplateInTx(
+        tx,
+        {
+          name: values.name,
+          description: values.description ?? null,
+          weight: values.weight,
+          rarity: values.rarity ?? "Common",
+          value: values.value,
+          value_currency: values.value_currency ?? null,
+          default_tags: tagNames,
+        },
+        { upsert: true },
       );
-      const tagNames = Array.from(
-        new Set(
-          (tagIds ?? [])
-            .map((tagId) => nameByTagId.get(tagId))
-            .filter((name): name is string => name !== undefined),
-        ),
-      );
-      upsertItemTemplateInTx(tx, {
-        name: values.name,
-        description: values.description ?? null,
-        weight: options.templateWeight ?? values.weight,
-        rarity: values.rarity ?? "Common",
-        value: values.value,
-        value_currency: values.value_currency ?? null,
-        default_tags: tagNames,
-      });
     }
 
     if (acquisition !== undefined) {

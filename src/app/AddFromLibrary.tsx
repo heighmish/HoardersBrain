@@ -1,7 +1,7 @@
 import AppHeader from "@/components/Basic/AppHeader";
+import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
-  CardActionRow,
   CardDivider,
   DisclosureCard,
   SectionLabel,
@@ -11,10 +11,6 @@ import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
-import {
-  ContainerChipPicker,
-  resolveSelectedContainerId,
-} from "@/components/ContainerChipPicker";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { addTemplatesToContainer } from "@/db/repositories";
@@ -28,7 +24,7 @@ import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates } from "@/utils/itemTemplates";
 import { dismissToInventory } from "@/utils/navigation";
-import { parseClampedPositiveInt, parsePositiveInt } from "@/utils/numbers";
+import { parsePositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { Fragment, useState } from "react";
@@ -39,7 +35,6 @@ const MAX_STAGED_QUANTITY = 999;
 const AddFromLibrary = () => {
   const character = useSelectedCharacter();
   const { storageId } = useLocalSearchParams<{ storageId?: string }>();
-
   return (
     <AddFromLibraryBody
       key={character.id}
@@ -49,15 +44,13 @@ const AddFromLibrary = () => {
   );
 };
 
-interface AddFromLibraryBodyProps {
-  characterId: number;
-  storageId?: number;
-}
-
 const AddFromLibraryBody = ({
   characterId,
   storageId,
-}: AddFromLibraryBodyProps) => {
+}: {
+  characterId: number;
+  storageId?: number;
+}) => {
   const theme = useTheme();
   const db = useDatabase();
 
@@ -77,32 +70,34 @@ const AddFromLibraryBody = ({
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const action = useAsyncAction({ keepBusyOnSuccess: true });
 
-  const containerId = resolveSelectedContainerId(
-    containerList,
-    selectedContainerId,
-  );
+  const containerId =
+    selectedContainerId !== null &&
+    containerList.some(
+      (container) => container.storage_location_id === selectedContainerId,
+    )
+      ? selectedContainerId
+      : ((
+          containerList.find((container) => container.carrying) ??
+          containerList[0]
+        )?.storage_location_id ?? null);
   const busy = action.submitting;
 
   const stagedEntries: StagedTemplateAdd[] = Object.entries(quantities).flatMap(
-    ([key, raw]) =>
-      parsePositiveInt(raw) === null
-        ? []
-        : [
-            {
-              templateId: Number(key),
-              quantity: parseClampedPositiveInt(raw, MAX_STAGED_QUANTITY),
-            },
-          ],
+    ([key, raw]) => {
+      const quantity = parsePositiveInt(raw);
+      return quantity === null ? [] : [{ templateId: Number(key), quantity }];
+    },
   );
   const totalStaged = stagedEntries.reduce(
     (sum, entry) => sum + entry.quantity,
     0,
   );
 
-  const setQtyText = (templateId: number, raw: string) => {
-    const digits = raw.replace(/[^0-9]/g, "").slice(0, 3);
-    setQuantities((prev) => ({ ...prev, [templateId]: digits }));
-  };
+  const setQtyText = (templateId: number, raw: string) =>
+    setQuantities((prev) => ({
+      ...prev,
+      [templateId]: raw.replace(/[^0-9]/g, "").slice(0, 3),
+    }));
 
   const stepQty = (templateId: number, delta: number) => {
     setQuantities((prev) => {
@@ -126,7 +121,7 @@ const AddFromLibraryBody = ({
   const filteredTemplates = filterItemTemplates(templates.data, query);
   const storageParam = containerId !== null ? String(containerId) : undefined;
 
-  const openCustom = () => {
+  const openCustom = () =>
     router.push({
       pathname: "/CreateItemForm",
       params: {
@@ -134,9 +129,8 @@ const AddFromLibraryBody = ({
         initialName: trimmedQuery.length > 0 ? trimmedQuery : undefined,
       },
     });
-  };
 
-  const openTemplate = (template: ItemTemplate) => {
+  const openTemplate = (template: ItemTemplate) =>
     router.push({
       pathname: "/CreateItemForm",
       params: {
@@ -144,7 +138,6 @@ const AddFromLibraryBody = ({
         storageId: storageParam,
       },
     });
-  };
 
   const handleConfirmAdd = () => {
     if (containerId === null || stagedEntries.length === 0) {
@@ -194,75 +187,90 @@ const AddFromLibraryBody = ({
             {containerList.length > 0 ? (
               <View style={{ gap: theme.spacing.xs }}>
                 <SectionLabel label="Container" />
-                <ContainerChipPicker
-                  containers={containerList}
-                  selectedId={containerId}
-                  onSelect={setSelectedContainerId}
-                  testIdPrefix="library-container-chip"
-                />
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: theme.spacing.xs,
+                  }}
+                >
+                  {containerList.map((container) => (
+                    <BadgeChip
+                      key={`library-container-chip-${container.storage_location_id}`}
+                      label={container.name}
+                      onPress={() =>
+                        setSelectedContainerId(container.storage_location_id)
+                      }
+                      selected={container.storage_location_id === containerId}
+                      testID={`library-container-chip-${container.storage_location_id}`}
+                    />
+                  ))}
+                </View>
               </View>
             ) : null}
 
             {templates.data.length === 0 ? (
               <ThemedText variant="subhead">No templates</ThemedText>
-            ) : showCreateRow || filteredTemplates.length > 0 ? (
-              <DisclosureCard>
+            ) : (
+              <>
                 {showCreateRow ? (
-                  <>
-                    <CardActionRow
-                      label={`+ Create "${trimmedQuery}"`}
-                      tone="accent"
-                      onPress={openCustom}
-                      testID="library-create-named-button"
-                    />
-                    {filteredTemplates.length > 0 ? <CardDivider /> : null}
-                  </>
+                  <Button
+                    title={`Create "${trimmedQuery}"`}
+                    variant="secondary"
+                    size="sm"
+                    onPress={openCustom}
+                    testID="library-create-named-button"
+                    fullWidth
+                  />
                 ) : null}
-                {filteredTemplates.map((template, index) => {
-                  const rawValue = quantities[template.template_id] ?? "0";
-                  const qty = Number.parseInt(rawValue, 10) || 0;
-
-                  return (
-                    <Fragment key={template.template_id}>
-                      {index > 0 ? <CardDivider /> : null}
-                      <LibraryTemplateRow
-                        template={template}
-                        showWeight={weightTracking}
-                        testID={`library-pick-template-${template.template_id}`}
-                        onPress={() => openTemplate(template)}
-                        trailing={
-                          <NumericInput
-                            compact
-                            active={qty > 0}
-                            decrementDisabled={busy || qty === 0}
-                            editable={!busy && containerId !== null}
-                            selectTextOnFocus
-                            keyboardType="number-pad"
-                            value={rawValue}
-                            accessibilityLabel={`${template.name} quantity`}
-                            testID={`library-qty-input-${template.template_id}`}
-                            decrementTestID={`library-qty-dec-${template.template_id}`}
-                            incrementTestID={`library-qty-inc-${template.template_id}`}
-                            decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
-                            incrementAccessibilityLabel={`Increase ${template.name} quantity`}
-                            onChangeText={(text) =>
-                              setQtyText(template.template_id, text)
-                            }
-                            onBlur={() => stepQty(template.template_id, 0)}
-                            buttonDecrement={() =>
-                              stepQty(template.template_id, -1)
-                            }
-                            buttonIncrement={() =>
-                              stepQty(template.template_id, 1)
+                {filteredTemplates.length > 0 ? (
+                  <DisclosureCard>
+                    {filteredTemplates.map((template, index) => {
+                      const rawValue = quantities[template.template_id] ?? "0";
+                      const qty = Number.parseInt(rawValue, 10) || 0;
+                      return (
+                        <Fragment key={template.template_id}>
+                          {index > 0 ? <CardDivider /> : null}
+                          <LibraryTemplateRow
+                            template={template}
+                            showWeight={weightTracking}
+                            testID={`library-pick-template-${template.template_id}`}
+                            onPress={() => openTemplate(template)}
+                            trailing={
+                              <NumericInput
+                                compact
+                                active={qty > 0}
+                                decrementDisabled={busy || qty === 0}
+                                editable={!busy && containerId !== null}
+                                selectTextOnFocus
+                                keyboardType="number-pad"
+                                value={rawValue}
+                                accessibilityLabel={`${template.name} quantity`}
+                                testID={`library-qty-input-${template.template_id}`}
+                                decrementTestID={`library-qty-dec-${template.template_id}`}
+                                incrementTestID={`library-qty-inc-${template.template_id}`}
+                                decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
+                                incrementAccessibilityLabel={`Increase ${template.name} quantity`}
+                                onChangeText={(text) =>
+                                  setQtyText(template.template_id, text)
+                                }
+                                onBlur={() => stepQty(template.template_id, 0)}
+                                buttonDecrement={() =>
+                                  stepQty(template.template_id, -1)
+                                }
+                                buttonIncrement={() =>
+                                  stepQty(template.template_id, 1)
+                                }
+                              />
                             }
                           />
-                        }
-                      />
-                    </Fragment>
-                  );
-                })}
-              </DisclosureCard>
-            ) : null}
+                        </Fragment>
+                      );
+                    })}
+                  </DisclosureCard>
+                ) : null}
+              </>
+            )}
 
             {action.error !== null ? (
               <ThemedText

@@ -298,19 +298,7 @@ export const remapItemTagsInTransaction = (
     sourceLinkIds.has(tag.tag_id),
   );
 
-  const targetTags = tx
-    .select()
-    .from(tagsTable)
-    .where(
-      and(
-        or(
-          eq(tagsTable.character_id, targetCharacterId),
-          isNull(tagsTable.character_id),
-        ),
-        isNull(tagsTable.deleted_at),
-      ),
-    )
-    .all();
+  const targetTags = loadActiveTagsInTx(tx, targetCharacterId);
   const targetByLowerName = new Map(
     targetTags.map((tag) => [tag.name.toLowerCase(), tag]),
   );
@@ -337,10 +325,7 @@ export const remapItemTagsInTransaction = (
         const matchedParent = targetByLowerName.get(
           sourceParent.name.toLowerCase(),
         );
-        if (
-          matchedParent !== undefined &&
-          matchedParent.parent_tag_id === null
-        ) {
+        if (matchedParent !== undefined && matchedParent.parent_tag_id === null) {
           targetParentId = matchedParent.tag_id;
         }
       }

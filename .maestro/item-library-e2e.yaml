@@ -59,22 +59,22 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     id: new-template-button
 - extendedWaitUntil:
     visible:
-      id: template-name-input
+      id: item-name-input
     timeout: 30000
 - tapOn:
-    id: template-name-input
+    id: item-name-input
 - inputText: "Healing Draught"
 - hideKeyboard
 - tapOn: "Potion"
 - scrollUntilVisible:
     element:
-      id: template-value-row
+      id: item-value-row
     direction: DOWN
     timeout: 30000
 - tapOn:
-    id: template-value-row
+    id: item-value-row
 - tapOn:
-    id: template-value-amount-input
+    id: item-value-amount-input
 - inputText: "50"
 - tapOn:
     id: save-template-button
@@ -199,10 +199,10 @@ name: Item library save, staged add, prefill, edit, and delete end to end
 - tapOn: ".*Custom Compass.*"
 - extendedWaitUntil:
     visible:
-      id: template-name-input
+      id: item-name-input
     timeout: 30000
 - tapOn:
-    id: template-name-input
+    id: item-name-input
 - eraseText
 - inputText: "Brass Compass"
 - hideKeyboard

@@ -2,7 +2,6 @@ import AppHeader from "@/components/Basic/AppHeader";
 import { BadgeChip } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
-  CardActionRow,
   CardDivider,
   DisclosureBody,
   DisclosureCard,
@@ -29,10 +28,10 @@ import {
   deleteItemRow,
   moveItemToContainer,
   removeItemsFromStack,
+  saveItemTemplate,
   splitItemStack,
   transferItemToCharacter,
   updateItemDetails,
-  upsertItemTemplate,
   useOneFromItem,
 } from "@/db/repositories";
 import type { ItemRemoval } from "@/db/repositories";
@@ -187,16 +186,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const purse: CoinPurse | null =
     characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
 
-  const weightTracking =
-    characterQuery.status !== "ready"
-      ? true
-      : characterQuery.data.weight_tracking;
+  const showWeight =
+    characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
 
   const canSave = !busy && name.trim().length > 0;
-  const valueSummary =
-    valueText.trim().length > 0
-      ? `${valueText.trim()} ${valueCurrency}`
-      : "Add";
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     if (section !== "value") {
@@ -210,17 +203,13 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     work: () => Promise<"exit" | void>,
     fallbackMessage: string,
   ) => {
-    void action.run(
-      async () => {
-        const outcome = await work();
-        if (outcome === "exit") {
-          returnToInventory();
-          return "exit";
-        }
-      },
-      fallbackMessage,
-      kind,
-    );
+    void action.run(async () => {
+      const outcome = await work();
+      if (outcome === "exit") {
+        returnToInventory();
+        return "exit";
+      }
+    }, fallbackMessage, kind);
   };
 
   const handleSave = () => {
@@ -259,15 +248,19 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     runAction(
       "saveTemplate",
       async () => {
-        await upsertItemTemplate(db, {
-          name: name.trim(),
-          description: normalizedDescription,
-          weight: parsedWeight,
-          rarity,
-          value: parsedDraftValue,
-          value_currency: parsedDraftValue === null ? null : valueCurrency,
-          default_tags: activeSelectedTags.map((tag) => tag.name),
-        });
+        await saveItemTemplate(
+          db,
+          {
+            name: name.trim(),
+            description: normalizedDescription,
+            weight: parsedWeight,
+            rarity,
+            value: parsedDraftValue,
+            value_currency: parsedDraftValue === null ? null : valueCurrency,
+            default_tags: activeSelectedTags.map((tag) => tag.name),
+          },
+          { upsert: true },
+        );
         setSavedToLibrary(true);
       },
       "Failed to save template.",
@@ -448,7 +441,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           onChangeQuantityText={(text) => setQuantityText(text)}
           weightText={weightText}
           onChangeWeightText={(text) => setWeightText(text)}
-          showWeight={weightTracking}
+          showWeight={showWeight}
           totalWeightLabel={
             parsedQuantity > 1
               ? `${formatWeight(parsedWeight * parsedQuantity)} total`
@@ -513,7 +506,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             <CardDivider />
             <DisclosureRow
               label="Value"
-              summary={valueSummary}
+              summary={
+                valueText.trim().length > 0
+                  ? `${valueText.trim()} ${valueCurrency}`
+                  : "Add"
+              }
               highlighted={valueText.trim().length > 0}
               isOpen={expanded === "value"}
               onPress={() => toggleSection("value")}
@@ -554,16 +551,15 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Actions" />
-          <DisclosureCard>
-            <CardActionRow
-              label="Save to library"
-              trailingLabel={savedToLibrary ? "Saved" : "Save"}
-              trailingTone={savedToLibrary ? "muted" : "accent"}
-              disabled={busy || name.trim().length === 0}
-              onPress={handleSaveToLibrary}
-              testID="item-save-to-library-button"
-            />
-          </DisclosureCard>
+          <Button
+            title={savedToLibrary ? "Saved to library" : "Save to library"}
+            variant="secondary"
+            loading={isLoading("saveTemplate")}
+            disabled={busy || name.trim().length === 0}
+            onPress={handleSaveToLibrary}
+            testID="item-save-to-library-button"
+            fullWidth
+          />
           <ItemRemoveSection
             item={item}
             draftValue={parsedDraftValue}

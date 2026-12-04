@@ -66,8 +66,11 @@ const ItemLibrary = () => {
                   testID={`library-template-row-${template.template_id}`}
                   onPress={() =>
                     router.push({
-                      pathname: "/TemplateForm",
-                      params: { templateId: String(template.template_id) },
+                      pathname: "/CreateItemForm",
+                      params: {
+                        mode: "template",
+                        templateId: String(template.template_id),
+                      },
                     })
                   }
                   trailing={
@@ -95,7 +98,12 @@ const ItemLibrary = () => {
             title="New"
             size="sm"
             testID="new-template-button"
-            onPress={() => router.push("/TemplateForm")}
+            onPress={() =>
+              router.push({
+                pathname: "/CreateItemForm",
+                params: { mode: "template" },
+              })
+            }
           />
         }
       />
