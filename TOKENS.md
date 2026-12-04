@@ -56,12 +56,13 @@ theme.colors.surface          // cards, sheets, tab bar, inputs fill
 theme.colors.text             // primary label
 theme.colors.textMuted        // secondary label, placeholders
 theme.colors.accent           // buttons, active tab tint, links
-theme.colors.accentText       // readable text on an accent fill — computed
+theme.colors.accentText       // readable text on accent/feedback fills (hardcoded per preset)
 theme.colors.accentSecondary  // brand pink/magenta; flavor copy only
-theme.colors.border           // hairlines, input outlines
-theme.colors.success          // feedback tone (encumbrance ok)
-theme.colors.warning          // feedback tone (≥ max encumbrance)
-theme.colors.error            // feedback tone (≥ 1.5× max encumbrance)
+theme.colors.border           // decorative hairlines, card dividers
+theme.colors.borderControl    // interactive control outlines (≥ 3:1 contrast, hardcoded per preset)
+theme.colors.success          // feedback tone (encumbrance ok, ≥ 4.5:1 on bg/surface)
+theme.colors.warning          // feedback tone (≥ max encumbrance, ≥ 4.5:1 on bg/surface)
+theme.colors.error            // feedback tone (≥ 1.5× max encumbrance, ≥ 4.5:1 on bg/surface)
 ```
 
 Presets ship as **data** in `src/constants/themePresets.ts` (each defines `light`
@@ -91,13 +92,12 @@ import ThemedText from "@/components/Basic/ThemedText";
 <ThemedText variant="body" style={{ color: theme.colors.accentSecondary }}>
   Every great hoard begins with a mind.
 </ThemedText>
-<ThemedText variant="body" style={{ fontVariant: ["tabular-nums"] }}>1.5</ThemedText>
+<ThemedText variant="body" tabularNums>1.5</ThemedText>
 ```
 
-`variant` defaults to `body`; `style` merges last for color, `fontVariant`, and
-other tweaks, and every other `TextProps` (including `testID`) passes through.
-
-Counters and weights use `fontVariant: ["tabular-nums"]`.
+`variant` defaults to `body`; `tabularNums` enables `fontVariant: ["tabular-nums"]`
+for counters, weights, and currency; `style` merges last for color and other
+tweaks, and every other `TextProps` (including `testID`) passes through.
 
 ## Motion
 
@@ -105,7 +105,21 @@ Counters and weights use `fontVariant: ["tabular-nums"]`.
 for state feedback like press and toggle, `base` (250) for element
 transitions, `slow` (400) for large surfaces like sheets and screens. Pick by
 what is moving, not by feel. Reaching for Reanimated or Animated counts as
-animation work — load the `expo-animation` skill first.
+animation work — load the `expo-animation` skill first. Any Reanimated animation
+must respect Reduce Motion (`ReduceMotion.System`, Reanimated 4's default) and
+guard non-Reanimated motion with `useReducedMotion()` /
+`AccessibilityInfo.isReduceMotionEnabled()`.
+
+## Styling architecture
+
+Put static layout rules and mode-independent tokens (`spacing`, `radius`,
+`layout`, `shadows` imported from `@/constants/theme`) in module-level
+`StyleSheet.create(...)` for shared `Basic/` primitives and dense, repeated list
+rows, keeping inline objects to dynamic `theme.colors.*` and transient state
+(e.g. `pressed` opacity). Small one-off wrappers on screens (1–2 rules like
+`{ flex: 1 }` or `{ gap: spacing.sm }`) can stay inline instead of adding
+boilerplate. Do not introduce a custom `useThemedStyles` wrapper: React Compiler
++ Fabric handle tiny dynamic color objects without extra hook indirection.
 
 ## Recipes
 
@@ -143,9 +157,13 @@ import Input from "@/components/Basic/Input";
 />
 ```
 
-Themed defaults are built in: surface fill, hairline border, `theme.type.body`
-typography, muted placeholder color. All other `TextInputProps` pass through,
-and `style` merges last for layout tweaks.
+Themed defaults are built in: surface fill, `borderControl` outline,
+`minHeight: layout.touchMin`, `theme.type.body` typography, muted placeholder
+color, and fallback `accessibilityLabel={accessibilityLabel ?? placeholder}`.
+Use `variant="inset"` for fields placed on `surface`-colored sheets/cards and
+`variant="bare"` for borderless inputs inside custom shells (hero title, search
+pill, coin boxes). All other `TextInputProps` pass through, and `style` merges
+last for layout tweaks.
 
 Buttons — use the primitive, never hand-roll a Pressable:
 
@@ -154,37 +172,75 @@ import Button from "@/components/Basic/Button";
 
 <Button title="Create" onPress={submit} testID="create-thing-button" />
 <Button title="Cancel" variant="secondary" size="sm" onPress={cancel} />
+<Button title="Delete" variant="destructive" onPress={confirmDelete} />
+<Button title="Delete item" variant="destructiveOutline" onPress={openDelete} />
 ```
 
-Variants: `primary` (accent fill) / `secondary` (surface + border).
-Sizes: `md` (50) / `sm` (36) — iOS control heights, the sanctioned off-grid
-exception (they clear the 44pt minimum touch target); padding and type map to
-tokens. Press and disabled states are built in, and
-`loading` swaps the title for a spinner while the accessibility label keeps it
-(`accessibilityState.busy`).
-`style` merges last for layout tweaks (`alignSelf`, `height`).
+Variants: `primary` (accent fill) / `secondary` (surface + `borderControl`) /
+`destructive` (error fill + `accentText`) / `destructiveOutline`
+(surface + error border and label).
+Sizes: `md` (50) / `sm` (36 with `hitSlop={6}`, clearing 48dp touch height).
+Press and disabled states are built in, and `loading` swaps the title for a
+spinner while the accessibility label keeps it (`accessibilityState.busy`).
+`style` merges last for layout tweaks (`alignSelf`, `minHeight` — never fixed
+`height`).
 
-Badges — two kinds, both from the primitive:
+Badges & chips — use the primitives (`BadgeChip`, `ChipGroup`, `Chip`):
 
 ```tsx
-import Badge from "@/components/Basic/Badge";
-import { rarityColors } from "@/constants/rarity";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { getRarityToken } from "@/constants/rarity";
 
-<Badge tone="success" text="Encumbrance" />          // feedback: success | warning | error
-<Badge text={rarity} color={rarityColors[rarity]} /> // rarity / data-driven fill
-<Badge text={rarity} color={rarityColors[rarity]} filled={false} /> // outline chip
+const rarityToken = getRarityToken(rarity, theme.resolvedMode);
+
+<ChipGroup>
+  <BadgeChip label="gp" selected onPress={select} />
+  <BadgeChip
+    label={rarity}
+    selected
+    color={rarityToken.color}
+    textColor={rarityToken.textColor}
+    onPress={openRarity}
+  />
+</ChipGroup>
 ```
 
-Rarity colors are **not themed** — `src/constants/rarity.ts` is a separate,
-mode-independent palette. Phase 3 will data-drive rarities; keep the split.
+Inside a `ChipGroup` with `accessibilityRole="radiogroup"`, pass
+`accessibilityRole="radio"` on each `BadgeChip` so assistive tech sees a valid
+radio group.
 
-Toggles — native `Switch`, themed track, testID on the Switch:
+Rarity colors live in `src/constants/rarity.ts` as a separate, mode-aware
+palette of static `{ color, textColor }` pairs (`getRarityToken(rarity, theme.resolvedMode)`)
+so dark-mode 3px indicators and outline chips clear WCAG 3:1 while filled badges
+clear 4.5:1. Phase 3 will data-drive rarities; keep the split.
+
+Rows, errors & sheets — prefer the shared primitives over hand-rolling:
+
+- `ListRow` (`src/components/Basic/ListRow.tsx`): 48dp-minimum (`layout.rowMin`)
+  navigation/selection rows with optional `leading`, `subtitle`, `trailing`,
+  `selected` (renders a trailing checkmark automatically), `destructive`, and
+  `showChevron`.
+- `SwitchRow` (`src/components/Basic/DisclosureSection.tsx`): single accessible
+  switch row; hides the inner `<Switch>` on both iOS and Android automatically,
+  and supports `flush` when nested inside a padded `DisclosureBody`.
+- `EmptyState` (`src/components/Basic/EmptyState.tsx`): centered empty-list or
+  no-search-results state.
+- `InlineError` (`src/components/Basic/ThemedText.tsx`): `caption` error text
+  with `accessibilityRole="alert"` and `accessibilityLiveRegion="polite"`.
+- `SheetContainer` (`src/components/Basic/SheetContainer.tsx`): `formSheet`
+  scroll root with `surface` fill, safe-area inset padding, accessible `header`
+  + 44×44 `Close` button, and automatic Android `KeyboardAvoidingView`.
+- `ContainerPicker` (`src/components/ContainerPicker.tsx`): shared container
+  chip selector.
+
+Toggles — prefer `SwitchRow`; when using native `Switch` directly, use
+`borderControl` for the off track:
 
 ```tsx
 <Switch
   value={enabled}
   onValueChange={setEnabled}
-  trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
+  trackColor={{ false: theme.colors.borderControl, true: theme.colors.accent }}
   testID="thing-toggle"
 />
 ```
@@ -197,27 +253,31 @@ Icon in a header/row:
 
 ## Rules
 
-1. **No color literals in `src/app/` or `src/components/`** — hex values live
-   only in `src/constants/theme.ts`, `src/constants/themePresets.ts`, and
-   `src/constants/rarity.ts`. New preset values must come from official palette
-   sources, verified, not invented. Enforced by `npm run lint:design`.
+1. **No color literals in `src/app/` or `src/components/`** — hex and `rgb()`/`rgba()`
+   values live only in `src/constants/theme.ts`, `src/constants/themePresets.ts`,
+   and `src/constants/rarity.ts`. New preset values must come from official
+   palette sources, verified for WCAG AA contrast (≥ 4.5:1 text on both
+   `background` and `surface`), not invented. Enforced by `npm run lint:design`.
 2. **No raw `fontSize`** — the type ramp owns typography. Enforced by
    `npm run lint:design`.
 3. **Spacing steps are tokens** — a padding, margin, or gap that is already a
-   step (4, 8, 16, 24, 32, 48) must be `theme.spacing.*`; only genuinely
-   off-grid values may stay inline, with a comment. Enforced by
+   step (4, 8, 16, 24, 32, 48) must be `spacing.*` / `theme.spacing.*`; only
+   genuinely off-grid values may stay inline, with a comment. Enforced by
    `npm run lint:design`.
-4. **Every `Pressable` needs a pressed state** (`opacity: pressed ? theme.opacity.pressed : 1`)
-   or use `Button`. For rapid, reversible in-place controls (such as `−`/`+`
-   steppers and quick-adjust pills), prefer `onPressIn` over `onPress` so
-   feedback feels instant; keep navigation, form submits, and destructive
-   actions on `onPress` so scrolling doesn't misfire and users can slide off to
-   cancel.
-5. **Readability on fills is computed, not hand-picked** — use
-   `theme.colors.accentText` on accent fills; `readableTextColor(hex)` for any
-   other fill.
-6. **Sheets set their own root** to `theme.colors.surface`
-   (`ChangeCharacterSheet`, `ContainerMenuSheet`, `UpdateCurrencySheet`).
+4. **Every `Pressable` uses `onPress` and `theme.opacity.pressed`** (or uses
+   `Button` / `ListRow`). Never bind actions to `onPressIn` — VoiceOver and
+   TalkBack double-tap activation dispatches `onPress` (skipping `onPressIn`),
+   and `onPressIn` misfires during scroll initiation. Never hardcode pressed
+   opacity literals (`0.6`). Enforced by `npm run lint:design`.
+5. **Readability on fills comes from static tokens** — use
+   `theme.colors.accentText` on accent/feedback fills and
+   `getRarityToken(rarity, theme.resolvedMode).textColor` on rarity fills
+   (hardcoded per preset/mode in `themePresets.ts` and `rarity.ts`, verified
+   for WCAG AA contrast).
+6. **Sheets use `SheetContainer`** (`ChangeCharacterSheet`,
+   `ContainerMenuSheet`, `InventoryDisplaySheet`, `UpdateCurrencySheet`) so
+   root `surface` fill, safe-area padding, `fitToContents` iOS `ScrollView`
+   sizing, and an accessible `Close` button stay consistent.
 7. **Maestro**: visible labels and testIDs are contracts — keep them stable;
    if a change must break one, update the flow in the same commit.
 8. **System chrome comes from navigator options, never from screens.** The
@@ -243,12 +303,31 @@ Icon in a header/row:
     React-rendered, token-themed, and cannot bounce. Do not re-enable native
     headers until that fix ships in an Expo-sanctioned release.
 
-## Dynamic Type
+## Dynamic Type & Accessibility
 
-Text scales with the user's system text-size setting (`allowFontScaling` is on
-by default). Size rows with padding or `minHeight` so they can grow, and let
-labels wrap before reaching for `maxFontSizeMultiplier` on constrained chrome.
-Never disable scaling app-wide.
+- **Font scaling:** Text scales with the user's system text-size setting
+  (`allowFontScaling` stays on). Size rows and controls with padding or
+  `minHeight` (never fixed `height` on text-bearing controls), and let labels
+  wrap before reaching for `maxFontSizeMultiplier` on fixed-height chrome (e.g.
+  `AppHeader` or native tab-bar header). Never disable scaling app-wide.
+- **`useLayout` scope:** `src/hooks/useLayout.ts` (`shouldStack`) is strictly
+  for structural multi-column → stacked layout switches (e.g. tabular inventory
+  rows, 2-up/3-up summary cards, 2-column stepper rows). Never use `useLayout`
+  for `numberOfLines` tweaks or rigid rows that Flexbox `flexWrap` + `minWidth`
+  can handle.
+- **Touch targets:** Every interactive control must clear at least **44×44pt**
+  (iOS HIG) / **48×48dp** (Material 3) via layout size (`minHeight`/`minWidth`)
+  or `hitSlop`.
+- **Screen readers & grouping:** Give screen, sheet, and section headings
+  `accessibilityRole="header"` (`AppHeader`, `SectionLabel`, `SheetContainer`).
+  Never nest `Pressable` inside an accessible `Pressable` or disable row
+  accessibility with `accessible={false}` — place trailing row actions
+  (`RowActionPill`, `NumericInput`) as siblings so VoiceOver/TalkBack get clean
+  separate stops. Announce inline errors via `InlineError` (`alert` / `polite`)
+  and in-place mutations via `AccessibilityInfo.announceForAccessibility`.
+- **Never color alone:** Rarity indicators, encumbrance states, active
+  selections, and destructive actions must always pair color with text,
+  `accessibilityState`, or `accessibilityValue`.
 
 ## When to extract
 
