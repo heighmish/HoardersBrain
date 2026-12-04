@@ -1,0 +1,228 @@
+appId: com.heighmish.HoardersBrain
+tags:
+  - e2e
+  - item-library
+name: Item library save, staged add, prefill, edit, and delete end to end
+---
+# End-to-end Item Library journey:
+# 1. Cold boot auto-seeds Sample Character (empty library).
+# 2. Open Breastplate -> Save to library -> verify Saved state.
+# 3. Settings -> Item Library -> verify Breastplate -> create Healing Draught template.
+# 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Healing Draught prefilled -> stage 2 via the inline - / qty / + stepper -> Add 2 items -> verify in Inventory.
+# 5. Tap FAB (+) -> search "Custom Compass" -> tap + Create "Custom Compass" -> toggle Save to library -> Create.
+# 6. Verify Custom Compass in Settings -> Item Library -> edit & delete it.
+- launchApp:
+    appId: com.heighmish.HoardersBrain
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 60000
+
+# Save existing item (Breastplate) to library from ItemDetail
+- tapOn: "Breastplate"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: item-save-to-library-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-save-to-library-button
+- extendedWaitUntil:
+    visible: ".*Saved.*"
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+# Verify Breastplate in Settings -> Item Library and create a new template
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-item-library-row
+    timeout: 30000
+- tapOn:
+    id: settings-item-library-row
+- extendedWaitUntil:
+    visible: ".*Breastplate.*"
+    timeout: 30000
+- tapOn:
+    id: new-template-button
+- extendedWaitUntil:
+    visible:
+      id: item-name-input
+    timeout: 30000
+- tapOn:
+    id: item-name-input
+- inputText: "Healing Draught"
+- hideKeyboard
+- tapOn: "Potion"
+- scrollUntilVisible:
+    element:
+      id: item-value-row
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-value-row
+- tapOn:
+    id: item-value-amount-input
+- inputText: "50"
+- tapOn:
+    id: save-template-button
+- extendedWaitUntil:
+    visible: ".*Healing Draught.*"
+    timeout: 30000
+
+# Return to Inventory
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-item-library-row
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: fab-add-item
+    timeout: 30000
+
+# FAB now opens Library-First AddFromLibrary.
+- tapOn:
+    id: fab-add-item
+- extendedWaitUntil:
+    visible:
+      id: add-library-search-input
+    timeout: 30000
+- assertVisible: ".*Healing Draught.*"
+
+# Tapping a template row opens CreateItemForm prefilled with that template.
+- tapOn:
+    id: library-pick-template-2
+- extendedWaitUntil:
+    visible:
+      id: item-name-input
+    timeout: 30000
+- assertVisible: "Healing Draught"
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: add-library-search-input
+    timeout: 30000
+
+# Stage Healing Draught through the fixed-width - / qty / + stepper, then confirm.
+- tapOn:
+    id: library-qty-dec-2
+- assertVisible:
+    id: add-library-search-input
+- tapOn:
+    id: library-qty-inc-2
+- tapOn:
+    id: library-qty-inc-2
+- tapOn:
+    id: library-qty-inc-2
+- tapOn:
+    id: library-qty-dec-2
+- extendedWaitUntil:
+    visible: "Add 2 items"
+    timeout: 30000
+- tapOn:
+    id: library-add-confirm-button
+- extendedWaitUntil:
+    visible:
+      id: fab-add-item
+    timeout: 30000
+# Expand Equipped (default 5-item cap) so the staged Healing Draught is visible.
+- tapOn:
+    id: container-expand-1
+- extendedWaitUntil:
+    visible: ".*Healing Draught.*"
+    timeout: 30000
+
+# Search-to-create custom item + Save to library toggle in CreateItemForm
+- tapOn:
+    id: fab-add-item
+- extendedWaitUntil:
+    visible:
+      id: add-library-search-input
+    timeout: 30000
+- tapOn:
+    id: add-library-search-input
+- inputText: "Custom Compass"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: library-create-named-button
+    timeout: 30000
+- tapOn:
+    id: library-create-named-button
+- extendedWaitUntil:
+    visible:
+      id: item-name-input
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: save-to-library-row
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: save-to-library-row
+- tapOn:
+    id: create-item-button
+- extendedWaitUntil:
+    visible:
+      id: fab-add-item
+    timeout: 30000
+
+# Verify Custom Compass saved to Settings -> Item Library, edit it, then delete it
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-item-library-row
+    timeout: 30000
+- tapOn:
+    id: settings-item-library-row
+- extendedWaitUntil:
+    visible: ".*Custom Compass.*"
+    timeout: 30000
+- tapOn: ".*Custom Compass.*"
+- extendedWaitUntil:
+    visible:
+      id: item-name-input
+    timeout: 30000
+- tapOn:
+    id: item-name-input
+- eraseText
+- inputText: "Brass Compass"
+- hideKeyboard
+- tapOn:
+    id: save-template-button
+- extendedWaitUntil:
+    visible: ".*Brass Compass.*"
+    timeout: 30000
+- tapOn: ".*Brass Compass.*"
+- extendedWaitUntil:
+    visible:
+      id: delete-template-button
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: delete-template-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: delete-template-button
+- extendedWaitUntil:
+    notVisible: ".*Brass Compass.*"
+    timeout: 30000

@@ -28,6 +28,7 @@ import {
   deleteItemRow,
   moveItemToContainer,
   removeItemsFromStack,
+  saveItemTemplate,
   splitItemStack,
   transferItemToCharacter,
   updateItemDetails,
@@ -135,6 +136,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const db = useDatabase();
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
@@ -236,6 +238,32 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
         return "exit";
       },
       "Failed to save item.",
+    );
+  };
+
+  const handleSaveToLibrary = () => {
+    if (name.trim().length === 0) {
+      return;
+    }
+    runAction(
+      "saveTemplate",
+      async () => {
+        await saveItemTemplate(
+          db,
+          {
+            name: name.trim(),
+            description: normalizedDescription,
+            weight: parsedWeight,
+            rarity,
+            value: parsedDraftValue,
+            value_currency: parsedDraftValue === null ? null : valueCurrency,
+            default_tags: activeSelectedTags.map((tag) => tag.name),
+          },
+          { upsert: true },
+        );
+        setSavedToLibrary(true);
+      },
+      "Failed to save template.",
     );
   };
 
@@ -523,6 +551,15 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
         <View style={{ gap: theme.spacing.xs }}>
           <SectionLabel label="Actions" />
+          <Button
+            title={savedToLibrary ? "Saved to library" : "Save to library"}
+            variant="secondary"
+            loading={isLoading("saveTemplate")}
+            disabled={busy || name.trim().length === 0}
+            onPress={handleSaveToLibrary}
+            testID="item-save-to-library-button"
+            fullWidth
+          />
           <ItemRemoveSection
             item={item}
             draftValue={parsedDraftValue}

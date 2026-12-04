@@ -71,6 +71,9 @@ const Settings = () => {
         {linkRow("skin", "Theme", "settings-theme-row", () =>
           router.push("/ThemeSettings"),
         )}
+        {linkRow("book", "Item Library", "settings-item-library-row", () =>
+          router.push("/ItemLibrary"),
+        )}
       </View>
 
       <View style={{ gap: theme.spacing.xs }}>

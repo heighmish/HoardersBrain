@@ -207,8 +207,12 @@ Icon in a header/row:
    step (4, 8, 16, 24, 32, 48) must be `theme.spacing.*`; only genuinely
    off-grid values may stay inline, with a comment. Enforced by
    `npm run lint:design`.
-4. **Every `Pressable` needs a pressed state** (`opacity: pressed ? 0.7 : 1`)
-   or use `Button`.
+4. **Every `Pressable` needs a pressed state** (`opacity: pressed ? theme.opacity.pressed : 1`)
+   or use `Button`. For rapid, reversible in-place controls (such as `−`/`+`
+   steppers and quick-adjust pills), prefer `onPressIn` over `onPress` so
+   feedback feels instant; keep navigation, form submits, and destructive
+   actions on `onPress` so scrolling doesn't misfire and users can slide off to
+   cancel.
 5. **Readability on fills is computed, not hand-picked** — use
    `theme.colors.accentText` on accent fills; `readableTextColor(hex)` for any
    other fill.

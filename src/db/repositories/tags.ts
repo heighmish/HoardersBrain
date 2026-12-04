@@ -1,6 +1,6 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { itemTagsTable, Tag, tagsTable } from "@/db/schema";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { findActiveCharacterInTx } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
@@ -231,6 +231,24 @@ export const softDeleteTag = async (
   });
 };
 
+const activeTagScope = (characterId: number) =>
+  and(
+    or(eq(tagsTable.character_id, characterId), isNull(tagsTable.character_id)),
+    isNull(tagsTable.deleted_at),
+  );
+
+/** Active character-or-global tags, in display order, inside a transaction. */
+export const loadActiveTagsInTx = (
+  tx: RepositoryTransaction,
+  characterId: number,
+): Tag[] =>
+  tx
+    .select()
+    .from(tagsTable)
+    .where(activeTagScope(characterId))
+    .orderBy(asc(tagsTable.sort_order), asc(tagsTable.tag_id))
+    .all();
+
 export const setItemTagsInTransaction = (
   tx: RepositoryTransaction,
   itemId: number,
@@ -280,19 +298,7 @@ export const remapItemTagsInTransaction = (
     sourceLinkIds.has(tag.tag_id),
   );
 
-  const targetTags = tx
-    .select()
-    .from(tagsTable)
-    .where(
-      and(
-        or(
-          eq(tagsTable.character_id, targetCharacterId),
-          isNull(tagsTable.character_id),
-        ),
-        isNull(tagsTable.deleted_at),
-      ),
-    )
-    .all();
+  const targetTags = loadActiveTagsInTx(tx, targetCharacterId);
   const targetByLowerName = new Map(
     targetTags.map((tag) => [tag.name.toLowerCase(), tag]),
   );

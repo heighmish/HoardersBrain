@@ -6,8 +6,10 @@ import {
   itemTagsTable,
   LedgerEventType,
   storageLocationsTable,
+  tagsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
+import { saveItemTemplateInTx } from "./itemTemplates";
 import {
   formatNoteSuffix,
   insertLedgerEntryInTransaction,
@@ -31,7 +33,7 @@ import {
   toCoinPurse,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Pick<
   Item,
@@ -179,11 +181,41 @@ export const createItem = async (
   values: ItemCreateInput,
   tagIds?: readonly number[],
   acquisition?: ItemAcquisition,
+  options?: { saveToLibrary?: boolean },
 ): Promise<Item> =>
   db.transaction((tx) => {
     const created = tx.insert(itemsTable).values(values).returning().get();
     if (tagIds !== undefined && tagIds.length > 0) {
       setItemTagsInTransaction(tx, created.item_id, tagIds);
+    }
+    if (options?.saveToLibrary === true) {
+      const tagNames =
+        tagIds === undefined || tagIds.length === 0
+          ? []
+          : tx
+              .select({ name: tagsTable.name })
+              .from(tagsTable)
+              .where(
+                and(
+                  inArray(tagsTable.tag_id, [...tagIds]),
+                  isNull(tagsTable.deleted_at),
+                ),
+              )
+              .all()
+              .map((row) => row.name);
+      saveItemTemplateInTx(
+        tx,
+        {
+          name: values.name,
+          description: values.description ?? null,
+          weight: values.weight,
+          rarity: values.rarity ?? "Common",
+          value: values.value,
+          value_currency: values.value_currency ?? null,
+          default_tags: tagNames,
+        },
+        { upsert: true },
+      );
     }
 
     if (acquisition !== undefined) {

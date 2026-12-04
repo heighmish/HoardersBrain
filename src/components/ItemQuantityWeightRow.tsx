@@ -10,6 +10,7 @@ interface ItemQuantityWeightRowProps {
   onChangeQuantityText: (text: string) => void;
   weightText: string;
   onChangeWeightText: (text: string) => void;
+  showQuantity?: boolean;
   showWeight: boolean;
   totalWeightLabel?: string;
 }
@@ -23,6 +24,7 @@ const ItemQuantityWeightRow = ({
   onChangeQuantityText,
   weightText,
   onChangeWeightText,
+  showQuantity = true,
   showWeight,
   totalWeightLabel,
 }: ItemQuantityWeightRowProps) => {
@@ -30,21 +32,23 @@ const ItemQuantityWeightRow = ({
 
   return (
     <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <SectionLabel label="Quantity" />
-        <NumericInput
-          keyboardType="number-pad"
-          value={quantityText}
-          testID="item-quantity-input"
-          onChangeText={onChangeQuantityText}
-          buttonDecrement={() =>
-            onChangeQuantityText(stepIntText(quantityText, -1, { min: 1 }))
-          }
-          buttonIncrement={() =>
-            onChangeQuantityText(stepIntText(quantityText, 1, { min: 1 }))
-          }
-        />
-      </View>
+      {showQuantity ? (
+        <View style={{ flex: 1, gap: theme.spacing.xs }}>
+          <SectionLabel label="Quantity" />
+          <NumericInput
+            keyboardType="number-pad"
+            value={quantityText}
+            testID="item-quantity-input"
+            onChangeText={onChangeQuantityText}
+            buttonDecrement={() =>
+              onChangeQuantityText(stepIntText(quantityText, -1, { min: 1 }))
+            }
+            buttonIncrement={() =>
+              onChangeQuantityText(stepIntText(quantityText, 1, { min: 1 }))
+            }
+          />
+        </View>
+      ) : null}
       {showWeight ? (
         <View style={{ flex: 1, gap: theme.spacing.xs }}>
           <SectionLabel label="Weight" />

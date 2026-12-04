@@ -7,13 +7,14 @@ import type {
   ActiveTagChip,
   TagFilterChip,
 } from "@/components/inventory/types";
+import { useDatabase } from "@/db/DatabaseProvider";
 import type {
   InventoryUiAction,
   InventoryUiState,
 } from "@/hooks/useInventoryUiState";
 import { useTheme } from "@/stores/ThemeContext";
+import { openAddItemFlow } from "@/utils/navigation";
 import { AntDesign } from "@expo/vector-icons";
-import { router } from "expo-router";
 import type { Dispatch } from "react";
 import { ScrollView } from "react-native";
 
@@ -39,6 +40,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
   tagFilterChips,
 }) => {
   const theme = useTheme();
+  const db = useDatabase();
 
   const singleActiveTagChip =
     !ui.focused && activeTagChips.length === 1 ? activeTagChips[0] : undefined;
@@ -132,7 +134,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
           accessibilityLabel="Add Item"
           testID="fab-add-item"
           onPress={() => {
-            router.push("/CreateItemForm");
+            openAddItemFlow(db);
           }}
           style={{
             width: SEARCH_PILL_MIN_HEIGHT,
