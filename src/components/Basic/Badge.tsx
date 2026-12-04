@@ -1,4 +1,3 @@
-import { readableTextColor } from "@/constants/theme";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import { Pressable, View } from "react-native";
@@ -9,6 +8,7 @@ interface BadgeProps {
   text: string;
   tone?: BadgeTone;
   color?: string;
+  textColor?: string;
   filled?: boolean;
   testID?: string;
 }
@@ -17,6 +17,7 @@ const Badge: React.FC<BadgeProps> = ({
   text,
   tone,
   color,
+  textColor,
   filled = true,
   testID,
 }) => {
@@ -42,7 +43,9 @@ const Badge: React.FC<BadgeProps> = ({
       <ThemedText
         variant="subhead"
         style={{
-          color: filled ? readableTextColor(fillColor) : theme.colors.text,
+          color: filled
+            ? (textColor ?? theme.colors.accentText)
+            : theme.colors.text,
           fontWeight: "600",
         }}
       >
@@ -58,6 +61,7 @@ interface BadgeChipProps {
   selected?: boolean;
   filled?: boolean;
   color?: string;
+  textColor?: string;
   tone?: BadgeTone;
   testID?: string;
   accessibilityLabel?: string;
@@ -76,6 +80,7 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
   selected,
   filled,
   color,
+  textColor,
   tone,
   testID,
   accessibilityLabel,
@@ -103,6 +108,7 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
       <Badge
         text={label}
         color={resolvedColor}
+        textColor={textColor}
         tone={tone}
         filled={filled ?? selected ?? true}
       />
