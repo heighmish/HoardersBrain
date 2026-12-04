@@ -1,4 +1,4 @@
-import { TextStyle } from "react-native";
+import type { TextStyle } from "react-native";
 
 export const spacing = {
   xs: 4,
@@ -29,6 +29,7 @@ export const motion = {
 
 export const layout = {
   touchMin: 44,
+  rowMin: 48,
   controlSm: 36,
   controlMd: 50,
   hairline: 1,
@@ -76,38 +77,15 @@ export type PaletteSemantics = {
 
 export type ThemeColors = PaletteSemantics & {
   accentText: string;
+  borderControl: string;
 };
 
-const hexToRgb = (hex: string): { r: number; g: number; b: number } => {
-  const value = hex.replace("#", "");
-  return {
-    r: Number.parseInt(value.slice(0, 2), 16),
-    g: Number.parseInt(value.slice(2, 4), 16),
-    b: Number.parseInt(value.slice(4, 6), 16),
-  };
-};
+const DEFAULT_ACCENT_TEXT = "#FFFFFF";
 
-const channelLuminance = (channel: number): number => {
-  const scaled = channel / 255;
-  return scaled <= 0.03928
-    ? scaled / 12.92
-    : Math.pow((scaled + 0.055) / 1.055, 2.4);
-};
-
-export const readableTextColor = (hex: string): string => {
-  const { r, g, b } = hexToRgb(hex);
-  const luminance =
-    0.2126 * channelLuminance(r) +
-    0.7152 * channelLuminance(g) +
-    0.0722 * channelLuminance(b);
-  return luminance > 0.2 ? "#1B1B24" : "#FFFFFF";
-};
-
-export const buildThemeColors = (
-  palette: PaletteSemantics,
-): ThemeColors => ({
+export const buildThemeColors = (palette: PaletteSemantics): ThemeColors => ({
   ...palette,
-  accentText: readableTextColor(palette.accent),
+  accentText: DEFAULT_ACCENT_TEXT,
+  borderControl: palette.textMuted,
 });
 
 export const buildTypography = (colors: ThemeColors) =>

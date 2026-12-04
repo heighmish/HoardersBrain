@@ -120,17 +120,17 @@ const resolvePalette = (
   presetId: string,
   resolvedMode: ResolvedThemeMode,
   customPalettes: readonly CustomPalette[],
-): { name: string; semantics: PaletteSemantics } => {
+): { name: string; colors: ThemeColors } => {
   const custom = findCustomPalette(presetId, customPalettes);
   if (custom !== undefined) {
     const { id: _id, name, ...semantics } = custom;
-    return { name, semantics };
+    return { name, colors: buildThemeColors(semantics) };
   }
   const preset =
     presetId.startsWith(CUSTOM_PALETTE_PREFIX)
       ? defaultPreset
       : (findThemePreset(presetId) ?? defaultPreset);
-  return { name: preset.name, semantics: preset[resolvedMode] };
+  return { name: preset.name, colors: preset[resolvedMode] };
 };
 
 const loadStoredSettings = (): PersistedThemeSettings => {
@@ -204,15 +204,14 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   );
 
   const value = useMemo<ThemeContextType>(() => {
-    const palette = resolvePalette(
+    const { name, colors } = resolvePalette(
       settings.presetId,
       resolvedMode,
       settings.customPalettes,
     );
-    const colors = buildThemeColors(palette.semantics);
     return {
       presetId: settings.presetId,
-      presetName: palette.name,
+      presetName: name,
       mode: settings.mode,
       resolvedMode,
       colors,
