@@ -1,5 +1,5 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
@@ -11,7 +11,7 @@ import {
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import { InlineError } from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import RarityPicker from "@/components/RarityPicker";
@@ -22,7 +22,8 @@ import type {
   DropInput,
   SellInput,
 } from "@/components/item-detail/ItemRemoveSection";
-import { rarityColors } from "@/constants/rarity";
+import { getRarityToken } from "@/constants/rarity";
+import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   deleteItemRow,
@@ -56,7 +57,7 @@ import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Keyboard, View } from "react-native";
+import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 // `useOneFromItem` is a repository call, not a hook; the Compiler's hook
@@ -88,7 +89,7 @@ const ItemDetail = () => {
   const parsedItemId = parseIdParam(itemId);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
       {parsedItemId === null ? (
         <ItemScreenState status="missing" actionTestID="item-not-found-back" />
       ) : (
@@ -262,6 +263,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           { upsert: true },
         );
         setSavedToLibrary(true);
+        AccessibilityInfo.announceForAccessibility("Saved to library");
       },
       "Failed to save template.",
     );
@@ -356,42 +358,28 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
       "Failed to delete item.",
     );
 
-  const heroInputStyle = {
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-  } as const;
-
-  const chipRow = {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing.xs,
-  } as const;
+  const rarityToken = getRarityToken(rarity, theme.resolvedMode);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.flex}>
       <AppHeader title="Item" />
       <KeyboardAwareScrollView
-        style={{ flex: 1 }}
+        style={styles.flex}
         bottomOffset={FORM_FOOTER_OFFSET}
         testID="item-detail-screen"
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.spacing.md,
-          paddingBottom: theme.spacing.lg,
-          gap: theme.spacing.md,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.heroGroup}>
           <Input
             value={name}
             onChangeText={(text) => setName(text)}
             placeholder="Name"
             accessibilityLabel="Item name"
             testID="item-name-input"
-            style={[theme.type.title, heroInputStyle]}
+            variant="bare"
+            style={[theme.type.title, styles.heroName]}
           />
           <Input
             value={description}
@@ -401,23 +389,18 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             multiline
             textAlignVertical="top"
             testID="item-description-input"
-            style={[
-              theme.type.body,
-              heroInputStyle,
-              {
-                minHeight: theme.layout.touchMin,
-                paddingVertical: theme.spacing.xs,
-              },
-            ]}
+            variant="bare"
+            style={[theme.type.body, styles.heroDescription]}
           />
           {rarity !== "Common" || activeSelectedTags.length > 0 ? (
-            <View style={chipRow}>
+            <ChipGroup>
               {rarity !== "Common" ? (
                 <BadgeChip
                   label={rarity}
                   onPress={() => toggleSection("rarity")}
                   selected
-                  color={rarityColors[rarity]}
+                  color={rarityToken.color}
+                  textColor={rarityToken.textColor}
                   testID="item-rarity-badge"
                 />
               ) : null}
@@ -432,7 +415,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                   testID={`item-hero-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
                 />
               ))}
-            </View>
+            </ChipGroup>
           ) : null}
         </View>
 
@@ -460,7 +443,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           />
         ) : null}
 
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Details" />
           <DisclosureCard>
             <DisclosureRow
@@ -549,7 +532,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           </DisclosureCard>
         </View>
 
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.sectionGroup}>
           <SectionLabel label="Actions" />
           <Button
             title={savedToLibrary ? "Saved to library" : "Save to library"}
@@ -579,11 +562,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           />
         </View>
 
-        {actionError !== null ? (
-          <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-            {actionError}
-          </ThemedText>
-        ) : null}
+        <InlineError message={actionError} />
       </KeyboardAwareScrollView>
       <FormFooter>
         <Button
@@ -598,5 +577,29 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  heroGroup: {
+    gap: spacing.xs,
+  },
+  heroName: {
+    minHeight: layout.touchMin,
+  },
+  heroDescription: {
+    minHeight: layout.touchMin,
+    paddingVertical: spacing.xs,
+  },
+  sectionGroup: {
+    gap: spacing.xs,
+  },
+});
 
 export default ItemDetail;

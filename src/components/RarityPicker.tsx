@@ -1,7 +1,6 @@
-import { View } from "react-native";
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { Rarity, RarityArray } from "@/constants/databaseTypes";
-import { rarityColors } from "@/constants/rarity";
+import { getRarityToken } from "@/constants/rarity";
 import { useTheme } from "@/stores/ThemeContext";
 
 interface RarityPickerProps {
@@ -18,24 +17,22 @@ const RarityPicker: React.FC<RarityPickerProps> = ({
   const theme = useTheme();
 
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: theme.spacing.xs,
-      }}
-    >
-      {RarityArray.map((rarity) => (
-        <BadgeChip
-          key={`${testIdPrefix}-${rarity}`}
-          label={rarity}
-          onPress={() => onChange(rarity)}
-          selected={value === rarity}
-          color={rarityColors[rarity]}
-          testID={`${testIdPrefix}-${rarity}`}
-        />
-      ))}
-    </View>
+    <ChipGroup>
+      {RarityArray.map((rarity) => {
+        const token = getRarityToken(rarity, theme.resolvedMode);
+        return (
+          <BadgeChip
+            key={`${testIdPrefix}-${rarity}`}
+            label={rarity}
+            onPress={() => onChange(rarity)}
+            selected={value === rarity}
+            color={token.color}
+            textColor={token.textColor}
+            testID={`${testIdPrefix}-${rarity}`}
+          />
+        );
+      })}
+    </ChipGroup>
   );
 };
 

@@ -1,5 +1,4 @@
 import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   CardDivider,
@@ -12,6 +11,7 @@ import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import ScreenState from "@/components/Basic/ScreenState";
 import { InlineError } from "@/components/Basic/ThemedText";
+import ContainerPicker from "@/components/ContainerPicker";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { addTemplatesToContainer } from "@/db/repositories";
@@ -188,19 +188,12 @@ const AddFromLibraryBody = ({
             {containerList.length > 0 ? (
               <View style={{ gap: theme.spacing.xs }}>
                 <SectionLabel label="Container" />
-                <ChipGroup>
-                  {containerList.map((container) => (
-                    <BadgeChip
-                      key={`library-container-chip-${container.storage_location_id}`}
-                      label={container.name}
-                      onPress={() =>
-                        setSelectedContainerId(container.storage_location_id)
-                      }
-                      selected={container.storage_location_id === containerId}
-                      testID={`library-container-chip-${container.storage_location_id}`}
-                    />
-                  ))}
-                </ChipGroup>
+                <ContainerPicker
+                  containers={containerList}
+                  selectedId={containerId}
+                  onSelect={setSelectedContainerId}
+                  testIdPrefix="library-container-chip"
+                />
               </View>
             ) : null}
 

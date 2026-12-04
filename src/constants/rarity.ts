@@ -35,11 +35,3 @@ export const getRarityColor = (
   rarity: Rarity,
   mode: ResolvedThemeMode,
 ): string => rarityTokensByMode[mode][rarity].color;
-
-export const rarityColors: Record<Rarity, string> = {
-  Common: rarityTokensByMode.light.Common.color,
-  Uncommon: rarityTokensByMode.light.Uncommon.color,
-  Rare: rarityTokensByMode.light.Rare.color,
-  "Very Rare": rarityTokensByMode.light["Very Rare"].color,
-  Legendary: rarityTokensByMode.light.Legendary.color,
-};

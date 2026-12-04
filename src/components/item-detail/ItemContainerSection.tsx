@@ -1,10 +1,11 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import { DisclosureBody } from "@/components/Basic/DisclosureSection";
 import NumericInput from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
+import ContainerPicker from "@/components/ContainerPicker";
+import { spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
-import { useTheme } from "@/stores/ThemeContext";
 import type { PositiveInt } from "@/utils/numbers";
 import { parsePositiveInt, stepIntText } from "@/utils/numbers";
 import { useEffect, useReducer } from "react";
@@ -103,7 +104,6 @@ const ItemContainerSection = ({
   onMoveTo,
   onSplit,
 }: ItemContainerSectionProps) => {
-  const theme = useTheme();
   const [state, dispatch] = useReducer(
     containerReducer,
     undefined,
@@ -113,12 +113,6 @@ const ItemContainerSection = ({
   useEffect(() => {
     dispatch({ type: "SYNC_QUANTITY", quantity: item.quantity });
   }, [item.quantity]);
-
-  const chipRow = {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing.xs,
-  } as const;
 
   const otherContainers = containers.filter(
     (container) => container.storage_location_id !== item.storage_location_id,
@@ -163,7 +157,7 @@ const ItemContainerSection = ({
   return (
     <DisclosureBody>
       {item.quantity > 1 && otherContainers.length > 0 ? (
-        <View style={chipRow}>
+        <ChipGroup>
           <BadgeChip
             label={`Move all (${item.quantity})`}
             onPress={() => dispatch({ type: "ENTER_ALL" })}
@@ -176,12 +170,13 @@ const ItemContainerSection = ({
             selected={state.mode === "split"}
             testID="move-mode-split"
           />
-        </View>
+        </ChipGroup>
       ) : null}
       {splitMode ? (
-        <View style={{ gap: theme.spacing.sm }}>
+        <View style={{ gap: spacing.sm }}>
           <NumericInput
             keyboardType="number-pad"
+            label="Split quantity"
             value={splitAmountText}
             testID="split-amount-input"
             onChangeText={(text) => dispatch({ type: "SET_AMOUNT", text })}
@@ -191,26 +186,14 @@ const ItemContainerSection = ({
           <ThemedText variant="caption">
             {`Choose 1 to ${item.quantity - 1}`}
           </ThemedText>
-          <View style={chipRow}>
-            {otherContainers.map((container) => {
-              const selected =
-                splitDestinationId === container.storage_location_id;
-              return (
-                <BadgeChip
-                  key={`split-destination-${container.storage_location_id}`}
-                  label={container.name}
-                  onPress={() =>
-                    dispatch({
-                      type: "SET_DESTINATION",
-                      destinationId: container.storage_location_id,
-                    })
-                  }
-                  selected={selected}
-                  testID={`split-destination-${container.storage_location_id}`}
-                />
-              );
-            })}
-          </View>
+          <ContainerPicker
+            containers={otherContainers}
+            selectedId={splitDestinationId}
+            onSelect={(destinationId) =>
+              dispatch({ type: "SET_DESTINATION", destinationId })
+            }
+            testIdPrefix="split-destination"
+          />
           <Button
             title="Split"
             size="sm"
@@ -224,21 +207,12 @@ const ItemContainerSection = ({
           />
         </View>
       ) : (
-        <View style={chipRow}>
-          {containers.map((container) => {
-            const selected =
-              container.storage_location_id === item.storage_location_id;
-            return (
-              <BadgeChip
-                key={`item-container-${container.storage_location_id}`}
-                label={container.name}
-                onPress={() => handleMoveTo(container.storage_location_id)}
-                selected={selected}
-                testID={`item-container-${container.storage_location_id}`}
-              />
-            );
-          })}
-        </View>
+        <ContainerPicker
+          containers={containers}
+          selectedId={item.storage_location_id}
+          onSelect={handleMoveTo}
+          testIdPrefix="item-container"
+        />
       )}
     </DisclosureBody>
   );

@@ -59,10 +59,9 @@ export const InventoryColumnHeaderRow: React.FC<
 > = ({ sort, onToggleSort }) => {
   const theme = useTheme();
   const { prefs } = useInventoryDisplay();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
-  const inlineMetrics = !isLargeText && !(isCompactWidth && fontScale > 1.15);
+  const { shouldStack } = useLayout();
 
-  if (!inlineMetrics) {
+  if (shouldStack) {
     return null;
   }
 

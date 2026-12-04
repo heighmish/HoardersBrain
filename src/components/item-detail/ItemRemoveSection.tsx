@@ -1,4 +1,4 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
   DisclosureBody,
@@ -11,6 +11,7 @@ import NumericInput from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
+import { spacing } from "@/constants/theme";
 import type { Character, Item } from "@/db/schema";
 import { type RemoveKind, useItemRemoveState } from "@/hooks/useItemRemoveState";
 import { useTheme } from "@/stores/ThemeContext";
@@ -30,7 +31,7 @@ import {
   stepIntText,
   toNonNegative,
 } from "@/utils/numbers";
-import { Keyboard, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 
 export interface SellInput {
   quantity: PositiveInt;
@@ -60,12 +61,11 @@ const StackQuantityPicker = ({
   onChange,
   testIdPrefix,
 }: StackQuantityPickerProps) => {
-  const theme = useTheme();
-
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View style={styles.stack}>
       <NumericInput
         keyboardType="number-pad"
+        label={testIdPrefix === "sell" ? "Sell quantity" : "Drop quantity"}
         value={value}
         testID={`${testIdPrefix}-quantity-input`}
         onChangeText={onChange}
@@ -76,13 +76,7 @@ const StackQuantityPicker = ({
           onChange(stepIntText(value, 1, { min: 1, max: maxQuantity }))
         }
       />
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: theme.spacing.xs,
-        }}
-      >
+      <ChipGroup>
         <BadgeChip
           label="1"
           onPress={() => onChange("1")}
@@ -95,7 +89,7 @@ const StackQuantityPicker = ({
           selected={selectedQty === maxQuantity}
           testID={`${testIdPrefix}-qty-all`}
         />
-      </View>
+      </ChipGroup>
     </View>
   );
 };
@@ -138,12 +132,6 @@ const ItemRemoveSection = ({
 }: ItemRemoveSectionProps) => {
   const theme = useTheme();
   const [state, dispatch] = useItemRemoveState(item);
-
-  const chipRow = {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing.xs,
-  } as const;
 
   const hasOtherCharacters = otherCharacters.length > 0;
   const removeKind: RemoveKind =
@@ -272,7 +260,7 @@ const ItemRemoveSection = ({
       />
       {isOpen ? (
         <DisclosureBody>
-          <View style={chipRow}>
+          <ChipGroup>
             {removeKindOptions.map(({ kind, label }) => (
               <BadgeChip
                 key={kind}
@@ -284,10 +272,10 @@ const ItemRemoveSection = ({
                 testID={`item-remove-${kind}`}
               />
             ))}
-          </View>
+          </ChipGroup>
 
           {removeKind === "sell" ? (
-            <View style={{ gap: theme.spacing.sm }}>
+            <View style={styles.stack}>
               {item.quantity > 1 ? (
                 <StackQuantityPicker
                   value={state.sell.qtyText}
@@ -317,7 +305,7 @@ const ItemRemoveSection = ({
                 testIdPrefix="sell"
               />
               {quickAmounts.length > 0 ? (
-                <View style={chipRow}>
+                <ChipGroup>
                   {quickAmounts.map((option) => (
                     <BadgeChip
                       key={`sell-quick-${option.label}`}
@@ -335,13 +323,10 @@ const ItemRemoveSection = ({
                       }
                     />
                   ))}
-                </View>
+                </ChipGroup>
               ) : null}
               {purse !== null ? (
-                <ThemedText
-                  variant="caption"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
+                <ThemedText variant="caption" tabularNums>
                   Purse: {formatPurseSummary(purse)}
                 </ThemedText>
               ) : null}
@@ -353,9 +338,7 @@ const ItemRemoveSection = ({
                   onValueChange={(value) =>
                     dispatch({ type: "SET_ADD_TO_PURSE", value })
                   }
-                  paddingHorizontal={0}
-                  paddingVertical={0}
-                  switchAccessible={false}
+                  flush
                   testID="sell-add-purse-toggle"
                 />
               ) : null}
@@ -388,7 +371,7 @@ const ItemRemoveSection = ({
           ) : null}
 
           {removeKind === "drop" ? (
-            <View style={{ gap: theme.spacing.sm }}>
+            <View style={styles.stack}>
               {item.quantity > 1 ? (
                 <StackQuantityPicker
                   value={state.drop.qtyText}
@@ -420,8 +403,8 @@ const ItemRemoveSection = ({
           ) : null}
 
           {removeKind === "transfer" && hasOtherCharacters ? (
-            <View style={{ gap: theme.spacing.sm }}>
-              <View style={chipRow}>
+            <View style={styles.stack}>
+              <ChipGroup>
                 {otherCharacters.map((character) => (
                   <BadgeChip
                     key={`transfer-target-${character.character_id}`}
@@ -438,7 +421,7 @@ const ItemRemoveSection = ({
                     testID={`transfer-target-${character.character_id}`}
                   />
                 ))}
-              </View>
+              </ChipGroup>
               <Button
                 title={
                   selectedTransferTarget !== null
@@ -455,19 +438,18 @@ const ItemRemoveSection = ({
           ) : null}
 
           {removeKind === "delete" ? (
-            <View style={{ gap: theme.spacing.sm }}>
+            <View style={styles.stack}>
               <ThemedText variant="caption">
                 Removes this item without changing your purse.
               </ThemedText>
               <Button
                 title="Delete item"
                 testID="delete-item-button"
-                variant="secondary"
+                variant="destructiveOutline"
                 onPress={handleDelete}
                 loading={deleteLoading}
                 disabled={busy}
                 fullWidth
-                style={{ borderColor: theme.colors.error }}
               />
             </View>
           ) : null}
@@ -476,5 +458,11 @@ const ItemRemoveSection = ({
     </DisclosureCard>
   );
 };
+
+const styles = StyleSheet.create({
+  stack: {
+    gap: spacing.sm,
+  },
+});
 
 export default ItemRemoveSection;

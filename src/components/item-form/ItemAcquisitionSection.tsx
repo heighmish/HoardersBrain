@@ -1,4 +1,4 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import {
   DisclosureBody,
   SwitchRow,
@@ -7,7 +7,7 @@ import Input from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
-import { useTheme } from "@/stores/ThemeContext";
+import { spacing } from "@/constants/theme";
 import {
   amountToCopper,
   CoinDenomination,
@@ -88,14 +88,13 @@ const BoughtAcquisitionFields = ({
   onChangeNote: (note: string) => void;
   onPatchBought: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
 }) => {
-  const theme = useTheme();
   const paidCopper = amountToCopper(
     parseNonNegative(state.paidAmountText),
     state.paidCurrency,
   );
 
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View style={{ gap: spacing.sm }}>
       <CoinInput
         amountText={state.paidAmountText}
         onChangeAmountText={(paidAmountText) =>
@@ -107,7 +106,7 @@ const BoughtAcquisitionFields = ({
         testIdPrefix="item-paid"
       />
       {purse !== null ? (
-        <ThemedText variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
+        <ThemedText variant="caption" tabularNums>
           Purse: {formatPurseSummary(purse)}
         </ThemedText>
       ) : null}
@@ -119,9 +118,7 @@ const BoughtAcquisitionFields = ({
           onValueChange={(shouldDeductFromPurse) =>
             onPatchBought({ shouldDeductFromPurse })
           }
-          paddingHorizontal={0}
-          paddingVertical={0}
-          switchAccessible={false}
+          flush
           testID="item-deduct-purse-toggle"
         />
       ) : null}
@@ -155,17 +152,9 @@ const ItemAcquisitionSection = ({
   onChangeNote,
   onPatchBought,
 }: ItemAcquisitionSectionProps) => {
-  const theme = useTheme();
-
   return (
     <DisclosureBody gap="sm">
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: theme.spacing.xs,
-        }}
-      >
+      <ChipGroup>
         {ACQUISITION_OPTIONS.map((option) => (
           <BadgeChip
             key={`acquisition-${option.id}`}
@@ -175,7 +164,7 @@ const ItemAcquisitionSection = ({
             testID={`item-acquisition-${option.id}`}
           />
         ))}
-      </View>
+      </ChipGroup>
 
       {state.kind === "bought" ? (
         <BoughtAcquisitionFields
