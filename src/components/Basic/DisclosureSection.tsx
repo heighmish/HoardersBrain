@@ -71,13 +71,8 @@ interface SwitchRowProps {
   onValueChange: (value: boolean) => void;
   testID?: string;
   switchTestID?: string;
-  /** Deprecated: kept only for callers cleaned up in downstream stacked PRs. */
-  switchAccessible?: boolean;
   /** Removes default row padding when nested inside a padded DisclosureBody. */
   flush?: boolean;
-  /** Deprecated: prefer `flush`; kept for downstream stacked PRs. */
-  paddingHorizontal?: number;
-  paddingVertical?: number;
 }
 
 /**
@@ -92,18 +87,8 @@ export const SwitchRow = ({
   testID,
   switchTestID,
   flush = false,
-  paddingHorizontal,
-  paddingVertical,
 }: SwitchRowProps) => {
   const theme = useTheme();
-  const rowPadding = flush
-    ? styles.switchRowFlush
-    : paddingHorizontal !== undefined || paddingVertical !== undefined
-      ? {
-          paddingHorizontal: paddingHorizontal ?? spacing.md,
-          paddingVertical: paddingVertical ?? spacing.sm,
-        }
-      : styles.switchRowPadded;
 
   return (
     <Pressable
@@ -113,7 +98,7 @@ export const SwitchRow = ({
       testID={testID ?? switchTestID}
       style={({ pressed }) => [
         styles.switchRow,
-        rowPadding,
+        flush ? styles.switchRowFlush : styles.switchRowPadded,
         pressed && { opacity: theme.opacity.pressed },
       ]}
     >

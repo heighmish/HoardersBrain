@@ -1,10 +1,11 @@
 import OverlineLabel from "@/components/Basic/OverlineLabel";
 import ThemedText from "@/components/Basic/ThemedText";
+import { layout, radius, spacing } from "@/constants/theme";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatCopperInDenomination } from "@/utils/currency";
 import React from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 interface WealthSummaryCardProps {
   purseCopper: number;
@@ -18,8 +19,7 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
   itemsReady,
 }) => {
   const theme = useTheme();
-  const { isCompactWidth, isLargeText, fontScale } = useLayout();
-  const stackWealth = isLargeText || (isCompactWidth && fontScale > 1.1);
+  const { shouldStack: stackWealth } = useLayout();
 
   const cells = [
     {
@@ -50,38 +50,34 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
   return (
     <View
       testID="currency-wealth-summary"
-      style={{
-        backgroundColor: theme.colors.background,
-        borderColor: theme.colors.border,
-        borderWidth: theme.layout.hairline,
-        borderRadius: theme.radius.md,
-        borderCurve: "continuous",
-        padding: theme.spacing.sm,
-        flexDirection: stackWealth ? "column" : "row",
-        gap: theme.spacing.sm,
-      }}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.colors.background,
+          borderColor: theme.colors.border,
+          flexDirection: stackWealth ? "column" : "row",
+        },
+      ]}
     >
       {cells.map((cell) => (
         <View
           key={cell.key}
-          style={{
-            flex: stackWealth ? undefined : 1,
-            minWidth: 0,
-            gap: theme.spacing.xs,
-          }}
+          style={[styles.cell, stackWealth ? undefined : styles.cellFlex]}
         >
           <OverlineLabel>{cell.label}</OverlineLabel>
           <ThemedText
             variant="subhead"
+            tabularNums
             numberOfLines={1}
             adjustsFontSizeToFit={!stackWealth}
             minimumFontScale={0.75}
             testID={cell.testID}
-            style={{
-              fontWeight: "600",
-              fontVariant: ["tabular-nums"],
-              color: cell.accent ? theme.colors.accent : theme.colors.text,
-            }}
+            style={[
+              styles.value,
+              {
+                color: cell.accent ? theme.colors.accent : theme.colors.text,
+              },
+            ]}
           >
             {cell.value}
           </ThemedText>
@@ -90,5 +86,25 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    borderWidth: layout.hairline,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+    padding: spacing.sm,
+    gap: spacing.sm,
+  },
+  cell: {
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  cellFlex: {
+    flex: 1,
+  },
+  value: {
+    fontWeight: "600",
+  },
+});
 
 export default WealthSummaryCard;

@@ -1,4 +1,3 @@
-import type { useTheme } from "@/stores/ThemeContext";
 import type { CoinDenomination, CoinPurse } from "@/utils/currency";
 
 export type CurrencyMode = "spend" | "receive" | "edit";
@@ -58,13 +57,3 @@ export const EDIT_COIN_ROWS: readonly (readonly {
     { unit: "cp", key: "copper", label: "Copper" },
   ],
 ];
-
-type Theme = ReturnType<typeof useTheme>;
-
-/** Shared field shell for the currency sheet's amount and note inputs. */
-export const currencySheetInputStyle = (theme: Theme) => ({
-  backgroundColor: theme.colors.background,
-  minHeight: theme.layout.touchMin,
-  paddingVertical: theme.spacing.xs,
-  textAlignVertical: "center" as const,
-});

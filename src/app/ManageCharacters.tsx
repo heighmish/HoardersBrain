@@ -12,10 +12,11 @@ import { useActiveCharacters } from "@/hooks/useActiveCharacters";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { spacing } from "@/constants/theme";
 import { returnToInventory } from "@/utils/navigation";
 import { router } from "expo-router";
 import { ReactNode, useState } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -122,17 +123,19 @@ const ManageCharacters = () => {
   } else {
     content = (
       <KeyboardAwareScrollView
-        style={{ flex: 1 }}
+        style={styles.flex}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.spacing.md,
-          paddingBottom:
-            theme.spacing.lg + (Platform.OS === "android" ? insets.bottom : 0),
-          gap: theme.spacing.md,
-        }}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom:
+              theme.spacing.lg +
+              (Platform.OS === "android" ? insets.bottom : 0),
+          },
+        ]}
       >
-        <View style={{ gap: theme.spacing.xs }}>
+        <View style={styles.section}>
           <SectionLabel label="Characters" />
           <DisclosureCard>
             {characters.data.map((item, index) => {
@@ -180,11 +183,24 @@ const ManageCharacters = () => {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Manage Characters" />
       {content}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  section: {
+    gap: spacing.xs,
+  },
+});
 
 export default ManageCharacters;

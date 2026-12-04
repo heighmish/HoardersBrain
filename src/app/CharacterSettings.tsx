@@ -1,8 +1,13 @@
 import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
+import {
+  DisclosureCard,
+  SwitchRow,
+} from "@/components/Basic/DisclosureSection";
 import NumericInput from "@/components/Basic/NumericInput";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
+import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { updateCharacterSettings } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -13,14 +18,15 @@ import { returnToInventory } from "@/utils/navigation";
 import { parsePositiveInt, stepIntText } from "@/utils/numbers";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 const CharacterSettings = () => {
   const theme = useTheme();
   const character = useSelectedCharacter();
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Encumbrance & Weight" />
       <CharacterSettingsBody characterId={character.id} />
     </View>
@@ -58,7 +64,6 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
   initial,
   characterId,
 }) => {
-  const theme = useTheme();
   const db = useDatabase();
   const [maxEncumbranceInput, setMaxEncumbranceInput] = useState(
     initial.max_encumbrance.toFixed(0),
@@ -93,16 +98,18 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
   };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        padding: theme.spacing.md,
-        gap: theme.spacing.lg,
-      }}
+    <KeyboardAwareScrollView
+      style={styles.flex}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.content}
     >
-      <View style={{ gap: theme.spacing.sm }}>
-        <ThemedText variant="headline">Max Encumbrance</ThemedText>
+      <View style={styles.section}>
+        <ThemedText variant="headline" accessibilityRole="header">
+          Max Encumbrance
+        </ThemedText>
         <NumericInput
+          label="Max encumbrance"
           value={maxEncumbranceInput}
           onChangeText={setMaxEncumbranceInput}
           buttonIncrement={() => stepMaxEncumbrance(1)}
@@ -110,42 +117,28 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
           placeholder="100"
           testID="character-max-encumbrance-input"
         />
-        {parsedMaxEncumbrance === null && (
-          <ThemedText
-            variant="caption"
-            style={{ color: theme.colors.error }}
-            testID="character-max-encumbrance-error"
-          >
-            Enter a whole number greater than 0
-          </ThemedText>
-        )}
+        <InlineError
+          message={
+            parsedMaxEncumbrance === null
+              ? "Enter a whole number greater than 0"
+              : null
+          }
+          testID="character-max-encumbrance-error"
+        />
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <ThemedText variant="headline">Weight Tracking</ThemedText>
-        {/* iOS Switch never surfaces testID to the native tree; the wrapper carries the device-facing id. */}
-        <View testID="character-weight-tracking-toggle">
-          <Switch
-            value={weightTracking}
-            onValueChange={setWeightTracking}
-            trackColor={{
-              false: theme.colors.border,
-              true: theme.colors.accent,
-            }}
-            testID="character-weight-tracking-switch"
-          />
-        </View>
-      </View>
-      {error !== null && (
-        <ThemedText variant="caption" style={{ color: theme.colors.error }}>
-          {error}
-        </ThemedText>
-      )}
+
+      <DisclosureCard>
+        <SwitchRow
+          label="Weight Tracking"
+          value={weightTracking}
+          onValueChange={setWeightTracking}
+          testID="character-weight-tracking-toggle"
+          switchTestID="character-weight-tracking-switch"
+        />
+      </DisclosureCard>
+
+      <InlineError message={error} />
+
       <Button
         title="Save"
         onPress={saveSettings}
@@ -154,8 +147,21 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
         disabled={submitting || parsedMaxEncumbrance === null}
         fullWidth
       />
-    </View>
+    </KeyboardAwareScrollView>
   );
 };
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.md,
+    gap: spacing.lg,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+});
 
 export default CharacterSettings;

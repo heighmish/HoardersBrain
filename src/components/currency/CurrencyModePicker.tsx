@@ -1,8 +1,6 @@
-import { BadgeChip } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { MODE_OPTIONS, type CurrencyMode } from "@/constants/currencySheet";
-import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
-import { View } from "react-native";
 
 interface CurrencyModePickerProps {
   mode: CurrencyMode;
@@ -12,31 +10,22 @@ interface CurrencyModePickerProps {
 const CurrencyModePicker: React.FC<CurrencyModePickerProps> = ({
   mode,
   onSelect,
-}) => {
-  const theme = useTheme();
-
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: theme.spacing.xs,
-      }}
-    >
-      {MODE_OPTIONS.map((option) => {
-        const selected = mode === option.id;
-        return (
-          <BadgeChip
-            key={option.id}
-            label={option.label}
-            onPress={() => onSelect(option.id)}
-            selected={selected}
-            testID={option.testID}
-          />
-        );
-      })}
-    </View>
-  );
-};
+}) => (
+  <ChipGroup accessibilityRole="radiogroup" accessibilityLabel="Currency mode">
+    {MODE_OPTIONS.map((option) => {
+      const selected = mode === option.id;
+      return (
+        <BadgeChip
+          key={option.id}
+          label={option.label}
+          accessibilityRole="radio"
+          onPress={() => onSelect(option.id)}
+          selected={selected}
+          testID={option.testID}
+        />
+      );
+    })}
+  </ChipGroup>
+);
 
 export default CurrencyModePicker;

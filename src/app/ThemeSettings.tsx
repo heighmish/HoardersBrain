@@ -1,14 +1,21 @@
-import { AntDesign } from "@expo/vector-icons";
 import AppHeader from "@/components/Basic/AppHeader";
-import { SectionLabel } from "@/components/Basic/DisclosureSection";
+import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import {
+  CardDivider,
+  DisclosureCard,
+  SectionLabel,
+} from "@/components/Basic/DisclosureSection";
+import ListRow from "@/components/Basic/ListRow";
+import ThemedText from "@/components/Basic/ThemedText";
 import {
   PaletteSemantics,
   ThemeMode,
+  radius,
+  spacing,
 } from "@/constants/theme";
 import { themePresets } from "@/constants/themePresets";
-import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 const THEME_MODE_OPTIONS: readonly { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
@@ -27,24 +34,20 @@ const SWATCH_KEYS: readonly (keyof PaletteSemantics)[] = [
 const modeLabel = (mode: ThemeMode): string =>
   THEME_MODE_OPTIONS.find((option) => option.value === mode)?.label ?? mode;
 
-const SwatchStrip = ({ palette }: { palette: PaletteSemantics }) => {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: "row", gap: theme.spacing.xs }}>
-      {SWATCH_KEYS.map((key) => (
-        <View
-          key={key}
-          style={{
-            width: 14,
-            height: 14,
-            borderRadius: theme.radius.full,
-            backgroundColor: palette[key],
-          }}
-        />
-      ))}
-    </View>
-  );
-};
+const SwatchStrip = ({ palette }: { palette: PaletteSemantics }) => (
+  <View
+    style={styles.swatchRow}
+    importantForAccessibility="no-hide-descendants"
+    accessibilityElementsHidden
+  >
+    {SWATCH_KEYS.map((key) => (
+      <View
+        key={key}
+        style={[styles.swatch, { backgroundColor: palette[key] }]}
+      />
+    ))}
+  </View>
+);
 
 const ThemeSettings = () => {
   const theme = useTheme();
@@ -54,95 +57,74 @@ const ThemeSettings = () => {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <AppHeader title="Theme" />
       <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: theme.spacing.md,
-        gap: theme.spacing.md,
-      }}
-    >
-      <View style={{ gap: theme.spacing.xs }}>
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
         <ThemedText variant="subhead" testID="theme-state-line">
           {presetName} · {modeLabel(mode)}
         </ThemedText>
-      </View>
 
-      <View style={{ gap: theme.spacing.sm }}>
-        <SectionLabel label="Mode" />
-        <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-          {THEME_MODE_OPTIONS.map(({ value, label }) => {
-            const selected = mode === value;
-            return (
-              <Pressable
+        <View style={styles.section}>
+          <SectionLabel label="Mode" />
+          <ChipGroup
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Theme mode"
+          >
+            {THEME_MODE_OPTIONS.map(({ value, label }) => (
+              <BadgeChip
                 key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                testID={`theme-mode-${value}`}
+                label={label}
+                accessibilityRole="radio"
                 onPress={() => setMode(value)}
-                style={{
-                  backgroundColor: selected
-                    ? theme.colors.accent
-                    : "transparent",
-                  borderColor: selected
-                    ? theme.colors.accent
-                    : theme.colors.border,
-                  borderWidth: 1,
-                  borderRadius: theme.radius.full,
-                  paddingVertical: theme.spacing.xs,
-                  paddingHorizontal: theme.spacing.md,
-                }}
-              >
-                <ThemedText
-                  variant="subhead"
-                  style={{
-                    color: selected
-                      ? theme.colors.accentText
-                      : theme.colors.text,
-                    fontWeight: "600",
-                  }}
-                >
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
+                selected={mode === value}
+                testID={`theme-mode-${value}`}
+              />
+            ))}
+          </ChipGroup>
         </View>
-      </View>
 
-      <View style={{ gap: theme.spacing.sm }}>
-        <SectionLabel label="Presets" />
-        {themePresets.map((preset) => {
-          const selected = presetId === preset.id;
-          return (
-            <Pressable
-              key={preset.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              testID={`theme-preset-${preset.id}`}
-              onPress={() => selectPreset(preset.id)}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <ThemedText variant="body">{preset.name}</ThemedText>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-                <SwatchStrip palette={preset[theme.resolvedMode]} />
-                {selected && (
-                  <AntDesign name="check" size={16} color={theme.colors.accent} />
-                )}
+        <View style={styles.section}>
+          <SectionLabel label="Presets" />
+          <DisclosureCard>
+            {themePresets.map((preset, index) => (
+              <View key={preset.id}>
+                {index > 0 ? <CardDivider /> : null}
+                <ListRow
+                  title={preset.name}
+                  selected={presetId === preset.id}
+                  onPress={() => selectPreset(preset.id)}
+                  testID={`theme-preset-${preset.id}`}
+                  trailing={
+                    <SwatchStrip palette={preset[theme.resolvedMode]} />
+                  }
+                />
               </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
+            ))}
+          </DisclosureCard>
+        </View>
+      </ScrollView>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  swatchRow: {
+    flexDirection: "row",
+    gap: spacing.xs,
+  },
+  swatch: {
+    width: 14,
+    height: 14,
+    borderRadius: radius.full,
+  },
+});
 
 export default ThemeSettings;
