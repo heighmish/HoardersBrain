@@ -23,7 +23,6 @@ const InventoryHeaderActions: React.FC = () => {
       <HeaderIconButton
         accessibilityLabel="Inventory display options"
         testID="inventory-display-button"
-        pressedOpacity={0.6}
         onPress={() => {
           router.push("/InventoryDisplaySheet");
         }}
@@ -48,7 +47,7 @@ const InventoryHeaderActions: React.FC = () => {
           color={theme.colors.accent}
         />
       </HeaderIconButton>
-      <SettingsHeaderButton testID="settings-button" pressedOpacity={0.6} />
+      <SettingsHeaderButton testID="settings-button" />
     </View>
   );
 };

@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useIsFocused } from "expo-router";
 import React, { useDeferredValue, useRef, useState } from "react";
-import { FlatList, View } from "react-native";
+import { AccessibilityInfo, FlatList, StyleSheet, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import Button from "@/components/Basic/Button";
+import EmptyState from "@/components/Basic/EmptyState";
 import ScreenState from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
+import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import FloatingSearchDock, {
   DockActionButton,
   SEARCH_PILL_MIN_HEIGHT,
@@ -18,6 +19,7 @@ import {
   CharacterSwitcherButton,
   SettingsHeaderButton,
 } from "@/components/TabHeaderActions";
+import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
 import { Ledger } from "@/db/schema";
@@ -84,6 +86,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
       const itemId = entry.item_id;
       void restoreAction.run(async () => {
         await restoreDeletedItem(db, itemId);
+        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
       }, "Failed to restore item.");
       return;
     }
@@ -91,12 +94,15 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
       const storageId = entry.storage_location_id;
       void restoreAction.run(async () => {
         await restoreDeletedContainer(db, storageId);
+        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
       }, "Failed to restore container.");
     }
   };
 
+  const isFiltering = deferredQuery.trim().length > 0;
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <Stack.Screen
         options={{
           headerLeft: () => (
@@ -118,18 +124,10 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
         <ScreenState kind="loading" />
       ) : (
         <>
-          {restoreAction.error !== null ? (
-            <ThemedText
-              variant="caption"
-              style={{
-                color: theme.colors.error,
-                paddingHorizontal: theme.spacing.md,
-                paddingTop: theme.spacing.sm,
-              }}
-            >
-              {restoreAction.error}
-            </ThemedText>
-          ) : null}
+          <InlineError
+            message={restoreAction.error}
+            style={styles.errorText}
+          />
 
           <FlatList
             ref={listRef}
@@ -142,12 +140,10 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             keyExtractor={(row) => row.key}
             onEndReachedThreshold={0.4}
             onEndReached={ledger.loadMore}
-            contentContainerStyle={{
-              paddingHorizontal: theme.spacing.sm,
-              paddingTop: theme.spacing.sm,
-              paddingBottom: dockHeight + theme.spacing.md,
-              flexGrow: 1,
-            }}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: dockHeight + theme.spacing.md },
+            ]}
             renderItem={({ item: row }) => (
               <LedgerRowItem
                 row={row}
@@ -158,13 +154,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             )}
             ListFooterComponent={
               ledger.hasMore ? (
-                <View
-                  style={{
-                    alignItems: "center",
-                    paddingTop: theme.spacing.sm,
-                    paddingBottom: theme.spacing.sm,
-                  }}
-                >
+                <View style={styles.loadMoreContainer}>
                   <Button
                     title="Load more"
                     variant="secondary"
@@ -178,29 +168,13 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
               ) : undefined
             }
             ListEmptyComponent={
-              <View
-                style={{
-                  flex: 1,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingVertical: theme.spacing.xl,
-                  gap: theme.spacing.sm,
-                }}
-              >
-                {deferredQuery.trim().length > 0 ? (
-                  <>
-                    <Ionicons
-                      name="search-outline"
-                      size={24}
-                      color={theme.colors.textMuted}
-                    />
-                    <ThemedText variant="subhead">
-                      No matching entries
-                    </ThemedText>
-                  </>
-                ) : (
-                  <ThemedText variant="subhead">No activity yet</ThemedText>
-                )}
+              <View style={styles.emptyList}>
+                <EmptyState
+                  message={
+                    isFiltering ? "No matching entries" : "No activity yet"
+                  }
+                  showIcon={isFiltering}
+                />
               </View>
             }
           />
@@ -228,16 +202,13 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                   scrollToTop(true);
                 }}
                 testID="ledger-sort-toggle"
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: theme.spacing.xs,
-                  paddingHorizontal: theme.spacing.md,
-                  minHeight: SEARCH_PILL_MIN_HEIGHT,
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                  borderWidth: 1,
-                }}
+                style={[
+                  styles.sortButton,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderControl,
+                  },
+                ]}
               >
                 <Ionicons
                   name={sortOrder === "desc" ? "arrow-down" : "arrow-up"}
@@ -246,7 +217,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                 />
                 <ThemedText
                   variant="caption"
-                  style={{ color: theme.colors.accent, fontWeight: "600" }}
+                  style={[styles.accentLabel, { color: theme.colors.accent }]}
                 >
                   {sortOrder === "desc" ? "Newest" : "Oldest"}
                 </ThemedText>
@@ -258,5 +229,40 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  errorText: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  listContent: {
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    flexGrow: 1,
+  },
+  loadMoreContainer: {
+    alignItems: "center",
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  emptyList: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  sortButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    minHeight: SEARCH_PILL_MIN_HEIGHT,
+    borderWidth: layout.hairline,
+  },
+  accentLabel: {
+    fontWeight: "600",
+  },
+});
 
 export default LedgerScreen;

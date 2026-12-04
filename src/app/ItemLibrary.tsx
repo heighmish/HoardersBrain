@@ -4,9 +4,9 @@ import {
   CardDivider,
   DisclosureCard,
 } from "@/components/Basic/DisclosureSection";
+import EmptyState from "@/components/Basic/EmptyState";
 import Input from "@/components/Basic/Input";
 import ScreenState from "@/components/Basic/ScreenState";
-import ThemedText from "@/components/Basic/ThemedText";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
@@ -53,9 +53,9 @@ const ItemLibrary = () => {
           testID="library-search-input"
         />
         {templates.data.length === 0 ? (
-          <ThemedText variant="subhead">No templates</ThemedText>
+          <EmptyState message="No templates" showIcon={false} />
         ) : filtered.length === 0 ? (
-          <ThemedText variant="subhead">No matching templates</ThemedText>
+          <EmptyState message="No matching templates" />
         ) : (
           <DisclosureCard>
             {filtered.map((template, index) => (
