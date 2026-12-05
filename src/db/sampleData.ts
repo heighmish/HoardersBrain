@@ -1,9 +1,15 @@
 import type { Rarity } from "@/constants/databaseTypes";
+import { DEFAULT_CURRENCY_DEFINITIONS } from "@/constants/currencies";
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import {
   DEFAULT_CONTAINER_NAME,
   insertDefaultContainerInTx,
 } from "@/db/repositories/containers";
+import {
+  loadWalletInTx,
+  seedDefaultCurrenciesInTx,
+  writePurseInTx,
+} from "@/db/repositories/currencies";
 import { formatNoteSuffix } from "@/db/repositories/ledger";
 import {
   clearEnsuredTagsCache,
@@ -12,6 +18,7 @@ import {
 } from "@/db/repositories/tags";
 import {
   charactersTable,
+  currencyDefinitionsTable,
   itemsTable,
   LedgerEventType,
   ledgerTable,
@@ -19,8 +26,11 @@ import {
   tagsTable,
 } from "@/db/schema";
 import type { CoinDenomination } from "@/utils/currency";
-import { formatCopperInDenomination } from "@/utils/currency";
-import { formatSignedCopper } from "@/utils/ledger";
+import {
+  buildCurrencySystem,
+  formatBaseInDenomination,
+  formatSignedLedgerCopper,
+} from "@/utils/currency";
 import { eq } from "drizzle-orm";
 
 const SAMPLE_CHARACTER_NAME = "Sample Character";
@@ -70,11 +80,11 @@ const SAMPLE_CONTAINER_KEYS = [
   "chest",
 ] as const satisfies readonly SampleContainerKey[];
 
-const SAMPLE_PURSE = {
-  copper: 15,
-  silver: 40,
-  gold: 125,
-  platinum: 2,
+const SAMPLE_BALANCES = {
+  pp: 2,
+  gp: 125,
+  sp: 40,
+  cp: 15,
 } as const;
 
 // Placeholder weights & values, not rules data: enough for column layout,
@@ -172,7 +182,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       if (existing === undefined) {
         const created = tx
           .insert(charactersTable)
-          .values({ name: SAMPLE_CHARACTER_NAME, ...SAMPLE_PURSE })
+          .values({ name: SAMPLE_CHARACTER_NAME })
           .returning()
           .get();
         return created.character_id;
@@ -183,7 +193,12 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         .run();
 
       const deletedAt = new Date();
-      for (const table of [itemsTable, storageLocationsTable, tagsTable]) {
+      for (const table of [
+        itemsTable,
+        storageLocationsTable,
+        tagsTable,
+        currencyDefinitionsTable,
+      ]) {
         tx.update(table)
           .set({ deleted_at: deletedAt })
           .where(eq(table.character_id, existing.character_id))
@@ -193,7 +208,6 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       tx.update(charactersTable)
         .set({
           deleted_at: null,
-          ...SAMPLE_PURSE,
           max_encumbrance: 100,
           weight_tracking: true,
         })
@@ -201,6 +215,16 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         .run();
       return existing.character_id;
     })();
+
+    seedDefaultCurrenciesInTx(tx, characterId);
+    writePurseInTx(
+      tx,
+      characterId,
+      loadWalletInTx(tx, characterId),
+      SAMPLE_BALANCES,
+    );
+
+    const system = buildCurrencySystem(DEFAULT_CURRENCY_DEFINITIONS);
 
     const insertedContainers = SAMPLE_CONTAINERS.map((spec) =>
       spec.key === "equipped"
@@ -288,11 +312,11 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
 
     const itemEntry = (
       d: number, h: number, event_type: LedgerEventType, name: string, quantity: number,
-      message: string, extra?: { copperDelta?: number; note?: string },
+      message: string, extra?: { valueDelta?: number; note?: string },
     ): SampleLedgerEntry =>
       entry(d, h, {
         kind: "item", event_type, ...ledgerItemRef(name), quantity_delta: quantity,
-        copper_delta: extra?.copperDelta ?? null, note: extra?.note ?? null, message,
+        value_delta: extra?.valueDelta ?? null, note: extra?.note ?? null, message,
       });
 
     const added = (d: number, h: number, name: string): SampleLedgerEntry =>
@@ -305,11 +329,11 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       d: number, h: number, name: string, quantity: number, costCp: number,
       denomination: CoinDenomination, note: string, deducted = true,
     ): SampleLedgerEntry => {
-      const cost = formatCopperInDenomination(costCp, denomination);
+      const cost = formatBaseInDenomination(system, costCp, denomination);
       return itemEntry(d, h, "item_bought", name, quantity, deducted
         ? `Bought ${qtyLabel(name, quantity)} for ${cost}${formatNoteSuffix(note)}`
         : `Bought ${qtyLabel(name, quantity)} (${cost}, not deducted${formatNoteSuffix(note)})`,
-        { copperDelta: deducted ? -costCp : undefined, note });
+        { valueDelta: deducted ? -costCp : undefined, note });
     };
 
     const used = (d: number, h: number, name: string): SampleLedgerEntry =>
@@ -319,11 +343,11 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       d: number, h: number, name: string, quantity: number, priceCp: number,
       denomination: CoinDenomination, note: string, credited = true,
     ): SampleLedgerEntry => {
-      const price = formatCopperInDenomination(priceCp, denomination);
+      const price = formatBaseInDenomination(system, priceCp, denomination);
       return itemEntry(d, h, "item_sold", name, -quantity, credited
         ? `Sold ${qtyLabel(name, quantity)} for ${price}${formatNoteSuffix(note)}`
         : `Sold ${qtyLabel(name, quantity)} (${price}, not added to purse${formatNoteSuffix(note)})`,
-        { copperDelta: credited ? priceCp : undefined, note });
+        { valueDelta: credited ? priceCp : undefined, note });
     };
 
     const dropped = (d: number, h: number, name: string, quantity: number, note: string): SampleLedgerEntry =>
@@ -346,7 +370,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
     ): SampleLedgerEntry =>
       entry(d, h, {
         kind: "item", event_type: "item_transferred_out", storage_location_id: storageLocationId,
-        quantity_delta: -quantity, copper_delta: null, note: null,
+        quantity_delta: -quantity, value_delta: null, note: null,
         message: `Transferred ${qtyLabel(name, quantity)} to ${to}`,
       });
 
@@ -357,18 +381,18 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       });
 
     const currencyEntry = (
-      d: number, h: number, event_type: LedgerEventType, copper_delta: number, note: string, amount: string,
+      d: number, h: number, event_type: LedgerEventType, valueDelta: number, note: string, amount: string,
     ): SampleLedgerEntry =>
-      entry(d, h, { kind: "currency", event_type, copper_delta, note, message: `${amount}${formatNoteSuffix(note)}` });
+      entry(d, h, { kind: "currency", event_type, value_delta: valueDelta, note, message: `${amount}${formatNoteSuffix(note)}` });
 
     const spent = (d: number, h: number, costCp: number, denomination: CoinDenomination, note: string): SampleLedgerEntry =>
-      currencyEntry(d, h, "currency_spent", -costCp, note, `Spent ${formatCopperInDenomination(costCp, denomination)}`);
+      currencyEntry(d, h, "currency_spent", -costCp, note, `Spent ${formatBaseInDenomination(system, costCp, denomination)}`);
 
     const received = (d: number, h: number, amountCp: number, denomination: CoinDenomination, note: string): SampleLedgerEntry =>
-      currencyEntry(d, h, "currency_received", amountCp, note, `Received ${formatCopperInDenomination(amountCp, denomination)}`);
+      currencyEntry(d, h, "currency_received", amountCp, note, `Received ${formatBaseInDenomination(system, amountCp, denomination)}`);
 
     const adjustedPurse = (d: number, h: number, deltaCp: number, note: string): SampleLedgerEntry =>
-      currencyEntry(d, h, "currency_adjusted", deltaCp, note, `Adjusted purse (${formatSignedCopper(deltaCp)})`);
+      currencyEntry(d, h, "currency_adjusted", deltaCp, note, `Adjusted purse (${formatSignedLedgerCopper(system, deltaCp)})`);
 
     // Inserted oldest to newest so ledger_id order matches chronological order.
     tx.insert(ledgerTable)

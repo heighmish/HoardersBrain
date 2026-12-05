@@ -41,6 +41,7 @@ import { useActiveCharacters } from "@/hooks/useActiveCharacters";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItem } from "@/hooks/useItem";
 import {
@@ -51,7 +52,6 @@ import {
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
-import { CoinPurse, toCoinPurse } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import {
   findItemTemplateByName,
@@ -148,6 +148,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
   const templates = useItemTemplates();
+  const currencies = useCharacterCurrencies(item.character_id);
 
   const action = useAsyncAction<ActionKind>();
 
@@ -189,8 +190,8 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     (container) => container.storage_location_id === item.storage_location_id,
   );
 
-  const purse: CoinPurse | null =
-    characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
+  const purse = currencies.isReady ? currencies.purse : null;
+  const currencySystem = currencies.system;
 
   const showWeight =
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
@@ -582,6 +583,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                   onChangeAmountText={(text) => setValueText(text)}
                   currency={valueCurrency}
                   onChangeCurrency={(value) => setValueCurrency(value)}
+                  system={currencySystem}
                   placeholder="Value"
                   testIdPrefix="item-value"
                 />
@@ -614,6 +616,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           draftValueCurrency={valueCurrency}
           otherCharacters={otherCharacters}
           purse={purse}
+          system={currencySystem}
           isOpen={expanded === "remove"}
           onToggleOpen={() => toggleSection("remove")}
           busy={busy}

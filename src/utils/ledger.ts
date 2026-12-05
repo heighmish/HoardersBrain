@@ -47,32 +47,6 @@ export const formatLedgerTime = (date: Date): string =>
     minute: "2-digit",
   });
 
-const COPPER_UNITS: readonly [number, string][] = [
-  [100, "gp"],
-  [10, "sp"],
-  [1, "cp"],
-];
-
-export const formatSignedCopper = (copperDelta: number): string => {
-  const rounded = Math.round(copperDelta);
-  if (!Number.isFinite(copperDelta) || rounded === 0) {
-    return "0 gp";
-  }
-
-  const sign = rounded > 0 ? "+" : "-";
-  let remaining = Math.abs(rounded);
-  const parts: string[] = [];
-  for (const [unitValue, unitLabel] of COPPER_UNITS) {
-    const count = Math.floor(remaining / unitValue);
-    if (count > 0) {
-      parts.push(`${count} ${unitLabel}`);
-      remaining -= count * unitValue;
-    }
-  }
-
-  return `${sign}${parts.join(" ")}`;
-};
-
 export interface LedgerDayGroup<T> {
   dayKey: string;
   title: string;

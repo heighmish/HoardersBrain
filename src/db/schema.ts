@@ -1,5 +1,4 @@
 import { Rarity } from "@/constants/databaseTypes";
-import type { CoinDenomination } from "@/utils/currency";
 import { sql } from "drizzle-orm/sql";
 import {
   AnySQLiteColumn,
@@ -16,10 +15,6 @@ import {
 export const charactersTable = sqliteTable("characters", {
   character_id: integer("character_id").primaryKey(),
   name: text("name").notNull(),
-  copper: integer("copper").default(0).notNull(),
-  silver: integer("silver").default(0).notNull(),
-  gold: integer("gold").default(0).notNull(),
-  platinum: integer("platinum").default(0).notNull(),
   max_encumbrance: integer("max_encumbrance").default(100).notNull(),
   weight_tracking: integer("weight_tracking", { mode: "boolean" })
     .default(true)
@@ -44,7 +39,7 @@ export const itemsTable = sqliteTable(
     properties: text("properties", { mode: "json" }),
     quantity: integer("quantity").default(1).notNull(),
     value: real("value"),
-    value_currency: text("value_currency").$type<CoinDenomination>(),
+    value_currency: text("value_currency"),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
   },
   (table) => [
@@ -94,6 +89,57 @@ export const storageLocationsTable = sqliteTable(
   ],
 );
 
+export const currencyDefinitionsTable = sqliteTable(
+  "currency_definitions",
+  {
+    currency_id: integer("currency_id").primaryKey(),
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    name: text("name").notNull(),
+    abbreviation: text("abbreviation").notNull(),
+    // How many of the character's smallest coin one of this coin is worth.
+    unit_value: integer("unit_value").default(1).notNull(),
+    is_primary: integer("is_primary", { mode: "boolean" })
+      .default(false)
+      .notNull(),
+    is_exchangeable: integer("is_exchangeable", { mode: "boolean" })
+      .default(true)
+      .notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+    deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_currency_definitions_char").on(table.character_id),
+    uniqueIndex("uq_currency_definitions_char_abbr_active")
+      .on(table.character_id, sql`lower(${table.abbreviation})`)
+      .where(sql`${table.deleted_at} IS NULL`),
+    uniqueIndex("uq_currency_definitions_char_primary_active")
+      .on(table.character_id)
+      .where(sql`${table.is_primary} = 1 AND ${table.deleted_at} IS NULL`),
+    check(
+      "currency_definitions_unit_value_positive",
+      sql`${table.unit_value} > 0`,
+    ),
+  ],
+);
+
+// character_id duplicates the definition's owner so balances can be live-queried
+// per character without a join.
+export const currencyBalancesTable = sqliteTable(
+  "currency_balances",
+  {
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    currency_id: integer("currency_id")
+      .references(() => currencyDefinitionsTable.currency_id)
+      .notNull(),
+    amount: integer("amount").default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.character_id, table.currency_id] })],
+);
+
 export type LedgerKind = "item" | "currency" | "container";
 
 export type LedgerEventType =
@@ -130,7 +176,8 @@ export const ledgerTable = sqliteTable(
       () => storageLocationsTable.storage_location_id,
     ),
     quantity_delta: integer("quantity_delta"),
-    copper_delta: integer("copper_delta"),
+    // Signed amount in the character's smallest coin (unit_value = 1); cp for 5e.
+    value_delta: integer("copper_delta"),
     note: text("note"),
   },
   (table) => [
@@ -203,7 +250,7 @@ export const itemTemplatesTable = sqliteTable(
     weight: real("weight").notNull().default(0),
     rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
     value: real("value"),
-    value_currency: text("value_currency").$type<CoinDenomination>(),
+    value_currency: text("value_currency"),
     default_tags: text("default_tags", { mode: "json" })
       .$type<string[]>()
       .notNull()
@@ -231,6 +278,8 @@ export type Ledger = typeof ledgerTable.$inferSelect;
 export type Tag = typeof tagsTable.$inferSelect;
 export type ItemTag = typeof itemTagsTable.$inferSelect;
 export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
+export type CurrencyDefinition = typeof currencyDefinitionsTable.$inferSelect;
+export type CurrencyBalance = typeof currencyBalancesTable.$inferSelect;
 
 export const schema = {
   charactersTable,
@@ -240,4 +289,6 @@ export const schema = {
   tagsTable,
   itemTagsTable,
   itemTemplatesTable,
+  currencyDefinitionsTable,
+  currencyBalancesTable,
 };

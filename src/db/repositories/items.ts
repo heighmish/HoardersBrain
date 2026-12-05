@@ -1,6 +1,5 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import {
-  charactersTable,
   Item,
   itemsTable,
   itemTagsTable,
@@ -8,6 +7,7 @@ import {
   storageLocationsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
+import { loadWalletInTx, writePurseInTx } from "./currencies";
 import { saveItemTemplateInTx } from "./itemTemplates";
 import {
   formatNoteSuffix,
@@ -28,12 +28,12 @@ import {
 } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
   creditPurse,
+  CurrencySystem,
   deductFromPurse,
-  formatCopperInDenomination,
-  toCoinPurse,
+  formatBaseInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -83,7 +83,7 @@ const formatItemQty = (name: string, quantity: number): string =>
 type ItemLedgerEntry = {
   event_type: LedgerEventType;
   quantity_delta?: number | null;
-  copper_delta?: number | null;
+  value_delta?: number | null;
   note?: string | null;
   message: string;
   character_id?: number;
@@ -102,7 +102,7 @@ const insertItemLedgerInTx = (
     item_id: item.item_id,
     storage_location_id: entry.storage_location_id ?? item.storage_location_id,
     quantity_delta: entry.quantity_delta,
-    copper_delta: entry.copper_delta,
+    value_delta: entry.value_delta,
     note: entry.note,
     message: entry.message,
   });
@@ -155,10 +155,11 @@ export type ItemRemoval =
     };
 
 const formatLedgerAcquisition = (
+  system: CurrencySystem,
   name: string,
   quantity: number,
   acquisition: ItemAcquisition,
-  costCp: number,
+  costBase: number,
   deducted: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -170,10 +171,10 @@ const formatLedgerAcquisition = (
   }
 
   const costPart =
-    costCp > 0
-      ? formatCopperInDenomination(costCp, acquisition.denomination)
-      : "0 gp";
-  if (costCp > 0 && !deducted) {
+    costBase > 0
+      ? formatBaseInDenomination(system, costBase, acquisition.denomination)
+      : `0 ${system.primaryDenomination}`;
+  if (costBase > 0 && !deducted) {
     return `Bought ${qtyLabel} (${costPart}, not deducted${noteSuffix})`;
   }
   return `Bought ${qtyLabel} for ${costPart}${noteSuffix}`;
@@ -217,45 +218,49 @@ export const createItem = async (
     }
 
     if (acquisition !== undefined) {
-      const costCp =
+      const wallet = loadWalletInTx(tx, values.character_id);
+      const costBase =
         acquisition.kind === "bought"
-          ? amountToCopper(acquisition.amount, acquisition.denomination)
+          ? amountToBase(wallet.system, acquisition.amount, acquisition.denomination)
           : 0;
-      let deducted = false;
+      let valueDelta: number | null = null;
       if (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
-        costCp > 0
+        costBase > 0 &&
+        findActiveCharacterInTx(tx, values.character_id) !== undefined
       ) {
-        const character = findActiveCharacterInTx(tx, values.character_id);
-        if (character !== undefined) {
-          const result = deductFromPurse(
-            toCoinPurse(character),
-            acquisition.amount,
-            acquisition.denomination,
+        const result = deductFromPurse(
+          wallet.system,
+          wallet.purse,
+          acquisition.amount,
+          acquisition.denomination,
+        );
+        if (result.status !== "insufficient") {
+          const change = writePurseInTx(
+            tx,
+            values.character_id,
+            wallet,
+            result.nextPurse,
           );
-          if (result.status !== "insufficient") {
-            tx.update(charactersTable)
-              .set(result.nextPurse)
-              .where(eq(charactersTable.character_id, values.character_id))
-              .run();
-            deducted = true;
-          }
+          // Only exchangeable coins move the ledger; 0 means no delta to show.
+          valueDelta = change === 0 ? null : change;
         }
       }
+      const deducted = valueDelta !== null;
 
       insertItemLedgerInTx(tx, created, {
         event_type:
           acquisition.kind === "bought" ? "item_bought" : "item_acquired",
         quantity_delta: created.quantity,
-        copper_delta:
-          acquisition.kind === "bought" && deducted ? -costCp : null,
+        value_delta: valueDelta,
         note: trimmedOrNull(acquisition.note),
         message: formatLedgerAcquisition(
+          wallet.system,
           created.name,
           created.quantity,
           acquisition,
-          costCp,
+          costBase,
           deducted,
         ),
       });
@@ -405,7 +410,7 @@ const formatLedgerRemoval = (
   name: string,
   quantity: number,
   removal: ItemRemoval,
-  priceCp: number,
+  pricePart: string | null,
   credited: boolean,
 ): string => {
   const qtyLabel = `${name} x${quantity}`;
@@ -414,37 +419,38 @@ const formatLedgerRemoval = (
   if (removal.kind === "dropped") {
     return `Dropped ${qtyLabel}${noteSuffix}`;
   }
-  if (priceCp <= 0) {
+  if (pricePart === null) {
     return `Sold ${qtyLabel}${noteSuffix}`;
   }
 
-  const pricePart = formatCopperInDenomination(priceCp, removal.denomination);
   return credited
     ? `Sold ${qtyLabel} for ${pricePart}${noteSuffix}`
     : `Sold ${qtyLabel} (${pricePart}, not added to purse${noteSuffix})`;
 };
 
+/** Credits the purse; returns the ledger value delta, or null when nothing was credited. */
 const creditCharacterPurseInTransaction = (
   tx: RepositoryTransaction,
   characterId: number,
   amount: NonNegativeNumber,
   denomination: CoinDenomination,
-): boolean => {
-  if (amountToCopper(amount, denomination) <= 0) {
-    return false;
+): number | null => {
+  if (findActiveCharacterInTx(tx, characterId) === undefined) {
+    return null;
   }
 
-  const character = findActiveCharacterInTx(tx, characterId);
-  if (character === undefined) {
-    return false;
+  const wallet = loadWalletInTx(tx, characterId);
+  if (amountToBase(wallet.system, amount, denomination) <= 0) {
+    return null;
   }
 
-  const nextPurse = creditPurse(toCoinPurse(character), amount, denomination);
-  tx.update(charactersTable)
-    .set(nextPurse)
-    .where(eq(charactersTable.character_id, characterId))
-    .run();
-  return true;
+  const nextPurse = creditPurse(
+    wallet.system,
+    wallet.purse,
+    amount,
+    denomination,
+  );
+  return writePurseInTx(tx, characterId, wallet, nextPurse);
 };
 
 export const removeItemsFromStack = async (
@@ -468,32 +474,42 @@ export const removeItemsFromStack = async (
       .where(eq(itemsTable.item_id, itemId))
       .run();
 
-    const priceCp =
-      removal.kind === "sold"
-        ? amountToCopper(removal.amount, removal.denomination)
-        : 0;
+    let priceBase = 0;
+    let pricePart: string | null = null;
+    if (removal.kind === "sold") {
+      const { system } = loadWalletInTx(tx, item.character_id);
+      priceBase = amountToBase(system, removal.amount, removal.denomination);
+      if (priceBase > 0) {
+        pricePart = formatBaseInDenomination(
+          system,
+          priceBase,
+          removal.denomination,
+        );
+      }
+    }
 
-    const credited =
-      removal.kind === "sold" && removal.addToPurse && priceCp > 0
+    const creditedValue =
+      removal.kind === "sold" && removal.addToPurse && priceBase > 0
         ? creditCharacterPurseInTransaction(
             tx,
             item.character_id,
             removal.amount,
             removal.denomination,
           )
-        : false;
+        : null;
 
     insertItemLedgerInTx(tx, item, {
       event_type: removal.kind === "sold" ? "item_sold" : "item_dropped",
       quantity_delta: -removal.quantity,
-      copper_delta: removal.kind === "sold" && credited ? priceCp : null,
+      // 0 means only non-exchangeable coins moved; store null so no label shows.
+      value_delta: creditedValue === 0 ? null : creditedValue,
       note: trimmedOrNull(removal.note),
       message: formatLedgerRemoval(
         item.name,
         removal.quantity,
         removal,
-        priceCp,
-        credited,
+        pricePart,
+        creditedValue !== null,
       ),
     });
 

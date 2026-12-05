@@ -8,6 +8,7 @@ import type { InventoryRow } from "@/components/inventory/types";
 import InventorySummaryStrip from "@/components/InventorySummaryStrip";
 import { CharacterSwitcherButton } from "@/components/TabHeaderActions";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
@@ -52,6 +53,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const allItems = useCharacterItems(character.id);
   const allTags = useCharacterTags(character.id);
   const tagsByItemId = useCharacterItemTags(character.id, allTags);
+  const currencies = useCharacterCurrencies(character.id);
 
   const {
     rows,
@@ -69,6 +71,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     allItems,
     allTags,
     tagsByItemId,
+    currencySystem: currencies.system,
   });
 
   useEffect(() => {
@@ -102,6 +105,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
             <View style={{ marginBottom: theme.spacing.sm }}>
               <InventorySummaryStrip
                 characterId={character.id}
+                currencies={currencies}
                 items={allItems.data}
                 containers={storageLocations.data}
                 encumbranceReady={allItems.isReady && storageLocations.isReady}

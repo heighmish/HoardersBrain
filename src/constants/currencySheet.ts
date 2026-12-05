@@ -1,4 +1,4 @@
-import type { CoinDenomination, CoinPurse } from "@/utils/currency";
+import type { CoinDenomination, CurrencySystem } from "@/utils/currency";
 
 export type CurrencyMode = "spend" | "receive" | "edit";
 
@@ -43,17 +43,23 @@ export const TRANSACTION_COPY: Record<
   },
 };
 
-export const EDIT_COIN_ROWS: readonly (readonly {
+export interface EditCoin {
   unit: CoinDenomination;
-  key: keyof CoinPurse;
   label: string;
-}[])[] = [
-  [
-    { unit: "pp", key: "platinum", label: "Platinum" },
-    { unit: "gp", key: "gold", label: "Gold" },
-  ],
-  [
-    { unit: "sp", key: "silver", label: "Silver" },
-    { unit: "cp", key: "copper", label: "Copper" },
-  ],
-];
+}
+
+/** Definition rows in display order, two per row. */
+export const buildEditCoinRows = (
+  system: CurrencySystem,
+): readonly (readonly EditCoin[])[] => {
+  const rows: EditCoin[][] = [];
+  for (let index = 0; index < system.definitions.length; index += 2) {
+    rows.push(
+      system.definitions.slice(index, index + 2).map((definition) => ({
+        unit: definition.abbreviation,
+        label: definition.name,
+      })),
+    );
+  }
+  return rows;
+};

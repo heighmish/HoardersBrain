@@ -33,7 +33,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
       return (
         <StorageAllItemsHeader
           itemCount={row.itemCount}
-          valueCopper={row.valueCopper}
+          valueLabel={row.valueLabel}
           sort={sort}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}
         />
@@ -44,7 +44,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
           storage={row.storage}
           itemCount={row.itemCount}
           effectiveWeight={row.effectiveWeight}
-          valueCopper={row.valueCopper}
+          valueLabel={row.valueLabel}
           isCollapsed={row.isCollapsed}
           sort={sort}
           onToggleSort={(key) => dispatch({ type: "TOGGLE_SORT", key })}

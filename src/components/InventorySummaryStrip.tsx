@@ -4,12 +4,13 @@ import EncumbranceRing from "@/components/inventory/EncumbranceRing";
 import { layout, radius, spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
 import { useCharacter } from "@/hooks/useCharacter";
+import type { CharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  calculateTotalGoldValue,
   formatCompactPurse,
   formatPurseSummary,
+  purseToPrimary,
 } from "@/utils/currency";
 import {
   calculateEncumbranceFillRatio,
@@ -100,6 +101,7 @@ const SummaryTile: React.FC<SummaryTileProps> = ({
 
 interface InventorySummaryStripProps {
   characterId: number;
+  currencies: CharacterCurrencies;
   items: readonly Item[];
   containers: readonly Storage[];
   encumbranceReady: boolean;
@@ -107,6 +109,7 @@ interface InventorySummaryStripProps {
 
 const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   characterId,
+  currencies,
   items,
   containers,
   encumbranceReady,
@@ -125,13 +128,14 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
     );
   }
 
-  if (character.status !== "ready") {
+  if (character.status !== "ready" || !currencies.isReady) {
     return null;
   }
 
-  const goldValue = calculateTotalGoldValue(character.data);
-  const compactPurse = formatCompactPurse(character.data);
-  const currencyAccessibilityLabel = `Currency, ${goldValue.toFixed(2)} gp, ${formatPurseSummary(character.data)}`;
+  const { system, purse } = currencies;
+  const primaryValue = purseToPrimary(system, purse);
+  const compactPurse = formatCompactPurse(system, purse);
+  const currencyAccessibilityLabel = `Currency, ${primaryValue.toFixed(2)} ${system.primaryDenomination}, ${formatPurseSummary(system, purse)}`;
 
   const showEncumbrance = character.data.weight_tracking && encumbranceReady;
   const encumbrance = showEncumbrance
@@ -180,10 +184,10 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
               minimumFontScale={0.75}
               style={{ flexShrink: 1 }}
             >
-              {goldValue.toFixed(2)}
+              {primaryValue.toFixed(2)}
             </ThemedText>
             <ThemedText variant="caption" numberOfLines={1}>
-              gp
+              {system.primaryDenomination}
             </ThemedText>
           </View>
           <ThemedText

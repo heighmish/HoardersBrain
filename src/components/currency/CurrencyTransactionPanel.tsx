@@ -9,11 +9,12 @@ import {
 } from "@/constants/currencySheet";
 import { spacing } from "@/constants/theme";
 import {
-  amountToCopper,
+  amountToBase,
   type CoinDenomination,
   type CoinPurse,
+  type CurrencySystem,
   deductFromPurse,
-  formatCopperInDenomination,
+  formatBaseInDenomination,
 } from "@/utils/currency";
 import { parseNonNegative } from "@/utils/numbers";
 import React from "react";
@@ -23,6 +24,7 @@ interface CurrencyTransactionPanelProps {
   direction: TransactionDirection;
   draft: CoinTxDraft;
   purse: CoinPurse;
+  system: CurrencySystem;
   submitting: boolean;
   onChangeDraft: (patch: Partial<CoinTxDraft>) => void;
   onSubmit: () => void;
@@ -32,17 +34,18 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
   direction,
   draft,
   purse,
+  system,
   submitting,
   onChangeDraft,
   onSubmit,
 }) => {
   const copy = TRANSACTION_COPY[direction];
   const parsedAmount = parseNonNegative(draft.amountText);
-  const copper = amountToCopper(parsedAmount, draft.currency);
+  const base = amountToBase(system, parsedAmount, draft.currency);
   const insufficient =
     direction === "spend" &&
-    copper > 0 &&
-    deductFromPurse(purse, parsedAmount, draft.currency).status ===
+    base > 0 &&
+    deductFromPurse(system, purse, parsedAmount, draft.currency).status ===
       "insufficient";
 
   const onChangeCurrency = (currency: CoinDenomination) =>
@@ -55,6 +58,7 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
         onChangeAmountText={(amountText) => onChangeDraft({ amountText })}
         currency={draft.currency}
         onChangeCurrency={onChangeCurrency}
+        system={system}
         testIdPrefix={`currency-${direction}`}
         layout="stacked"
         fullWidthUnits
@@ -65,6 +69,7 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
         direction={direction}
         amountText={draft.amountText}
         currency={draft.currency}
+        system={system}
         label={copy.previewLabel}
         onUseAvailable={
           direction === "spend"
@@ -82,16 +87,17 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
       />
       <Button
         title={
-          copper > 0
-            ? `${copy.actionVerb} ${formatCopperInDenomination(
-                copper,
+          base > 0
+            ? `${copy.actionVerb} ${formatBaseInDenomination(
+                system,
+                base,
                 draft.currency,
               )}`
             : copy.actionVerb
         }
         onPress={onSubmit}
         loading={submitting}
-        disabled={submitting || copper <= 0 || insufficient}
+        disabled={submitting || base <= 0 || insufficient}
         testID={`currency-${direction}-submit`}
         fullWidth
       />

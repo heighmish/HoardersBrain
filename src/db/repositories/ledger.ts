@@ -1,22 +1,18 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import type { Item } from "@/db/schema";
+import { LedgerEventType, LedgerKind, ledgerTable } from "@/db/schema";
 import {
-  charactersTable,
-  LedgerEventType,
-  LedgerKind,
-  ledgerTable,
-} from "@/db/schema";
-import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
   CoinPurse,
   creditPurse,
   deductFromPurse,
-  formatCopperInDenomination,
-  toCoinPurse,
+  formatBaseInDenomination,
+  formatCoinAmount,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { loadWalletInTx, writePurseInTx } from "./currencies";
 import { requireActiveCharacterInTx, trimmedOrNull } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
@@ -30,7 +26,7 @@ export interface LedgerEntryInput {
   item_id?: number | null;
   storage_location_id?: number | null;
   quantity_delta?: number | null;
-  copper_delta?: number | null;
+  value_delta?: number | null;
   note?: string | null;
 }
 
@@ -111,37 +107,53 @@ const applyCurrencyTransaction = async (
   input: CurrencyTransactionInput,
   mode: CurrencyTransactionMode,
 ): Promise<void> => {
-  const deltaCp = amountToCopper(input.amount, input.denomination);
-  if (deltaCp <= 0) {
-    return;
-  }
-
   await db.transaction((tx) => {
-    const purse = toCoinPurse(requireActiveCharacterInTx(tx, characterId));
+    requireActiveCharacterInTx(tx, characterId);
+    const wallet = loadWalletInTx(tx, characterId);
+    const { system, purse } = wallet;
+    const key = input.denomination.toLowerCase();
+    const known = system.definitions.some(
+      (definition) => definition.abbreviation.toLowerCase() === key,
+    );
+    if (!known || input.amount <= 0) {
+      return;
+    }
+    const deltaBase = amountToBase(system, input.amount, input.denomination);
+    // Exchangeable amounts must round to at least one base unit; a
+    // non-exchangeable coin has no base value but can still move as whole coins.
+    if (deltaBase <= 0 && system.byAbbreviation.has(key)) {
+      return;
+    }
 
     let nextPurse: CoinPurse;
     if (mode === "spend") {
-      const result = deductFromPurse(purse, input.amount, input.denomination);
+      const result = deductFromPurse(
+        system,
+        purse,
+        input.amount,
+        input.denomination,
+      );
       if (result.status === "insufficient") {
         throw new Error("Insufficient funds");
       }
       nextPurse = result.nextPurse;
     } else {
-      nextPurse = creditPurse(purse, input.amount, input.denomination);
+      nextPurse = creditPurse(system, purse, input.amount, input.denomination);
     }
 
-    tx.update(charactersTable)
-      .set(nextPurse)
-      .where(eq(charactersTable.character_id, characterId))
-      .run();
+    const valueDelta = writePurseInTx(tx, characterId, wallet, nextPurse);
 
     const note = trimmedNoteOrNull(input.note);
-    const amount = formatCopperInDenomination(deltaCp, input.denomination);
+    const amount =
+      deltaBase > 0
+        ? formatBaseInDenomination(system, deltaBase, input.denomination)
+        : formatCoinAmount(input.amount, input.denomination);
     insertLedgerEntryInTransaction(tx, {
       character_id: characterId,
       kind: "currency",
       event_type: mode === "spend" ? "currency_spent" : "currency_received",
-      copper_delta: mode === "spend" ? -deltaCp : deltaCp,
+      // 0 means only non-exchangeable coins moved; store null so no label shows.
+      value_delta: valueDelta === 0 ? null : valueDelta,
       note,
       message:
         mode === "spend"

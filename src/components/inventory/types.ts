@@ -6,7 +6,7 @@ export type InventoryRow =
       key: string;
       type: "all-items-header";
       itemCount: number;
-      valueCopper: number;
+      valueLabel: string | null;
     }
   | {
       key: string;
@@ -14,7 +14,7 @@ export type InventoryRow =
       storage: Storage;
       itemCount: number;
       effectiveWeight: number;
-      valueCopper: number;
+      valueLabel: string | null;
       isCollapsed: boolean;
     }
   | {

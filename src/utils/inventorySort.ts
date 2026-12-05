@@ -1,6 +1,6 @@
 import type { InventoryColumnKey } from "@/constants/inventoryColumns";
 import type { Item } from "@/db/schema";
-import { amountToCopper, itemStackCopper } from "@/utils/currency";
+import { amountToBase, CurrencySystem, itemStackBase } from "@/utils/currency";
 import { toNonNegative } from "@/utils/numbers";
 
 export type InventorySortKey = InventoryColumnKey;
@@ -53,9 +53,9 @@ const hasValue = (
   Number.isFinite(item.value) &&
   item.value_currency !== null;
 
-const unitCopper = (item: SortableItem): number =>
+const unitBase = (system: CurrencySystem, item: SortableItem): number =>
   hasValue(item)
-    ? amountToCopper(toNonNegative(item.value), item.value_currency)
+    ? amountToBase(system, toNonNegative(item.value), item.value_currency)
     : 0;
 
 // Sorting stays in memory: measured faster than a SQLite re-query, keeps the
@@ -63,6 +63,7 @@ const unitCopper = (item: SortableItem): number =>
 export const sortInventoryItems = <T extends SortableItem>(
   items: readonly T[],
   sort: InventorySortState | null,
+  system: CurrencySystem,
 ): readonly T[] => {
   if (sort === null) {
     return items;
@@ -100,8 +101,8 @@ export const sortInventoryItems = <T extends SortableItem>(
   const decorated = items.map((item) => ({
     item,
     priced: hasValue(item),
-    unit: unitCopper(item),
-    stack: itemStackCopper(item),
+    unit: unitBase(system, item),
+    stack: itemStackBase(system, item),
   }));
   decorated.sort((a, b) => {
     if (!a.priced && !b.priced) {
