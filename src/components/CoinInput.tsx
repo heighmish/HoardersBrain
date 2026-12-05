@@ -3,7 +3,7 @@ import Input from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
-import { COIN_DENOMINATIONS, CoinDenomination } from "@/utils/currency";
+import { CoinDenomination, CurrencySystem } from "@/utils/currency";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -12,6 +12,7 @@ interface CoinInputProps {
   onChangeAmountText: (value: string) => void;
   currency: CoinDenomination;
   onChangeCurrency: (value: CoinDenomination) => void;
+  system: CurrencySystem;
   placeholder?: string;
   testIdPrefix: string;
   /** `stacked` forces amount-over-denominations; `auto` follows text/width. */
@@ -27,6 +28,7 @@ const CoinInput: React.FC<CoinInputProps> = ({
   onChangeAmountText,
   currency,
   onChangeCurrency,
+  system,
   placeholder,
   testIdPrefix,
   layout: layoutMode = "auto",
@@ -35,10 +37,13 @@ const CoinInput: React.FC<CoinInputProps> = ({
 }) => {
   const theme = useTheme();
   const stacked = layoutMode === "stacked";
+  const denominations = system.definitions.map(
+    (definition) => definition.abbreviation,
+  );
 
   const unitRow = fullWidthUnits ? (
     <View style={[styles.fullWidthUnits, !stacked && styles.unitsInline]}>
-      {COIN_DENOMINATIONS.map((unit) => {
+      {denominations.map((unit) => {
         const selected = currency === unit;
         return (
           <Pressable
@@ -76,7 +81,7 @@ const CoinInput: React.FC<CoinInputProps> = ({
     </View>
   ) : (
     <ChipGroup>
-      {COIN_DENOMINATIONS.map((unit) => (
+      {denominations.map((unit) => (
         <BadgeChip
           key={`${testIdPrefix}-unit-${unit}`}
           label={unit}

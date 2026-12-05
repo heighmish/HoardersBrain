@@ -1,22 +1,24 @@
 import Button from "@/components/Basic/Button";
 import Input, { type InputRef } from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
-import { EDIT_COIN_ROWS } from "@/constants/currencySheet";
+import { buildEditCoinRows } from "@/constants/currencySheet";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   type CoinDenomination,
   type CoinPurse,
+  type CurrencySystem,
   formatPurseSummary,
-  purseToCopper,
+  formatSignedBase,
+  purseToBase,
 } from "@/utils/currency";
-import { formatSignedCopper } from "@/utils/ledger";
 import React, { useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 interface EditPurseGridProps {
   purse: CoinPurse;
   editedPurse: CoinPurse;
+  system: CurrencySystem;
   draft: Record<CoinDenomination, string>;
   note: string;
   submitting: boolean;
@@ -28,6 +30,7 @@ interface EditPurseGridProps {
 const EditPurseGrid: React.FC<EditPurseGridProps> = ({
   purse,
   editedPurse,
+  system,
   draft,
   note,
   submitting,
@@ -40,20 +43,22 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
     Partial<Record<CoinDenomination, InputRef | null>>
   >({});
 
-  const editChanged =
-    editedPurse.platinum !== purse.platinum ||
-    editedPurse.gold !== purse.gold ||
-    editedPurse.silver !== purse.silver ||
-    editedPurse.copper !== purse.copper;
-  const editCopperDelta = purseToCopper(editedPurse) - purseToCopper(purse);
+  const coinRows = buildEditCoinRows(system);
+  const editChanged = system.definitions.some(
+    ({ abbreviation }) =>
+      (editedPurse[abbreviation] ?? 0) !== (purse[abbreviation] ?? 0),
+  );
+  const editBaseDelta =
+    purseToBase(system, editedPurse) - purseToBase(system, purse);
 
   return (
     <View style={styles.panel}>
       <View style={styles.rows}>
-        {EDIT_COIN_ROWS.map((row) => (
+        {coinRows.map((row) => (
           <View key={row.map((coin) => coin.unit).join("-")} style={styles.row}>
             {row.map((coin) => {
-              const isChanged = editedPurse[coin.key] !== purse[coin.key];
+              const isChanged =
+                (editedPurse[coin.unit] ?? 0) !== (purse[coin.unit] ?? 0);
               return (
                 <Pressable
                   key={coin.unit}
@@ -101,8 +106,8 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
           accessibilityLiveRegion="polite"
           testID="currency-edit-preview"
         >
-          After editing: {formatPurseSummary(editedPurse)}
-          {editCopperDelta !== 0 ? (
+          After editing: {formatPurseSummary(system, editedPurse)}
+          {editBaseDelta !== 0 ? (
             <ThemedText
               variant="caption"
               tabularNums
@@ -110,14 +115,14 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
                 styles.previewDelta,
                 {
                   color:
-                    editCopperDelta > 0
+                    editBaseDelta > 0
                       ? theme.colors.success
                       : theme.colors.error,
                 },
               ]}
             >
               {" "}
-              ({formatSignedCopper(editCopperDelta)})
+              ({formatSignedBase(system, editBaseDelta)})
             </ThemedText>
           ) : null}
         </ThemedText>

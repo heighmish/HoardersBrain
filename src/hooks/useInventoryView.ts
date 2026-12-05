@@ -14,7 +14,11 @@ import type {
   InventoryViewScope,
 } from "@/hooks/useInventoryUiState";
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
-import { sumItemCopperValue } from "@/utils/currency";
+import {
+  CurrencySystem,
+  formatBaseInPrimary,
+  sumItemBaseValue,
+} from "@/utils/currency";
 import { itemMatchesFilter } from "@/utils/inventoryFilter";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type { InventorySortState } from "@/utils/inventorySort";
@@ -31,6 +35,7 @@ export interface InventoryViewInput {
   allItems: LiveListResult<Item>;
   allTags: readonly Tag[];
   tagsByItemId: ReadonlyMap<number, Tag[]>;
+  currencySystem: CurrencySystem;
 }
 
 export interface InventoryViewModel {
@@ -53,8 +58,17 @@ interface BuildRowsInput {
   itemsByContainer: ReadonlyMap<number, Item[]>;
   visibleContainers: readonly Storage[];
   containerById: ReadonlyMap<number, Storage>;
+  currencySystem: CurrencySystem;
   isReady: boolean;
 }
+
+const headerValueLabel = (
+  system: CurrencySystem,
+  items: readonly Item[],
+): string | null => {
+  const base = sumItemBaseValue(system, items);
+  return base > 0 ? formatBaseInPrimary(system, base) : null;
+};
 
 const buildInventoryRows = ({
   prefs,
@@ -66,6 +80,7 @@ const buildInventoryRows = ({
   itemsByContainer,
   visibleContainers,
   containerById,
+  currencySystem,
   isReady,
 }: BuildRowsInput): InventoryRow[] => {
   const rows: InventoryRow[] = [];
@@ -74,7 +89,11 @@ const buildInventoryRows = ({
     if (!isReady) {
       return rows;
     }
-    const sortedItems = sortInventoryItems(filteredItems, effectiveSort);
+    const sortedItems = sortInventoryItems(
+      filteredItems,
+      effectiveSort,
+      currencySystem,
+    );
     // A filtered empty list belongs to ListEmptyComponent; only an unfiltered
     // empty inventory shows the "All items" card with "No items".
     if (sortedItems.length === 0 && isFiltering) {
@@ -84,7 +103,7 @@ const buildInventoryRows = ({
       key: "all-items-header",
       type: "all-items-header",
       itemCount: sortedItems.length,
-      valueCopper: sumItemCopperValue(sortedItems),
+      valueLabel: headerValueLabel(currencySystem, sortedItems),
     });
     sortedItems.forEach((item, i) => {
       const isLastItem = i === sortedItems.length - 1;
@@ -107,6 +126,7 @@ const buildInventoryRows = ({
     const items = sortInventoryItems(
       itemsByContainer.get(storageId) ?? [],
       effectiveSort,
+      currencySystem,
     );
     const isCollapsed = isFiltering
       ? Boolean(scopeUi.collapsed[storageId])
@@ -126,7 +146,7 @@ const buildInventoryRows = ({
       storage,
       itemCount: items.length,
       effectiveWeight,
-      valueCopper: sumItemCopperValue(items),
+      valueLabel: headerValueLabel(currencySystem, items),
       isCollapsed,
     });
 
@@ -213,6 +233,7 @@ export const useInventoryView = ({
   allItems,
   allTags,
   tagsByItemId,
+  currencySystem,
 }: InventoryViewInput): InventoryViewModel => {
   // Pure hooks call no other hooks, so the compiler's inference skips them;
   // this directive opts the derivation into its memo cache instead of useMemo.
@@ -288,6 +309,7 @@ export const useInventoryView = ({
     itemsByContainer,
     visibleContainers,
     containerById,
+    currencySystem,
     isReady: allItems.isReady && storageLocations.isReady,
   });
 

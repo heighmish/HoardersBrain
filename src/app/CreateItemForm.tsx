@@ -37,14 +37,15 @@ import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItemTemplate, useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
-  toCoinPurse,
+  DEFAULT_DENOMINATION,
 } from "@/utils/currency";
 import {
   findItemTemplateByName,
@@ -94,7 +95,7 @@ const createInitialDraft = (
   weightText: String(template?.weight ?? 1),
   quantityText: "1",
   valueText: template?.value == null ? "" : String(template.value),
-  valueCurrency: template?.value_currency ?? "gp",
+  valueCurrency: template?.value_currency ?? DEFAULT_DENOMINATION,
 });
 
 const leaveTemplateForm = () => {
@@ -222,8 +223,9 @@ const ItemFormBody = ({
     characterQuery.status === "ready"
       ? characterQuery.data.weight_tracking
       : true;
-  const purse =
-    characterQuery.status === "ready" ? toCoinPurse(characterQuery.data) : null;
+  const currencies = useCharacterCurrencies(characterId);
+  const purse = currencies.isReady ? currencies.purse : null;
+  const currencySystem = currencies.system;
 
   const allTags = useCharacterTags(characterId);
   const templates = useItemTemplates();
@@ -293,7 +295,7 @@ const ItemFormBody = ({
       denomination: acquisition.paidCurrency,
       deductFromPurse:
         acquisition.shouldDeductFromPurse &&
-        amountToCopper(amount, acquisition.paidCurrency) > 0,
+        amountToBase(currencySystem, amount, acquisition.paidCurrency) > 0,
       note,
     };
   };
@@ -481,6 +483,7 @@ const ItemFormBody = ({
                   onChangeCurrency={(valueCurrency) =>
                     patchDraft({ valueCurrency })
                   }
+                  system={currencySystem}
                   placeholder="Value"
                   testIdPrefix="item-value"
                 />
@@ -501,6 +504,7 @@ const ItemFormBody = ({
                   <ItemAcquisitionSection
                     state={acquisition}
                     purse={purse}
+                    system={currencySystem}
                     onSelect={selectChoice}
                     onChangeNote={changeAcquisitionNote}
                     onPatchBought={patchBoughtAcquisition}

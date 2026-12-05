@@ -2,13 +2,13 @@ import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
   CoinPurse,
   creditPurse,
+  CurrencySystem,
   deductFromPurse,
   formatPurseSummary,
-  purseToCopper,
 } from "@/utils/currency";
 import { formatDecimal, parseNonNegative } from "@/utils/numbers";
 import React from "react";
@@ -19,6 +19,7 @@ interface PursePreviewProps {
   direction: "spend" | "receive";
   amountText: string;
   currency: CoinDenomination;
+  system: CurrencySystem;
   label: string;
   onUseAvailable?: (amountText: string, currency: CoinDenomination) => void;
   onSkipPurse?: () => void;
@@ -29,6 +30,7 @@ const PursePreview: React.FC<PursePreviewProps> = ({
   direction,
   amountText,
   currency,
+  system,
   label,
   onUseAvailable,
   onSkipPurse,
@@ -36,32 +38,31 @@ const PursePreview: React.FC<PursePreviewProps> = ({
   const theme = useTheme();
 
   const parsedAmount = parseNonNegative(amountText);
-  const copper = amountToCopper(parsedAmount, currency);
+  const base = amountToBase(system, parsedAmount, currency);
 
-  if (copper <= 0) {
+  if (base <= 0) {
     return null;
   }
 
   const renderSummary = (nextPurse: CoinPurse) => (
     <ThemedText variant="caption" tabularNums>
-      {label}: {formatPurseSummary(nextPurse)}
+      {label}: {formatPurseSummary(system, nextPurse)}
     </ThemedText>
   );
 
   if (direction === "receive") {
-    return renderSummary(creditPurse(purse, parsedAmount, currency));
+    return renderSummary(creditPurse(system, purse, parsedAmount, currency));
   }
 
-  const deduction = deductFromPurse(purse, parsedAmount, currency);
+  const deduction = deductFromPurse(system, purse, parsedAmount, currency);
 
   if (deduction.status !== "insufficient") {
     return renderSummary(deduction.nextPurse);
   }
 
-  const availableCopper = purseToCopper(purse);
   const skipPurse = onSkipPurse;
   const useAvailable = onUseAvailable;
-  const showUseAvailable = useAvailable !== undefined && availableCopper > 0;
+  const showUseAvailable = useAvailable !== undefined && deduction.available > 0;
 
   return (
     <View style={{ gap: theme.spacing.xs }}>
@@ -71,7 +72,12 @@ const PursePreview: React.FC<PursePreviewProps> = ({
         accessibilityLiveRegion="polite"
         style={{ color: theme.colors.warning }}
       >
-        Exceeds purse ({deduction.availableGold.toFixed(2)} gp available)
+        Exceeds purse ({
+          deduction.exchangeable
+            ? deduction.available.toFixed(2)
+            : String(deduction.available)
+        }{" "}
+        {deduction.denomination} available)
         {skipPurse !== undefined ? " — purse will not be changed" : ""}
       </ThemedText>
       {skipPurse !== undefined || showUseAvailable ? (
@@ -88,7 +94,10 @@ const PursePreview: React.FC<PursePreviewProps> = ({
             <BadgeChip
               label="Use available"
               onPress={() =>
-                useAvailable(formatDecimal(availableCopper / 100), "gp")
+                useAvailable(
+                  formatDecimal(deduction.available),
+                  deduction.denomination,
+                )
               }
               filled={false}
               color={theme.colors.accent}

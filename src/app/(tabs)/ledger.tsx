@@ -24,6 +24,7 @@ import { useDatabase } from "@/db/DatabaseProvider";
 import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
 import { Ledger } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import {
   LedgerSortOrder,
   useCharacterLedger,
@@ -72,10 +73,14 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     sortOrder,
   });
   const rowStates = useLedgerRowStates(character.id, ledger.data);
+  const currencies = useCharacterCurrencies(character.id);
 
   const restoreAction = useAsyncAction();
 
-  const flatRows = buildLedgerRows(ledger.data);
+  const flatRows = buildLedgerRows(
+    ledger.data,
+    currencies.isReady ? currencies.system : null,
+  );
 
   const isError = ledger.error !== undefined || rowStates.error !== undefined;
 

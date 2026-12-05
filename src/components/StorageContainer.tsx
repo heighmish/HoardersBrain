@@ -4,7 +4,6 @@ import { useDatabase } from "@/db/DatabaseProvider";
 import { Item, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { formatCopperInDenomination } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { openAddItemFlow } from "@/utils/navigation";
@@ -58,7 +57,7 @@ export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
   effectiveWeight: number;
-  valueCopper: number;
+  valueLabel: string | null;
   isCollapsed: boolean;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
@@ -69,7 +68,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
   effectiveWeight,
-  valueCopper,
+  valueLabel,
   isCollapsed,
   sort,
   onToggleSort,
@@ -89,8 +88,8 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   if (!storage.carrying) {
     metaParts.push("Stowed");
   }
-  if (prefs.showValue && valueCopper > 0) {
-    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
+  if (prefs.showValue && valueLabel !== null) {
+    metaParts.push(valueLabel);
   }
   metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
 
@@ -186,7 +185,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
 
 export interface StorageAllItemsHeaderProps {
   itemCount: number;
-  valueCopper: number;
+  valueLabel: string | null;
   sort: InventorySortState | null;
   onToggleSort: (key: InventorySortKey) => void;
 }
@@ -194,7 +193,7 @@ export interface StorageAllItemsHeaderProps {
 /** Flat-view card header: one "All items" card spanning every container. */
 export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   itemCount,
-  valueCopper,
+  valueLabel,
   sort,
   onToggleSort,
 }) => {
@@ -205,8 +204,8 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
 
   const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
   const metaParts: string[] = [];
-  if (prefs.showValue && valueCopper > 0) {
-    metaParts.push(formatCopperInDenomination(valueCopper, "gp"));
+  if (prefs.showValue && valueLabel !== null) {
+    metaParts.push(valueLabel);
   }
   metaParts.push(countLabel);
 
