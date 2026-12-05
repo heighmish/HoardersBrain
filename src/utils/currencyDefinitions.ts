@@ -281,6 +281,22 @@ export const planCurrencyDeletion = (
   const remaining = sortByValueDesc(
     definitions.filter((definition) => definition.currency_id !== currencyId),
   );
+  // Removing the smallest coin can leave a set whose new smallest coin no
+  // longer divides the others, which would break exact change-making.
+  const newSmallest = remaining.at(-1);
+  if (
+    newSmallest !== undefined &&
+    remaining.some((coin) => coin.unit_value % newSmallest.unit_value !== 0)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "not_whole_multiple",
+        smallestAbbreviation: newSmallest.abbreviation,
+      },
+    };
+  }
+
   let remainingUnits = (balances.get(currencyId) ?? 0) * target.unit_value;
   const convertedPurse = new Map<number, number>();
   const nextBalances = new Map<number, number>();

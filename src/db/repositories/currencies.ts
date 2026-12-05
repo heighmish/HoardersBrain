@@ -371,7 +371,7 @@ export const deleteCurrency = async (
 
     tx.update(itemsTable)
       .set({
-        value: sql`${itemsTable.value} * ${target.unit_value} / ${primary.unit_value}`,
+        value: sql`CAST(${itemsTable.value} AS REAL) * ${target.unit_value} / ${primary.unit_value}`,
         value_currency: primary.abbreviation,
       })
       .where(
