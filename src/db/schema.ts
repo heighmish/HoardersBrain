@@ -98,7 +98,14 @@ export const currencyDefinitionsTable = sqliteTable(
       .notNull(),
     name: text("name").notNull(),
     abbreviation: text("abbreviation").notNull(),
-    value_in_gold: real("value_in_gold").notNull(),
+    // How many of the character's smallest coin one of this coin is worth.
+    unit_value: integer("unit_value").default(1).notNull(),
+    is_primary: integer("is_primary", { mode: "boolean" })
+      .default(false)
+      .notNull(),
+    is_exchangeable: integer("is_exchangeable", { mode: "boolean" })
+      .default(true)
+      .notNull(),
     sort_order: integer("sort_order").default(0).notNull(),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
   },
@@ -107,9 +114,12 @@ export const currencyDefinitionsTable = sqliteTable(
     uniqueIndex("uq_currency_definitions_char_abbr_active")
       .on(table.character_id, sql`lower(${table.abbreviation})`)
       .where(sql`${table.deleted_at} IS NULL`),
+    uniqueIndex("uq_currency_definitions_char_primary_active")
+      .on(table.character_id)
+      .where(sql`${table.is_primary} = 1 AND ${table.deleted_at} IS NULL`),
     check(
-      "currency_definitions_value_positive",
-      sql`${table.value_in_gold} > 0`,
+      "currency_definitions_unit_value_positive",
+      sql`${table.unit_value} > 0`,
     ),
   ],
 );
@@ -166,7 +176,8 @@ export const ledgerTable = sqliteTable(
       () => storageLocationsTable.storage_location_id,
     ),
     quantity_delta: integer("quantity_delta"),
-    copper_delta: integer("copper_delta"),
+    // Signed amount in the character's smallest coin (unit_value = 1); cp for 5e.
+    value_delta: integer("copper_delta"),
     note: text("note"),
   },
   (table) => [

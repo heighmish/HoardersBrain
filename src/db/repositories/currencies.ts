@@ -76,7 +76,9 @@ export const loadWalletInTx = (
 
 /**
  * Writes every changed balance and returns the purse change in ledger units
- * (0.01 gp), so ledger rows always record what actually moved.
+ * (smallest-coin units), so ledger rows always record what actually moved.
+ * Only exchangeable coins contribute, so this is 0 when only non-exchangeable
+ * coins moved.
  */
 export const writePurseInTx = (
   tx: RepositoryTransaction,

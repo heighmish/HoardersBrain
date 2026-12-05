@@ -131,18 +131,19 @@ export const updateCharacterCurrency = async (
       return;
     }
 
-    const copperDelta = writePurseInTx(tx, characterId, wallet, values);
+    const valueDelta = writePurseInTx(tx, characterId, wallet, values);
     const normalizedNote = trimmedNoteOrNull(note);
     const summary =
-      copperDelta !== 0
-        ? formatSignedLedgerCopper(wallet.system, copperDelta)
+      valueDelta !== 0
+        ? formatSignedLedgerCopper(wallet.system, valueDelta)
         : formatPurseSummary(wallet.system, values);
 
     insertLedgerEntryInTransaction(tx, {
       character_id: characterId,
       kind: "currency",
       event_type: "currency_adjusted",
-      copper_delta: copperDelta,
+      // 0 means only non-exchangeable coins moved; store null so no label shows.
+      value_delta: valueDelta === 0 ? null : valueDelta,
       note: normalizedNote,
       message: `Adjusted purse (${summary})${formatNoteSuffix(normalizedNote)}`,
     });

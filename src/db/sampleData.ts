@@ -312,11 +312,11 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
 
     const itemEntry = (
       d: number, h: number, event_type: LedgerEventType, name: string, quantity: number,
-      message: string, extra?: { copperDelta?: number; note?: string },
+      message: string, extra?: { valueDelta?: number; note?: string },
     ): SampleLedgerEntry =>
       entry(d, h, {
         kind: "item", event_type, ...ledgerItemRef(name), quantity_delta: quantity,
-        copper_delta: extra?.copperDelta ?? null, note: extra?.note ?? null, message,
+        value_delta: extra?.valueDelta ?? null, note: extra?.note ?? null, message,
       });
 
     const added = (d: number, h: number, name: string): SampleLedgerEntry =>
@@ -333,7 +333,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       return itemEntry(d, h, "item_bought", name, quantity, deducted
         ? `Bought ${qtyLabel(name, quantity)} for ${cost}${formatNoteSuffix(note)}`
         : `Bought ${qtyLabel(name, quantity)} (${cost}, not deducted${formatNoteSuffix(note)})`,
-        { copperDelta: deducted ? -costCp : undefined, note });
+        { valueDelta: deducted ? -costCp : undefined, note });
     };
 
     const used = (d: number, h: number, name: string): SampleLedgerEntry =>
@@ -347,7 +347,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       return itemEntry(d, h, "item_sold", name, -quantity, credited
         ? `Sold ${qtyLabel(name, quantity)} for ${price}${formatNoteSuffix(note)}`
         : `Sold ${qtyLabel(name, quantity)} (${price}, not added to purse${formatNoteSuffix(note)})`,
-        { copperDelta: credited ? priceCp : undefined, note });
+        { valueDelta: credited ? priceCp : undefined, note });
     };
 
     const dropped = (d: number, h: number, name: string, quantity: number, note: string): SampleLedgerEntry =>
@@ -370,7 +370,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
     ): SampleLedgerEntry =>
       entry(d, h, {
         kind: "item", event_type: "item_transferred_out", storage_location_id: storageLocationId,
-        quantity_delta: -quantity, copper_delta: null, note: null,
+        quantity_delta: -quantity, value_delta: null, note: null,
         message: `Transferred ${qtyLabel(name, quantity)} to ${to}`,
       });
 
@@ -381,9 +381,9 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       });
 
     const currencyEntry = (
-      d: number, h: number, event_type: LedgerEventType, copper_delta: number, note: string, amount: string,
+      d: number, h: number, event_type: LedgerEventType, valueDelta: number, note: string, amount: string,
     ): SampleLedgerEntry =>
-      entry(d, h, { kind: "currency", event_type, copper_delta, note, message: `${amount}${formatNoteSuffix(note)}` });
+      entry(d, h, { kind: "currency", event_type, value_delta: valueDelta, note, message: `${amount}${formatNoteSuffix(note)}` });
 
     const spent = (d: number, h: number, costCp: number, denomination: CoinDenomination, note: string): SampleLedgerEntry =>
       currencyEntry(d, h, "currency_spent", -costCp, note, `Spent ${formatBaseInDenomination(system, costCp, denomination)}`);

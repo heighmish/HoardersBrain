@@ -48,9 +48,9 @@ export const buildLedgerRows = (
         entry,
         deltaLabel:
           system !== null &&
-          entry.copper_delta !== null &&
-          entry.copper_delta !== 0
-            ? formatSignedLedgerCopper(system, entry.copper_delta)
+          entry.value_delta !== null &&
+          entry.value_delta !== 0
+            ? formatSignedLedgerCopper(system, entry.value_delta)
             : "",
         isFirstInDay: index === 0,
         isLastInDay: index === group.entries.length - 1,
@@ -97,7 +97,7 @@ const LedgerRowItem = ({
   const timeLabel =
     parsedTimestamp !== null ? formatLedgerTime(parsedTimestamp) : "";
   const deltaColor =
-    (entry.copper_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
+    (entry.value_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
 
   // Only the newest ledger entry for a still-deleted row offers Restore, so a
   // delete/restore history never shows duplicate buttons. Highest ledger_id

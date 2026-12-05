@@ -8,6 +8,7 @@ import {
   creditPurse,
   deductFromPurse,
   formatBaseInDenomination,
+  formatCoinAmount,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
@@ -25,7 +26,7 @@ export interface LedgerEntryInput {
   item_id?: number | null;
   storage_location_id?: number | null;
   quantity_delta?: number | null;
-  copper_delta?: number | null;
+  value_delta?: number | null;
   note?: string | null;
 }
 
@@ -110,8 +111,17 @@ const applyCurrencyTransaction = async (
     requireActiveCharacterInTx(tx, characterId);
     const wallet = loadWalletInTx(tx, characterId);
     const { system, purse } = wallet;
+    const key = input.denomination.toLowerCase();
+    const known = system.definitions.some(
+      (definition) => definition.abbreviation.toLowerCase() === key,
+    );
+    if (!known || input.amount <= 0) {
+      return;
+    }
     const deltaBase = amountToBase(system, input.amount, input.denomination);
-    if (deltaBase <= 0) {
+    // Exchangeable amounts must round to at least one base unit; a
+    // non-exchangeable coin has no base value but can still move as whole coins.
+    if (deltaBase <= 0 && system.byAbbreviation.has(key)) {
       return;
     }
 
@@ -131,19 +141,19 @@ const applyCurrencyTransaction = async (
       nextPurse = creditPurse(system, purse, input.amount, input.denomination);
     }
 
-    const copperDelta = writePurseInTx(tx, characterId, wallet, nextPurse);
+    const valueDelta = writePurseInTx(tx, characterId, wallet, nextPurse);
 
     const note = trimmedNoteOrNull(input.note);
-    const amount = formatBaseInDenomination(
-      system,
-      deltaBase,
-      input.denomination,
-    );
+    const amount =
+      deltaBase > 0
+        ? formatBaseInDenomination(system, deltaBase, input.denomination)
+        : formatCoinAmount(input.amount, input.denomination);
     insertLedgerEntryInTransaction(tx, {
       character_id: characterId,
       kind: "currency",
       event_type: mode === "spend" ? "currency_spent" : "currency_received",
-      copper_delta: copperDelta,
+      // 0 means only non-exchangeable coins moved; store null so no label shows.
+      value_delta: valueDelta === 0 ? null : valueDelta,
       note,
       message:
         mode === "spend"

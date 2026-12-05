@@ -10,7 +10,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import {
   formatCompactPurse,
   formatPurseSummary,
-  purseToGold,
+  purseToPrimary,
 } from "@/utils/currency";
 import {
   calculateEncumbranceFillRatio,
@@ -133,9 +133,9 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   }
 
   const { system, purse } = currencies;
-  const goldValue = purseToGold(system, purse);
+  const primaryValue = purseToPrimary(system, purse);
   const compactPurse = formatCompactPurse(system, purse);
-  const currencyAccessibilityLabel = `Currency, ${goldValue.toFixed(2)} ${system.referenceDenomination}, ${formatPurseSummary(system, purse)}`;
+  const currencyAccessibilityLabel = `Currency, ${primaryValue.toFixed(2)} ${system.primaryDenomination}, ${formatPurseSummary(system, purse)}`;
 
   const showEncumbrance = character.data.weight_tracking && encumbranceReady;
   const encumbrance = showEncumbrance
@@ -184,10 +184,10 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
               minimumFontScale={0.75}
               style={{ flexShrink: 1 }}
             >
-              {goldValue.toFixed(2)}
+              {primaryValue.toFixed(2)}
             </ThemedText>
             <ThemedText variant="caption" numberOfLines={1}>
-              {system.referenceDenomination}
+              {system.primaryDenomination}
             </ThemedText>
           </View>
           <ThemedText

@@ -5,13 +5,14 @@ import {
 } from "@/utils/numbers";
 
 /**
- * Coin math runs on integer "base units". The base unit is the largest amount
- * every definition's value-in-gold is a whole multiple of (a GCD taken in
- * micro-gold), so custom non-base-10 sets stay exact. For the 5e set it is
- * 1 cp. `*Base` names denote integer base-unit amounts.
+ * Coin math runs on integer "base units". A definition's `unit_value` is how
+ * many of the character's smallest coin one of this coin is worth; the
+ * exchangeable definitions share a GCD, and one base unit is that GCD. For the
+ * 5e set the GCD is 1, so one base unit is 1 cp. `*Base` names denote integer
+ * base-unit amounts.
  *
- * Persisted ledger amounts (`copper_delta`) stay in a fixed unit of 0.01 gp so
- * history never changes meaning when a character's definitions change.
+ * Persisted ledger amounts (`value_delta`) are stored in smallest-coin units
+ * (unit_value = 1) so history keeps its meaning when definitions change.
  */
 
 /** A currency definition's abbreviation, unique per character among active definitions. */
@@ -20,8 +21,10 @@ export type CoinDenomination = string;
 export interface CurrencyDefinitionLike {
   name: string;
   abbreviation: string;
-  value_in_gold: number;
+  unit_value: number;
   sort_order: number;
+  is_primary: boolean;
+  is_exchangeable: boolean;
 }
 
 /** Coin count per denomination abbreviation; a missing key reads as 0. */
@@ -29,27 +32,25 @@ export type CoinPurse = Readonly<Record<CoinDenomination, number>>;
 
 interface Denomination {
   abbreviation: CoinDenomination;
-  microGold: number;
+  unitValue: number;
   unitBase: number;
 }
 
 export interface CurrencySystem {
   /** Active definitions in display order. */
   readonly definitions: readonly CurrencyDefinitionLike[];
-  /** Largest value first, for change-making and breakdowns. */
+  /** Exchangeable denominations, largest value first, for change-making. */
   readonly byValueDesc: readonly Denomination[];
-  /** Keyed by lower-cased abbreviation. */
+  /** Exchangeable denominations keyed by lower-cased abbreviation. */
   readonly byAbbreviation: ReadonlyMap<string, Denomination>;
-  readonly baseMicroGold: number;
-  /** Denomination worth exactly 1 gold (value-in-gold's own unit). */
-  readonly referenceDenomination: CoinDenomination;
+  /** GCD of the exchangeable unit values; one base unit is this many smallest coins. */
+  readonly baseUnit: number;
+  /** Coin that totals and ledger deltas are shown in. */
+  readonly primaryDenomination: CoinDenomination;
 }
 
-/** Fallback denomination for new drafts; slice 2 should derive it from data. */
+/** Fallback denomination for new drafts; derived from data once definitions load. */
 export const DEFAULT_DENOMINATION: CoinDenomination = "gp";
-
-const MICRO_PER_GOLD = 1_000_000;
-const MICRO_PER_LEDGER_COPPER = 10_000;
 
 const gcd = (a: number, b: number): number => {
   let x = a;
@@ -60,28 +61,31 @@ const gcd = (a: number, b: number): number => {
   return x;
 };
 
+const normalizeUnitValue = (definition: CurrencyDefinitionLike): number =>
+  Math.max(1, Math.round(definition.unit_value));
+
 export const buildCurrencySystem = (
   definitions: readonly CurrencyDefinitionLike[],
 ): CurrencySystem => {
   const ordered = [...definitions].sort((a, b) => a.sort_order - b.sort_order);
-  const micro = ordered.map((definition) => ({
-    abbreviation: definition.abbreviation,
-    microGold: Math.max(
-      1,
-      Math.round(definition.value_in_gold * MICRO_PER_GOLD),
-    ),
-  }));
-  const baseMicroGold =
-    micro.length > 0
-      ? micro.map((d) => d.microGold).reduce(gcd)
-      : MICRO_PER_LEDGER_COPPER;
+  // Only exchangeable coins convert into one another, so only they participate
+  // in base-unit math and change-making.
+  const exchangeable = ordered.filter((definition) => definition.is_exchangeable);
+  const baseUnit =
+    exchangeable.length > 0
+      ? exchangeable.map(normalizeUnitValue).reduce(gcd)
+      : 1;
 
-  const denominations: Denomination[] = micro.map((d) => ({
-    ...d,
-    unitBase: d.microGold / baseMicroGold,
-  }));
+  const denominations: Denomination[] = exchangeable.map((definition) => {
+    const unitValue = normalizeUnitValue(definition);
+    return {
+      abbreviation: definition.abbreviation,
+      unitValue,
+      unitBase: unitValue / baseUnit,
+    };
+  });
   const byValueDesc = [...denominations].sort(
-    (a, b) => b.microGold - a.microGold,
+    (a, b) => b.unitValue - a.unitValue,
   );
   const byAbbreviation = new Map<string, Denomination>();
   for (const denomination of denominations) {
@@ -92,13 +96,28 @@ export const buildCurrencySystem = (
     definitions: ordered,
     byValueDesc,
     byAbbreviation,
-    baseMicroGold,
-    referenceDenomination:
-      denominations.find((d) => d.microGold === MICRO_PER_GOLD)
-        ?.abbreviation ?? DEFAULT_DENOMINATION,
+    baseUnit,
+    primaryDenomination:
+      ordered.find((definition) => definition.is_primary)?.abbreviation ??
+      exchangeable[0]?.abbreviation ??
+      ordered[0]?.abbreviation ??
+      DEFAULT_DENOMINATION,
   };
 };
 
+/** Every definition, exchangeable or not; used for balance/coin handling. */
+const findDefinition = (
+  system: CurrencySystem,
+  denomination: CoinDenomination | null,
+): CurrencyDefinitionLike | undefined =>
+  denomination === null
+    ? undefined
+    : system.definitions.find(
+        (definition) =>
+          definition.abbreviation.toLowerCase() === denomination.toLowerCase(),
+      );
+
+/** Exchangeable definitions only; non-exchangeable coins never convert. */
 const findDenomination = (
   system: CurrencySystem,
   denomination: CoinDenomination | null,
@@ -106,6 +125,20 @@ const findDenomination = (
   denomination === null
     ? undefined
     : system.byAbbreviation.get(denomination.toLowerCase());
+
+const unitBaseOf = (
+  system: CurrencySystem,
+  denomination: CoinDenomination,
+): number => {
+  const found = findDenomination(system, denomination);
+  if (found !== undefined) {
+    return found.unitBase;
+  }
+  const definition = findDefinition(system, denomination);
+  return definition === undefined
+    ? 1
+    : normalizeUnitValue(definition) / system.baseUnit;
+};
 
 const coinCount = (purse: CoinPurse, abbreviation: CoinDenomination): number =>
   purse[abbreviation] ?? 0;
@@ -116,20 +149,22 @@ export const purseToBase = (system: CurrencySystem, purse: CoinPurse): number =>
     0,
   );
 
-export const baseToGold = (system: CurrencySystem, base: number): number =>
-  (base * system.baseMicroGold) / MICRO_PER_GOLD;
+/** Base units as an amount in the primary coin. */
+export const baseToPrimary = (system: CurrencySystem, base: number): number =>
+  base / unitBaseOf(system, system.primaryDenomination);
 
-export const purseToGold = (system: CurrencySystem, purse: CoinPurse): number =>
-  baseToGold(system, purseToBase(system, purse));
+export const purseToPrimary = (
+  system: CurrencySystem,
+  purse: CoinPurse,
+): number => baseToPrimary(system, purseToBase(system, purse));
 
-/** Converts base units to the ledger's fixed 0.01 gp unit. */
+/** Converts base units to ledger units (smallest-coin units). */
 export const baseToLedgerCopper = (
   system: CurrencySystem,
   base: number,
-): number =>
-  Math.round((base * system.baseMicroGold) / MICRO_PER_LEDGER_COPPER);
+): number => Math.round(base * system.baseUnit);
 
-/** Base units for an amount; 0 when the denomination is not defined. */
+/** Base units for an amount; 0 when the denomination is not exchangeable or defined. */
 export const amountToBase = (
   system: CurrencySystem,
   amount: NonNegativeNumber,
@@ -173,7 +208,13 @@ export const sumItemBaseValue = (
 export type PurseDeductionResult =
   | { status: "exact"; nextPurse: CoinPurse }
   | { status: "change"; nextPurse: CoinPurse }
-  | { status: "insufficient"; availableGold: number };
+  | {
+      status: "insufficient";
+      /** Total in the primary coin when exchangeable, else the held coin count. */
+      available: number;
+      denomination: CoinDenomination;
+      exchangeable: boolean;
+    };
 
 /**
  * Re-expresses `remainingBase` as coins: the highest denomination is capped at
@@ -203,14 +244,35 @@ export const deductFromPurse = (
   amount: NonNegativeNumber,
   denomination: CoinDenomination,
 ): PurseDeductionResult => {
-  const found = findDenomination(system, denomination);
-  const costBase = amountToBase(system, amount, denomination);
-
-  if (found === undefined || costBase <= 0) {
+  const definition = findDefinition(system, denomination);
+  if (definition === undefined || amount <= 0) {
     return { status: "exact", nextPurse: { ...purse } };
   }
 
-  const key = found.abbreviation;
+  const key = definition.abbreviation;
+  const found = findDenomination(system, denomination);
+
+  // Non-exchangeable coins never convert: only whole coins can leave them.
+  if (found === undefined) {
+    if (Number.isInteger(amount) && coinCount(purse, key) >= amount) {
+      return {
+        status: "exact",
+        nextPurse: { ...purse, [key]: coinCount(purse, key) - amount },
+      };
+    }
+    return {
+      status: "insufficient",
+      available: coinCount(purse, key),
+      denomination: key,
+      exchangeable: false,
+    };
+  }
+
+  const costBase = amountToBase(system, amount, denomination);
+  if (costBase <= 0) {
+    return { status: "exact", nextPurse: { ...purse } };
+  }
+
   if (Number.isInteger(amount) && coinCount(purse, key) >= amount) {
     return {
       status: "exact",
@@ -222,7 +284,12 @@ export const deductFromPurse = (
   const nextPurse =
     totalBase < costBase ? null : makeChange(system, purse, totalBase - costBase);
   if (nextPurse === null) {
-    return { status: "insufficient", availableGold: baseToGold(system, totalBase) };
+    return {
+      status: "insufficient",
+      available: baseToPrimary(system, totalBase),
+      denomination: system.primaryDenomination,
+      exchangeable: true,
+    };
   }
   return { status: "change", nextPurse };
 };
@@ -233,12 +300,22 @@ export const creditPurse = (
   amount: NonNegativeNumber,
   denomination: CoinDenomination,
 ): CoinPurse => {
-  const found = findDenomination(system, denomination);
-  if (found === undefined || amount <= 0) {
+  const definition = findDefinition(system, denomination);
+  if (definition === undefined || amount <= 0) {
     return { ...purse };
   }
 
-  const key = found.abbreviation;
+  const key = definition.abbreviation;
+  const found = findDenomination(system, denomination);
+
+  // Non-exchangeable credits only ever add whole coins; fractions round down.
+  if (found === undefined) {
+    const whole = Math.floor(amount);
+    return whole <= 0
+      ? { ...purse }
+      : { ...purse, [key]: coinCount(purse, key) + whole };
+  }
+
   if (Number.isInteger(amount)) {
     return { ...purse, [key]: coinCount(purse, key) + amount };
   }
@@ -272,15 +349,13 @@ const precisionFor = (unitBase: number): number => {
 
 // Purse deltas are integer base units, so display must divide back by the
 // denomination's unit at its exact precision — formatDecimal's two-place cap
-// would hide sub-gold amounts like 0.004 pp.
+// would hide sub-primary amounts like 0.004 pp.
 export const formatBaseInDenomination = (
   system: CurrencySystem,
   base: number,
   denomination: CoinDenomination,
 ): string => {
-  const unitBase =
-    findDenomination(system, denomination)?.unitBase ??
-    MICRO_PER_GOLD / system.baseMicroGold;
+  const unitBase = unitBaseOf(system, denomination);
   const fixed = (base / unitBase).toFixed(precisionFor(unitBase));
   const trimmed = fixed.includes(".")
     ? fixed.replace(/0+$/, "").replace(/\.$/, "")
@@ -288,9 +363,12 @@ export const formatBaseInDenomination = (
   return `${trimmed} ${denomination}`;
 };
 
-/** Gold-anchored amount in the reference denomination, e.g. "149.15 gp". */
-export const formatBaseInGold = (system: CurrencySystem, base: number): string =>
-  formatBaseInDenomination(system, base, system.referenceDenomination);
+/** Base-unit amount in the primary denomination, e.g. "149.15 gp". */
+export const formatBaseInPrimary = (
+  system: CurrencySystem,
+  base: number,
+): string =>
+  formatBaseInDenomination(system, base, system.primaryDenomination);
 
 // "pp" → "p": two-letter "…p" (piece) abbreviations shorten to their first
 // letter; anything else stays whole so custom sets never collide.
@@ -311,7 +389,7 @@ const formatPurseParts = (
   });
   return parts.length > 0
     ? parts.join(separator)
-    : `0${unit(system.referenceDenomination)}`;
+    : `0${unit(system.primaryDenomination)}`;
 };
 
 export const formatPurseSummary = (
@@ -325,49 +403,61 @@ export const formatCompactPurse = (
   purse: CoinPurse,
 ): string => formatPurseParts(system, purse, compactSymbol, " · ");
 
-/** Signed breakdown into denominations worth at most 1 gold, e.g. "-1 sp 5 cp". */
-const formatSignedMicroGold = (
+const primaryUnitValue = (system: CurrencySystem): number => {
+  const definition = findDefinition(system, system.primaryDenomination);
+  return definition === undefined ? 1 : normalizeUnitValue(definition);
+};
+
+/**
+ * Signed breakdown into exchangeable coins worth at most the primary coin,
+ * e.g. "-1 sp 5 cp". Falls back to a decimal primary amount when no coin set
+ * can express the amount exactly.
+ */
+const formatSignedLedgerValue = (
   system: CurrencySystem,
-  microGold: number,
+  ledgerValue: number,
 ): string => {
-  const sign = microGold > 0 ? "+" : "-";
-  let remaining = Math.abs(microGold);
+  const rounded = Math.round(ledgerValue);
+  if (!Number.isFinite(ledgerValue) || rounded === 0) {
+    return `0 ${system.primaryDenomination}`;
+  }
+
+  const sign = rounded > 0 ? "+" : "-";
+  let remaining = Math.abs(rounded);
+  const primaryValue = primaryUnitValue(system);
   const parts: string[] = [];
   for (const d of system.byValueDesc) {
-    if (d.microGold > MICRO_PER_GOLD) {
+    if (d.unitValue > primaryValue) {
       continue;
     }
-    const count = Math.floor(remaining / d.microGold);
+    const count = Math.floor(remaining / d.unitValue);
     if (count > 0) {
       parts.push(`${count} ${d.abbreviation}`);
-      remaining -= count * d.microGold;
+      remaining -= count * d.unitValue;
     }
   }
   if (remaining !== 0 || parts.length === 0) {
-    return `${sign}${formatDecimal(Math.abs(microGold) / MICRO_PER_GOLD)} ${system.referenceDenomination}`;
+    return `${sign}${formatDecimal(Math.abs(rounded) / primaryValue)} ${system.primaryDenomination}`;
   }
   return `${sign}${parts.join(" ")}`;
 };
 
-/** Formats a ledger `copper_delta` (fixed 0.01 gp unit). */
+/** Formats a ledger `value_delta` (smallest-coin units). */
 export const formatSignedLedgerCopper = (
   system: CurrencySystem,
   copperDelta: number,
-): string => {
-  const rounded = Math.round(copperDelta);
-  if (!Number.isFinite(copperDelta) || rounded === 0) {
-    return `0 ${system.referenceDenomination}`;
-  }
-  return formatSignedMicroGold(system, rounded * MICRO_PER_LEDGER_COPPER);
-};
+): string => formatSignedLedgerValue(system, copperDelta);
 
 export const formatSignedBase = (
   system: CurrencySystem,
   baseDelta: number,
 ): string =>
   baseDelta === 0 || !Number.isFinite(baseDelta)
-    ? `0 ${system.referenceDenomination}`
-    : formatSignedMicroGold(system, Math.round(baseDelta) * system.baseMicroGold);
+    ? `0 ${system.primaryDenomination}`
+    : formatSignedLedgerValue(
+        system,
+        Math.round(baseDelta) * system.baseUnit,
+      );
 
 /** Joins balance rows onto active definitions; balances of other currencies are ignored. */
 export const purseFromBalances = (

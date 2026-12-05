@@ -16,7 +16,7 @@ import type {
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
 import {
   CurrencySystem,
-  formatBaseInGold,
+  formatBaseInPrimary,
   sumItemBaseValue,
 } from "@/utils/currency";
 import { itemMatchesFilter } from "@/utils/inventoryFilter";
@@ -67,7 +67,7 @@ const headerValueLabel = (
   items: readonly Item[],
 ): string | null => {
   const base = sumItemBaseValue(system, items);
-  return base > 0 ? formatBaseInGold(system, base) : null;
+  return base > 0 ? formatBaseInPrimary(system, base) : null;
 };
 
 const buildInventoryRows = ({

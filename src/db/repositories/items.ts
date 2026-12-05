@@ -83,7 +83,7 @@ const formatItemQty = (name: string, quantity: number): string =>
 type ItemLedgerEntry = {
   event_type: LedgerEventType;
   quantity_delta?: number | null;
-  copper_delta?: number | null;
+  value_delta?: number | null;
   note?: string | null;
   message: string;
   character_id?: number;
@@ -102,7 +102,7 @@ const insertItemLedgerInTx = (
     item_id: item.item_id,
     storage_location_id: entry.storage_location_id ?? item.storage_location_id,
     quantity_delta: entry.quantity_delta,
-    copper_delta: entry.copper_delta,
+    value_delta: entry.value_delta,
     note: entry.note,
     message: entry.message,
   });
@@ -173,7 +173,7 @@ const formatLedgerAcquisition = (
   const costPart =
     costBase > 0
       ? formatBaseInDenomination(system, costBase, acquisition.denomination)
-      : `0 ${system.referenceDenomination}`;
+      : `0 ${system.primaryDenomination}`;
   if (costBase > 0 && !deducted) {
     return `Bought ${qtyLabel} (${costPart}, not deducted${noteSuffix})`;
   }
@@ -223,7 +223,7 @@ export const createItem = async (
         acquisition.kind === "bought"
           ? amountToBase(wallet.system, acquisition.amount, acquisition.denomination)
           : 0;
-      let copperDelta: number | null = null;
+      let valueDelta: number | null = null;
       if (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
@@ -237,21 +237,23 @@ export const createItem = async (
           acquisition.denomination,
         );
         if (result.status !== "insufficient") {
-          copperDelta = writePurseInTx(
+          const change = writePurseInTx(
             tx,
             values.character_id,
             wallet,
             result.nextPurse,
           );
+          // Only exchangeable coins move the ledger; 0 means no delta to show.
+          valueDelta = change === 0 ? null : change;
         }
       }
-      const deducted = copperDelta !== null;
+      const deducted = valueDelta !== null;
 
       insertItemLedgerInTx(tx, created, {
         event_type:
           acquisition.kind === "bought" ? "item_bought" : "item_acquired",
         quantity_delta: created.quantity,
-        copper_delta: copperDelta,
+        value_delta: valueDelta,
         note: trimmedOrNull(acquisition.note),
         message: formatLedgerAcquisition(
           wallet.system,
@@ -426,7 +428,7 @@ const formatLedgerRemoval = (
     : `Sold ${qtyLabel} (${pricePart}, not added to purse${noteSuffix})`;
 };
 
-/** Credits the purse; returns the ledger copper delta, or null when nothing was credited. */
+/** Credits the purse; returns the ledger value delta, or null when nothing was credited. */
 const creditCharacterPurseInTransaction = (
   tx: RepositoryTransaction,
   characterId: number,
@@ -486,7 +488,7 @@ export const removeItemsFromStack = async (
       }
     }
 
-    const creditedCopper =
+    const creditedValue =
       removal.kind === "sold" && removal.addToPurse && priceBase > 0
         ? creditCharacterPurseInTransaction(
             tx,
@@ -499,14 +501,15 @@ export const removeItemsFromStack = async (
     insertItemLedgerInTx(tx, item, {
       event_type: removal.kind === "sold" ? "item_sold" : "item_dropped",
       quantity_delta: -removal.quantity,
-      copper_delta: creditedCopper,
+      // 0 means only non-exchangeable coins moved; store null so no label shows.
+      value_delta: creditedValue === 0 ? null : creditedValue,
       note: trimmedOrNull(removal.note),
       message: formatLedgerRemoval(
         item.name,
         removal.quantity,
         removal,
         pricePart,
-        creditedCopper !== null,
+        creditedValue !== null,
       ),
     });
 
