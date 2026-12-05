@@ -1,3 +1,4 @@
+import { spacing } from "@/constants/theme";
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
 
 export type InventoryColumnKey = "name" | "quantity" | "weight" | "value";
@@ -5,14 +6,24 @@ export type InventoryMetricColumnKey = Exclude<InventoryColumnKey, "name">;
 export type InventoryColumnPrefKey =
   "showQuantity" | "showWeight" | "showValue";
 
+/** Off-grid 11pt sort glyph; `layout.icon.xs` (12) would widen every metric header. */
+export const INVENTORY_SORT_ARROW_SIZE = 11;
+
+/** Glyph plus the spacing.xs gap every metric header always reserves. */
+export const INVENTORY_SORT_ARROW_SLOT = INVENTORY_SORT_ARROW_SIZE + spacing.xs;
+
+// Off-grid cap: outlier values shrink inside the cell (adjustsFontSizeToFit)
+// instead of widening the metric column until the name column has no room.
+export const INVENTORY_METRIC_MAX_WIDTH = 96;
+
 export interface InventoryColumnDef {
   key: InventoryColumnKey;
   label: string;
   settingsLabel: string;
   prefKey: InventoryColumnPrefKey | null;
   align: "start" | "end";
-  flex: number;
-  minWidth: number;
+  /** Metric only: width before the measuring layer reports, and outside the inventory screen. */
+  fallbackWidth: number;
 }
 
 const NAME_COLUMN: InventoryColumnDef = {
@@ -21,8 +32,7 @@ const NAME_COLUMN: InventoryColumnDef = {
   settingsLabel: "Name",
   prefKey: null,
   align: "start",
-  flex: 2.4,
-  minWidth: 0,
+  fallbackWidth: 0,
 };
 
 const QUANTITY_COLUMN: InventoryColumnDef = {
@@ -31,18 +41,16 @@ const QUANTITY_COLUMN: InventoryColumnDef = {
   settingsLabel: "Quantity",
   prefKey: "showQuantity",
   align: "end",
-  flex: 0.35,
-  minWidth: 44,
+  fallbackWidth: 44,
 };
 
 const WEIGHT_COLUMN: InventoryColumnDef = {
   key: "weight",
-  label: "Weight",
+  label: "Wt",
   settingsLabel: "Weight",
   prefKey: "showWeight",
   align: "end",
-  flex: 0.55,
-  minWidth: 64,
+  fallbackWidth: 64,
 };
 
 const VALUE_COLUMN: InventoryColumnDef = {
@@ -51,14 +59,9 @@ const VALUE_COLUMN: InventoryColumnDef = {
   settingsLabel: "Value",
   prefKey: "showValue",
   align: "end",
-  flex: 0.55,
-  minWidth: 68,
+  fallbackWidth: 68,
 };
 
-// Metric flex weights stay small against Name (flex: 2.4) so titles stay
-// single-line on 390pt phones while metric columns still scale on wider
-// screens via minWidth + flex. Phase 8 custom attributes belong in the
-// secondary metadata line rather than a 5th/6th numeric column.
 export const INVENTORY_COLUMNS: readonly InventoryColumnDef[] = [
   NAME_COLUMN,
   QUANTITY_COLUMN,
