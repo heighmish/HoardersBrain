@@ -35,7 +35,7 @@ Run `npm run check` before declaring any task done.
 ## Verification
 
 1. `npm run check` — lint, typecheck, and design-token checks.
-2. On-device verification against the development build.
+2. On-device verification against the development build. Local device notes (Android build, wireless ADB), if present: `~/.config/hoardersbrain/android-pixel.md` — never copy their contents into the repo.
 3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios`).
 
 Keep visible labels and `testID`s stable across UI changes, or update affected `.maestro/` flows in the same commit. In new flows (`appId: com.heighmish.HoardersBrain`, tag `e2e`), harden the first assertion after `launchApp` with `extendedWaitUntil` (timeout `60000`) and assert on text/`testID`s only. Visual changes run `.maestro/design-screens.yaml` at the gate for before/after screenshots.
