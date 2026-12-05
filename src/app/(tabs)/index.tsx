@@ -23,8 +23,16 @@ import { Stack, useIsFocused } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
+import Animated, { Easing, LinearTransition } from "react-native-reanimated";
 
 const DEFAULT_DOCK_CLEARANCE = 96; // Initial bottom clearance before floating dock onLayout measures it
+
+// Reorders slide instead of teleporting; 200ms sits between motion.fast and
+// motion.base for a dense list. LinearTransition defaults to
+// ReduceMotion.System, so reduced motion keeps the instant swap.
+const ROW_LAYOUT_TRANSITION = LinearTransition.duration(200).easing(
+  Easing.bezier(0.77, 0, 0.175, 1),
+);
 
 const Inventory = () => {
   const { state } = useCharacterContext();
@@ -90,7 +98,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         }}
       />
       <InventoryColumnWidthProvider items={allItems.data}>
-        <FlatList
+        <Animated.FlatList<InventoryRow>
           ref={listRef}
           data={rows}
           keyboardShouldPersistTaps="handled"
@@ -98,6 +106,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
           initialNumToRender={16}
           maxToRenderPerBatch={12}
           windowSize={7}
+          itemLayoutAnimation={ROW_LAYOUT_TRANSITION}
           ListHeaderComponent={
             <View style={{ marginBottom: theme.spacing.sm }}>
               <InventorySummaryStrip

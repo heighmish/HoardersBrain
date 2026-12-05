@@ -102,6 +102,15 @@ export const InventoryColumnHeaderRow: React.FC<
             color={theme.colors.accent}
           />
         ) : null;
+        // Metric headers always reserve the slot so widths never move with
+        // sort. End-aligned columns put it before the label: the label's right
+        // edge then lands on the column edge the values right-align to.
+        const arrow = isMetric ? (
+          <View style={styles.sortArrowSlot}>{sortIcon}</View>
+        ) : (
+          sortIcon
+        );
+        const arrowBeforeLabel = column.align === "end";
 
         return (
           <Pressable
@@ -123,6 +132,7 @@ export const InventoryColumnHeaderRow: React.FC<
               },
             ]}
           >
+            {arrowBeforeLabel ? arrow : null}
             <OverlineLabel
               bold={isActive}
               numberOfLines={1}
@@ -133,11 +143,7 @@ export const InventoryColumnHeaderRow: React.FC<
             >
               {column.label}
             </OverlineLabel>
-            {isMetric ? (
-              <View style={styles.sortArrowSlot}>{sortIcon}</View>
-            ) : (
-              sortIcon
-            )}
+            {arrowBeforeLabel ? null : arrow}
           </Pressable>
         );
       }}
