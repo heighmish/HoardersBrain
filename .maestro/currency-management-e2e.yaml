@@ -1,0 +1,132 @@
+appId: com.heighmish.HoardersBrain
+tags:
+  - e2e
+  - currency-management
+name: Currency management end to end
+---
+# Currency management journey on the auto-seeded Sample Character
+# (pp, gp, sp, cp; gp primary):
+# 1. Add electrum at 1 ep = 5 sp, rename it, then delete it.
+# 2. The primary coin cannot be deleted.
+- launchApp:
+    appId: com.heighmish.HoardersBrain
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 60000
+
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-currencies-row
+    timeout: 30000
+- tapOn:
+    id: settings-currencies-row
+- extendedWaitUntil:
+    visible: "(?i)coins · 4 of 6"
+    timeout: 30000
+
+# Add Electrum at 1 ep = 5 sp.
+- tapOn:
+    id: currency-add-button
+- extendedWaitUntil:
+    visible:
+      id: currency-name-input
+    timeout: 30000
+- tapOn:
+    id: currency-name-input
+- inputText: "Electrum"
+- pressKey: Enter
+- inputText: "ep"
+- pressKey: Enter
+- inputText: "5"
+- hideKeyboard
+- tapOn:
+    id: currency-reference-sp
+- scrollUntilVisible:
+    element:
+      id: currency-save-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: currency-save-button
+- extendedWaitUntil:
+    notVisible:
+      id: currency-name-input
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*1 ep = 5 sp.*"
+    timeout: 30000
+- assertVisible: "(?i)coins · 5 of 6"
+
+# Rename the coin.
+- tapOn:
+    id: currency-row-ep
+- extendedWaitUntil:
+    visible:
+      id: currency-name-input
+    timeout: 30000
+- tapOn:
+    id: currency-name-input
+- eraseText
+- inputText: "Elec"
+- pressKey: Enter
+- pressKey: Enter
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: currency-save-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: currency-save-button
+- extendedWaitUntil:
+    notVisible:
+      id: currency-name-input
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Elec.*"
+    timeout: 30000
+- assertNotVisible: ".*Electrum.*"
+
+# Delete the coin. It has no balance and no item prices, so it removes at once.
+- tapOn:
+    id: currency-row-ep
+- extendedWaitUntil:
+    visible:
+      id: currency-name-input
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: currency-delete-button
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: currency-delete-button
+- extendedWaitUntil:
+    notVisible:
+      id: currency-name-input
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "(?i)coins · 4 of 6"
+    timeout: 30000
+
+# The primary coin cannot be deleted.
+- tapOn:
+    id: currency-row-gp
+- extendedWaitUntil:
+    visible:
+      id: currency-name-input
+    timeout: 30000
+- assertNotVisible:
+    id: currency-delete-button
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 95%"
+- extendedWaitUntil:
+    notVisible:
+      id: currency-name-input
+    timeout: 30000

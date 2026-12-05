@@ -92,6 +92,17 @@ const RootNavigator = () => {
             sheetCornerRadius: theme.radius.lg,
           }}
         />
+        <Stack.Screen
+          name="CurrencyFormSheet"
+          options={{
+            presentation: "formSheet",
+            headerShown: false,
+            sheetAllowedDetents: "fitToContents",
+            sheetGrabberVisible: true,
+            sheetExpandsWhenScrolledToEdge: true,
+            sheetCornerRadius: theme.radius.lg,
+          }}
+        />
       </Stack>
     </ThemeProvider>
   );

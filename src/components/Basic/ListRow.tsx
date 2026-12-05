@@ -7,6 +7,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 interface ListRowProps {
   title: string;
+  /** Rendered inline after the title, e.g. a muted abbreviation. */
+  titleAccessory?: ReactNode;
   subtitle?: string;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -24,6 +26,7 @@ interface ListRowProps {
  */
 const ListRow = ({
   title,
+  titleAccessory,
   subtitle,
   leading,
   trailing,
@@ -47,16 +50,20 @@ const ListRow = ({
         <View style={styles.accessory}>{leading}</View>
       ) : null}
       <View style={styles.textBlock}>
-        <ThemedText
-          variant="body"
-          numberOfLines={1}
-          style={[
-            { color: titleColor },
-            (selected || destructive) && styles.emphasized,
-          ]}
-        >
-          {title}
-        </ThemedText>
+        <View style={styles.titleRow}>
+          <ThemedText
+            variant="body"
+            numberOfLines={1}
+            style={[
+              styles.titleText,
+              { color: titleColor },
+              (selected || destructive) && styles.emphasized,
+            ]}
+          >
+            {title}
+          </ThemedText>
+          {titleAccessory}
+        </View>
         {subtitle !== undefined ? (
           <ThemedText variant="caption" numberOfLines={2}>
             {subtitle}
@@ -128,6 +135,14 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: spacing.xs,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  titleText: {
+    flexShrink: 1,
   },
   emphasized: {
     fontWeight: "600",

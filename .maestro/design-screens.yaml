@@ -164,6 +164,33 @@ name: Capture visual evidence across the core journey
 - takeScreenshot: 11-settings-light
 
 - tapOn:
+    id: settings-currencies-row
+- extendedWaitUntil:
+    visible: "(?i)coins · 4 of 6"
+    timeout: 30000
+- takeScreenshot: 15-currency-settings
+- tapOn:
+    id: currency-row-gp
+- extendedWaitUntil:
+    visible:
+      id: currency-name-input
+    timeout: 30000
+- takeScreenshot: 16-currency-form
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 95%"
+- extendedWaitUntil:
+    notVisible:
+      id: currency-name-input
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+
+- tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
     visible: "Mind Flayer · System"

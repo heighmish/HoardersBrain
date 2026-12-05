@@ -71,6 +71,8 @@ interface SwitchRowProps {
   onValueChange: (value: boolean) => void;
   testID?: string;
   switchTestID?: string;
+  /** Locks the row without hiding its state, e.g. an inherited default. */
+  disabled?: boolean;
   /** Removes default row padding when nested inside a padded DisclosureBody. */
   flush?: boolean;
 }
@@ -86,6 +88,7 @@ export const SwitchRow = ({
   onValueChange,
   testID,
   switchTestID,
+  disabled = false,
   flush = false,
 }: SwitchRowProps) => {
   const theme = useTheme();
@@ -94,12 +97,15 @@ export const SwitchRow = ({
     <Pressable
       onPress={() => onValueChange(!value)}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
       testID={testID ?? switchTestID}
       style={({ pressed }) => [
         styles.switchRow,
         flush ? styles.switchRowFlush : styles.switchRowPadded,
-        pressed && { opacity: theme.opacity.pressed },
+        disabled
+          ? { opacity: theme.opacity.disabled }
+          : pressed && { opacity: theme.opacity.pressed },
       ]}
     >
       <View style={styles.switchText}>
