@@ -37,7 +37,7 @@ interface Denomination {
 }
 
 export interface CurrencySystem {
-  /** Active definitions in display order. */
+  /** Active definitions, largest value first. */
   readonly definitions: readonly CurrencyDefinitionLike[];
   /** Exchangeable denominations, largest value first, for change-making. */
   readonly byValueDesc: readonly Denomination[];
@@ -67,7 +67,10 @@ const normalizeUnitValue = (definition: CurrencyDefinitionLike): number =>
 export const buildCurrencySystem = (
   definitions: readonly CurrencyDefinitionLike[],
 ): CurrencySystem => {
-  const ordered = [...definitions].sort((a, b) => a.sort_order - b.sort_order);
+  // Largest value first; ties keep the legacy sort_order and then input order.
+  const ordered = [...definitions].sort(
+    (a, b) => b.unit_value - a.unit_value || a.sort_order - b.sort_order,
+  );
   // Only exchangeable coins convert into one another, so only they participate
   // in base-unit math and change-making.
   const exchangeable = ordered.filter((definition) => definition.is_exchangeable);

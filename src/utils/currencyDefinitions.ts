@@ -1,0 +1,310 @@
+/**
+ * Pure planning for a character's currency definitions: validation, unit-value
+ * rescaling and purse conversion. Repositories apply the returned plans inside
+ * a transaction; nothing here touches the database.
+ */
+
+export const MAX_CURRENCIES = 6;
+export const MAX_ABBREVIATION_LENGTH = 3;
+
+/** Largest allowed ratio between the biggest and smallest active coin. */
+const MAX_UNIT_RATIO = 1_000_000;
+/** Overflow guard for every resulting unit_value. */
+const MAX_UNIT_VALUE = 1e12;
+
+export type RateDirection = "each" | "per";
+
+export interface CurrencyRateInput {
+  /** `each`: 1 target = count reference. `per`: count target = 1 reference. */
+  direction: RateDirection;
+  count: number;
+  referenceCurrencyId: number | null;
+}
+
+export interface CurrencyFormInput {
+  name: string;
+  abbreviation: string;
+  rate: CurrencyRateInput;
+  isPrimary: boolean;
+}
+
+export interface DefinitionRow {
+  currency_id: number;
+  name: string;
+  abbreviation: string;
+  unit_value: number;
+  is_primary: boolean;
+}
+
+export type CurrencyValidationError =
+  | { code: "name_required" }
+  | { code: "abbreviation_invalid" }
+  | { code: "abbreviation_taken" }
+  | { code: "count_invalid" }
+  | { code: "reference_missing" }
+  | { code: "too_many" }
+  | { code: "duplicate_value" }
+  | { code: "not_whole_multiple"; smallestAbbreviation: string }
+  | { code: "ratio_too_large" }
+  | { code: "primary_required" }
+  | { code: "primary_locked" }
+  | { code: "not_found" };
+
+export interface CurrencyWritePlan {
+  /** 1 when no rescale is needed. */
+  factor: number;
+  /** currency_id -> new unit_value for existing coins whose value changes. */
+  unitValues: ReadonlyMap<number, number>;
+  /** unit_value of the added or edited coin. */
+  targetUnitValue: number;
+  name: string;
+  abbreviation: string;
+}
+
+export interface CurrencyDeletionPlan {
+  /** currency_id -> new amount for remaining coins that change. */
+  nextBalances: ReadonlyMap<number, number>;
+  /** Ledger units lost to rounding. */
+  lostUnits: number;
+  /** lostUnits in deleted coins (may be fractional). */
+  lostCoins: number;
+  /** currency_id -> coins added to each remaining coin. */
+  convertedPurse: ReadonlyMap<number, number>;
+}
+
+const gcd = (a: number, b: number): number => {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    [x, y] = [y, x % y];
+  }
+  return x;
+};
+
+const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
+  definitions: readonly T[],
+): T[] =>
+  [...definitions].sort(
+    (a, b) => b.unit_value - a.unit_value || a.currency_id - b.currency_id,
+  );
+
+const normalizeAbbreviation = (abbreviation: string): string =>
+  abbreviation.trim().toLowerCase();
+
+export const planCurrencyWrite = (
+  definitions: readonly DefinitionRow[],
+  targetId: number | null,
+  input: CurrencyFormInput,
+):
+  | { ok: true; plan: CurrencyWritePlan }
+  | { ok: false; error: CurrencyValidationError } => {
+  const target =
+    targetId === null
+      ? undefined
+      : definitions.find((definition) => definition.currency_id === targetId);
+  if (targetId !== null && target === undefined) {
+    return { ok: false, error: { code: "not_found" } };
+  }
+
+  const name = input.name.trim();
+  if (name.length === 0) {
+    return { ok: false, error: { code: "name_required" } };
+  }
+
+  const abbreviation = input.abbreviation.trim();
+  if (
+    abbreviation.length === 0 ||
+    abbreviation.length > MAX_ABBREVIATION_LENGTH
+  ) {
+    return { ok: false, error: { code: "abbreviation_invalid" } };
+  }
+
+  const abbreviationKey = normalizeAbbreviation(abbreviation);
+  if (
+    definitions.some(
+      (definition) =>
+        definition.currency_id !== targetId &&
+        normalizeAbbreviation(definition.abbreviation) === abbreviationKey,
+    )
+  ) {
+    return { ok: false, error: { code: "abbreviation_taken" } };
+  }
+
+  if (targetId === null && definitions.length + 1 > MAX_CURRENCIES) {
+    return { ok: false, error: { code: "too_many" } };
+  }
+
+  const { count } = input.rate;
+  if (!Number.isInteger(count) || count <= 0) {
+    return { ok: false, error: { code: "count_invalid" } };
+  }
+
+  const others = definitions.filter(
+    (definition) => definition.currency_id !== targetId,
+  );
+  const reference = others.find(
+    (definition) => definition.currency_id === input.rate.referenceCurrencyId,
+  );
+  if (others.length > 0 && reference === undefined) {
+    return { ok: false, error: { code: "reference_missing" } };
+  }
+
+  let factor = 1;
+  // A lone coin has no reference to express its rate against: an added first
+  // coin keeps unit value 1 and an edited one keeps its value, so ledger
+  // amounts recorded in smallest-coin units keep their meaning.
+  let targetUnitValue = target?.unit_value ?? 1;
+  if (reference !== undefined) {
+    if (input.rate.direction === "each") {
+      targetUnitValue = reference.unit_value * count;
+    } else {
+      const quotient = reference.unit_value / count;
+      if (Number.isInteger(quotient)) {
+        targetUnitValue = quotient;
+      } else {
+        factor = count / gcd(reference.unit_value, count);
+        targetUnitValue = (reference.unit_value * factor) / count;
+      }
+    }
+  }
+
+  const unitValues = new Map<number, number>();
+  if (factor > 1) {
+    for (const definition of others) {
+      unitValues.set(definition.currency_id, definition.unit_value * factor);
+    }
+  }
+
+  const resulting = [
+    ...others.map((definition) => ({
+      abbreviation: definition.abbreviation,
+      unit_value:
+        factor > 1 ? definition.unit_value * factor : definition.unit_value,
+    })),
+    { abbreviation, unit_value: targetUnitValue },
+  ];
+  const values = resulting.map((entry) => entry.unit_value);
+
+  if (new Set(values).size !== values.length) {
+    return { ok: false, error: { code: "duplicate_value" } };
+  }
+
+  const smallest = Math.min(...values);
+  const smallestAbbreviation =
+    resulting.find((entry) => entry.unit_value === smallest)?.abbreviation ??
+    abbreviation;
+  if (values.some((value) => value % smallest !== 0)) {
+    return {
+      ok: false,
+      error: { code: "not_whole_multiple", smallestAbbreviation },
+    };
+  }
+
+  if (
+    Math.max(...values) / smallest > MAX_UNIT_RATIO ||
+    values.some((value) => value > MAX_UNIT_VALUE)
+  ) {
+    return { ok: false, error: { code: "ratio_too_large" } };
+  }
+
+  if (target?.is_primary === true && !input.isPrimary) {
+    return { ok: false, error: { code: "primary_required" } };
+  }
+
+  return {
+    ok: true,
+    plan: { factor, unitValues, targetUnitValue, name, abbreviation },
+  };
+};
+
+/** Relative rate for a coin, used to prefill its edit form. */
+export const describeCoinRate = (
+  definitions: readonly DefinitionRow[],
+  currencyId: number,
+): (CurrencyRateInput & { referenceAbbreviation: string }) | null => {
+  const ordered = sortByValueDesc(definitions);
+  const index = ordered.findIndex(
+    (definition) => definition.currency_id === currencyId,
+  );
+  if (index === -1 || ordered.length < 2) {
+    return null;
+  }
+
+  const coin = ordered[index];
+  const nextLarger = ordered[index - 1];
+  if (coin === undefined) {
+    return null;
+  }
+  if (index === ordered.length - 1) {
+    if (nextLarger === undefined) {
+      return null;
+    }
+    return {
+      direction: "per",
+      count: nextLarger.unit_value / coin.unit_value,
+      referenceCurrencyId: nextLarger.currency_id,
+      referenceAbbreviation: nextLarger.abbreviation,
+    };
+  }
+
+  for (let i = index + 1; i < ordered.length; i += 1) {
+    const smaller = ordered[i];
+    if (smaller !== undefined && coin.unit_value % smaller.unit_value === 0) {
+      return {
+        direction: "each",
+        count: coin.unit_value / smaller.unit_value,
+        referenceCurrencyId: smaller.currency_id,
+        referenceAbbreviation: smaller.abbreviation,
+      };
+    }
+  }
+  return null;
+};
+
+export const planCurrencyDeletion = (
+  definitions: readonly DefinitionRow[],
+  balances: ReadonlyMap<number, number>,
+  currencyId: number,
+):
+  | { ok: true; plan: CurrencyDeletionPlan }
+  | { ok: false; error: CurrencyValidationError } => {
+  const target = definitions.find(
+    (definition) => definition.currency_id === currencyId,
+  );
+  if (target === undefined) {
+    return { ok: false, error: { code: "not_found" } };
+  }
+  if (target.is_primary) {
+    return { ok: false, error: { code: "primary_locked" } };
+  }
+
+  const remaining = sortByValueDesc(
+    definitions.filter((definition) => definition.currency_id !== currencyId),
+  );
+  let remainingUnits = (balances.get(currencyId) ?? 0) * target.unit_value;
+  const convertedPurse = new Map<number, number>();
+  const nextBalances = new Map<number, number>();
+
+  for (const coin of remaining) {
+    const added = Math.floor(remainingUnits / coin.unit_value);
+    if (added <= 0) {
+      continue;
+    }
+    convertedPurse.set(coin.currency_id, added);
+    nextBalances.set(
+      coin.currency_id,
+      (balances.get(coin.currency_id) ?? 0) + added,
+    );
+    remainingUnits -= added * coin.unit_value;
+  }
+
+  return {
+    ok: true,
+    plan: {
+      nextBalances,
+      convertedPurse,
+      lostUnits: remainingUnits,
+      lostCoins: remainingUnits / target.unit_value,
+    },
+  };
+};
