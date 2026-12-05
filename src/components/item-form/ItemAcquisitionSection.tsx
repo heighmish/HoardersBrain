@@ -13,7 +13,6 @@ import {
   CoinDenomination,
   CoinPurse,
   CurrencySystem,
-  DEFAULT_DENOMINATION,
   formatPurseSummary,
 } from "@/utils/currency";
 import { parseNonNegative } from "@/utils/numbers";
@@ -49,6 +48,7 @@ export const selectAcquisitionChoice = (
   prev: AcquisitionState,
   choice: AcquisitionChoice,
   itemValue: { text: string; currency: CoinDenomination },
+  primaryDenomination: CoinDenomination,
 ): AcquisitionState => {
   if (choice === prev.kind) {
     return prev;
@@ -65,7 +65,7 @@ export const selectAcquisitionChoice = (
   return {
     kind: "bought",
     paidAmountText: hasValue ? trimmedValue : "",
-    paidCurrency: hasValue ? itemValue.currency : DEFAULT_DENOMINATION,
+    paidCurrency: hasValue ? itemValue.currency : primaryDenomination,
     shouldDeductFromPurse: true,
     note,
   };

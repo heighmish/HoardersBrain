@@ -43,7 +43,7 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
     Partial<Record<CoinDenomination, InputRef | null>>
   >({});
 
-  const coinRows = buildEditCoinRows(system);
+  const { columns, rows: coinRows } = buildEditCoinRows(system);
   const editChanged = system.definitions.some(
     ({ abbreviation }) =>
       (editedPurse[abbreviation] ?? 0) !== (purse[abbreviation] ?? 0),
@@ -54,7 +54,7 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
   return (
     <View style={styles.panel}>
       <View style={styles.rows}>
-        {coinRows.map((row) => (
+        {coinRows.map((row, rowIndex) => (
           <View key={row.map((coin) => coin.unit).join("-")} style={styles.row}>
             {row.map((coin) => {
               const isChanged =
@@ -96,6 +96,12 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
                 </Pressable>
               );
             })}
+            {Array.from({ length: columns - row.length }, (_, index) => (
+              <View
+                key={`spacer-${rowIndex}-${index}`}
+                style={styles.coinSpacer}
+              />
+            ))}
           </View>
         ))}
       </View>
@@ -157,6 +163,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  coinSpacer: {
+    flex: 1,
   },
   coinBox: {
     flex: 1,

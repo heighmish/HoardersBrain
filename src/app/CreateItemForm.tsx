@@ -10,7 +10,7 @@ import {
 } from "@/components/Basic/DisclosureSection";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input, { InputRef } from "@/components/Basic/Input";
-import { QueryScreenState } from "@/components/Basic/ScreenState";
+import ScreenState, { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import ContainerPicker from "@/components/ContainerPicker";
@@ -45,7 +45,8 @@ import { useTheme } from "@/stores/ThemeContext";
 import {
   amountToBase,
   CoinDenomination,
-  DEFAULT_DENOMINATION,
+  CoinPurse,
+  CurrencySystem,
 } from "@/utils/currency";
 import {
   findItemTemplateByName,
@@ -85,9 +86,28 @@ interface ItemFormBodyProps {
   initialName: string;
 }
 
+const resolveInitialCurrency = (
+  template: ItemTemplate | null,
+  system: CurrencySystem,
+): CoinDenomination => {
+  const templateCurrency = template?.value_currency;
+  if (templateCurrency !== null && templateCurrency !== undefined) {
+    const active = system.definitions.find(
+      (definition) =>
+        definition.abbreviation.toLowerCase() ===
+        templateCurrency.toLowerCase(),
+    );
+    if (active !== undefined) {
+      return active.abbreviation;
+    }
+  }
+  return system.primaryDenomination;
+};
+
 const createInitialDraft = (
   template: ItemTemplate | null,
   initialName: string,
+  system: CurrencySystem,
 ): ItemDraft => ({
   name: template?.name ?? initialName,
   description: template?.description ?? "",
@@ -95,7 +115,7 @@ const createInitialDraft = (
   weightText: String(template?.weight ?? 1),
   quantityText: "1",
   valueText: template?.value == null ? "" : String(template.value),
-  valueCurrency: template?.value_currency ?? DEFAULT_DENOMINATION,
+  valueCurrency: resolveInitialCurrency(template, system),
 });
 
 const leaveTemplateForm = () => {
@@ -189,17 +209,42 @@ const TemplateLoader = ({
   );
 };
 
-const ItemFormBody = ({
+const ItemFormBody = (props: ItemFormBodyProps) => {
+  const currencies = useCharacterCurrencies(props.characterId);
+
+  // Coin-derived defaults (value, paid currency) read the live coin set; wait
+  // for it rather than seeding the draft with a fallback coin.
+  if (!currencies.isReady) {
+    return <ScreenState kind="loading" />;
+  }
+
+  return (
+    <ItemFormFields
+      {...props}
+      purse={currencies.purse}
+      currencySystem={currencies.system}
+    />
+  );
+};
+
+interface ItemFormFieldsProps extends ItemFormBodyProps {
+  purse: CoinPurse;
+  currencySystem: CurrencySystem;
+}
+
+const ItemFormFields = ({
   characterId,
   storageId,
   isTemplate,
   initialTemplate,
   initialName,
-}: ItemFormBodyProps) => {
+  purse,
+  currencySystem,
+}: ItemFormFieldsProps) => {
   const db = useDatabase();
   const descriptionRef = useRef<InputRef>(null);
   const [draft, setDraft] = useState(() =>
-    createInitialDraft(initialTemplate, initialName),
+    createInitialDraft(initialTemplate, initialName, currencySystem),
   );
   const [tagSelection, setTagSelection] = useState<number[] | null>(null);
   // The template the toggle was switched on for ("new" = create one), so a name
@@ -223,9 +268,6 @@ const ItemFormBody = ({
     characterQuery.status === "ready"
       ? characterQuery.data.weight_tracking
       : true;
-  const currencies = useCharacterCurrencies(characterId);
-  const purse = currencies.isReady ? currencies.purse : null;
-  const currencySystem = currencies.system;
 
   const allTags = useCharacterTags(characterId);
   const templates = useItemTemplates();
@@ -375,10 +417,15 @@ const ItemFormBody = ({
 
   const selectChoice = (choice: AcquisitionChoice) =>
     setAcquisition((prev) =>
-      selectAcquisitionChoice(prev, choice, {
-        text: draft.valueText,
-        currency: draft.valueCurrency,
-      }),
+      selectAcquisitionChoice(
+        prev,
+        choice,
+        {
+          text: draft.valueText,
+          currency: draft.valueCurrency,
+        },
+        currencySystem.primaryDenomination,
+      ),
     );
   const changeAcquisitionNote = (note: string) =>
     setAcquisition((prev) => (prev.kind === "none" ? prev : { ...prev, note }));

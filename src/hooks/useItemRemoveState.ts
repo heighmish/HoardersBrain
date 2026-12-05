@@ -1,5 +1,5 @@
 import type { Item } from "@/db/schema";
-import { DEFAULT_DENOMINATION, type CoinDenomination } from "@/utils/currency";
+import { type CoinDenomination } from "@/utils/currency";
 import { formatDecimal, parseClampedPositiveInt } from "@/utils/numbers";
 import { type Dispatch, useEffect, useReducer } from "react";
 
@@ -58,12 +58,15 @@ export type ItemRemoveAction =
   | { type: "RESET_DROP" }
   | { type: "SYNC_QUANTITY"; quantity: number };
 
-const createInitialState = (item: Item): ItemRemoveState => ({
+const createInitialState = (
+  item: Item,
+  primaryDenomination: CoinDenomination,
+): ItemRemoveState => ({
   mode: "sell",
   sell: {
     qtyText: "1",
     amountText: "",
-    currency: item.value_currency ?? DEFAULT_DENOMINATION,
+    currency: item.value_currency ?? primaryDenomination,
     addToPurse: true,
     note: "",
   },
@@ -216,8 +219,11 @@ const removeReducer = (
 
 export const useItemRemoveState = (
   item: Item,
+  primaryDenomination: CoinDenomination,
 ): [ItemRemoveState, Dispatch<ItemRemoveAction>] => {
-  const [state, dispatch] = useReducer(removeReducer, item, createInitialState);
+  const [state, dispatch] = useReducer(removeReducer, item, (initialItem) =>
+    createInitialState(initialItem, primaryDenomination),
+  );
 
   useEffect(() => {
     dispatch({ type: "SYNC_QUANTITY", quantity: item.quantity });
