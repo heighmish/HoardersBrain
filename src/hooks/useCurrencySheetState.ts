@@ -3,15 +3,18 @@ import type {
   CurrencyMode,
   TransactionDirection,
 } from "@/constants/currencySheet";
-import type { CoinDenomination } from "@/utils/currency";
+import type {
+  CoinDenomination,
+  CoinPurse,
+  CurrencySystem,
+} from "@/utils/currency";
+import { DEFAULT_DENOMINATION } from "@/utils/currency";
 import { toNonNegativeInt } from "@/utils/numbers";
 import { type Dispatch, useReducer } from "react";
 
 export interface CurrencySheetInitial {
-  platinum: number;
-  gold: number;
-  silver: number;
-  copper: number;
+  purse: CoinPurse;
+  system: CurrencySystem;
 }
 
 export interface CurrencySheetState {
@@ -38,22 +41,23 @@ export type CurrencySheetAction =
 
 const createDraft = (): CoinTxDraft => ({
   amountText: "",
-  currency: "gp",
+  currency: DEFAULT_DENOMINATION,
   note: "",
 });
 
-const createInitialState = (
-  initial: CurrencySheetInitial,
-): CurrencySheetState => ({
+const createInitialState = ({
+  purse,
+  system,
+}: CurrencySheetInitial): CurrencySheetState => ({
   mode: "spend",
   spend: createDraft(),
   receive: createDraft(),
-  editDraft: {
-    pp: String(toNonNegativeInt(initial.platinum)),
-    gp: String(toNonNegativeInt(initial.gold)),
-    sp: String(toNonNegativeInt(initial.silver)),
-    cp: String(toNonNegativeInt(initial.copper)),
-  },
+  editDraft: Object.fromEntries(
+    system.definitions.map(({ abbreviation }) => [
+      abbreviation,
+      String(toNonNegativeInt(purse[abbreviation] ?? 0)),
+    ]),
+  ),
   editNote: "",
 });
 

@@ -3,6 +3,11 @@ import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
 import {
+  loadWalletInTx,
+  seedDefaultCurrenciesInTx,
+  writePurseInTx,
+} from "./currencies";
+import {
   formatNoteSuffix,
   insertLedgerEntryInTransaction,
   trimmedNoteOrNull,
@@ -10,11 +15,10 @@ import {
 import { seedDefaultTagsInTransaction } from "./tags";
 import { requireActiveCharacterInTx } from "./txHelpers";
 import {
+  type CoinDenomination,
   formatPurseSummary,
-  purseToCopper,
-  toCoinPurse,
+  formatSignedLedgerCopper,
 } from "@/utils/currency";
-import { formatSignedCopper } from "@/utils/ledger";
 import { NonNegativeInt, PositiveInt } from "@/utils/numbers";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
@@ -77,6 +81,7 @@ export const createCharacterWithDefaultContainer = async (
 
     insertDefaultContainerInTx(tx, created.character_id);
     seedDefaultTagsInTransaction(tx, created.character_id);
+    seedDefaultCurrenciesInTx(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
   });
@@ -107,42 +112,31 @@ export const softDeleteCharacter = async (
   });
 };
 
+/** Sets each active currency's balance to the given count (missing → 0). */
 export const updateCharacterCurrency = async (
   db: AppDatabase,
   characterId: number,
-  values: {
-    copper: NonNegativeInt;
-    silver: NonNegativeInt;
-    gold: NonNegativeInt;
-    platinum: NonNegativeInt;
-  },
+  values: Readonly<Record<CoinDenomination, NonNegativeInt>>,
   note?: string,
 ): Promise<void> => {
   await db.transaction((tx) => {
-    const previous = requireActiveCharacterInTx(tx, characterId);
+    requireActiveCharacterInTx(tx, characterId);
+    const wallet = loadWalletInTx(tx, characterId);
 
-    const changed =
-      previous.platinum !== values.platinum ||
-      previous.gold !== values.gold ||
-      previous.silver !== values.silver ||
-      previous.copper !== values.copper;
+    const changed = wallet.definitions.some(
+      ({ abbreviation }) =>
+        (values[abbreviation] ?? 0) !== (wallet.purse[abbreviation] ?? 0),
+    );
     if (!changed) {
       return;
     }
 
-    tx.update(charactersTable)
-      .set(values)
-      .where(eq(charactersTable.character_id, characterId))
-      .run();
-
-    const copperDelta =
-      purseToCopper(toCoinPurse(values)) -
-      purseToCopper(toCoinPurse(previous));
+    const copperDelta = writePurseInTx(tx, characterId, wallet, values);
     const normalizedNote = trimmedNoteOrNull(note);
     const summary =
       copperDelta !== 0
-        ? formatSignedCopper(copperDelta)
-        : formatPurseSummary(values);
+        ? formatSignedLedgerCopper(wallet.system, copperDelta)
+        : formatPurseSummary(wallet.system, values);
 
     insertLedgerEntryInTransaction(tx, {
       character_id: characterId,

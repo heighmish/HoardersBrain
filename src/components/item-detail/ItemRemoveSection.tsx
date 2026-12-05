@@ -18,9 +18,10 @@ import { useTheme } from "@/stores/ThemeContext";
 import {
   CoinDenomination,
   CoinPurse,
-  amountToCopper,
+  CurrencySystem,
+  amountToBase,
+  formatBaseInDenomination,
   formatCoinAmount,
-  formatCopperInDenomination,
   formatPurseSummary,
 } from "@/utils/currency";
 import type { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
@@ -100,6 +101,7 @@ interface ItemRemoveSectionProps {
   draftValueCurrency: CoinDenomination;
   otherCharacters: Character[];
   purse: CoinPurse | null;
+  system: CurrencySystem;
   isOpen: boolean;
   onToggleOpen: () => void;
   busy: boolean;
@@ -119,6 +121,7 @@ const ItemRemoveSection = ({
   draftValueCurrency,
   otherCharacters,
   purse,
+  system,
   isOpen,
   onToggleOpen,
   busy,
@@ -139,7 +142,7 @@ const ItemRemoveSection = ({
 
   const sellQty = parseClampedPositiveInt(state.sell.qtyText, item.quantity);
   const parsedSellAmount = parseNonNegative(state.sell.amountText);
-  const sellCopper = amountToCopper(parsedSellAmount, state.sell.currency);
+  const sellBase = amountToBase(system, parsedSellAmount, state.sell.currency);
   const quickAmounts =
     draftValue !== null && draftValue > 0
       ? (
@@ -170,8 +173,12 @@ const ItemRemoveSection = ({
 
   const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
   const sellButtonTitle =
-    sellCopper > 0
-      ? `Sell ${sellTarget} for ${formatCopperInDenomination(sellCopper, state.sell.currency)}`
+    sellBase > 0
+      ? `Sell ${sellTarget} for ${formatBaseInDenomination(
+          system,
+          sellBase,
+          state.sell.currency,
+        )}`
       : `Sell ${sellTarget}`;
   const dropButtonTitle = item.quantity > 1 ? `Drop ${dropQty}` : "Drop item";
   const removeSummary = isOpen
@@ -301,6 +308,7 @@ const ItemRemoveSection = ({
                 onChangeCurrency={(value) =>
                   dispatch({ type: "SET_SELL_CURRENCY", value })
                 }
+                system={system}
                 placeholder="Sale price"
                 testIdPrefix="sell"
               />
@@ -327,10 +335,10 @@ const ItemRemoveSection = ({
               ) : null}
               {purse !== null ? (
                 <ThemedText variant="caption" tabularNums>
-                  Purse: {formatPurseSummary(purse)}
+                  Purse: {formatPurseSummary(system, purse)}
                 </ThemedText>
               ) : null}
-              {sellCopper > 0 ? (
+              {sellBase > 0 ? (
                 <SwitchRow
                   label="Add to purse"
                   description="Turn off if coins go to party loot"
@@ -348,6 +356,7 @@ const ItemRemoveSection = ({
                   direction="receive"
                   amountText={state.sell.amountText}
                   currency={state.sell.currency}
+                  system={system}
                   label="After sale"
                 />
               ) : null}

@@ -1,5 +1,4 @@
 import { Rarity } from "@/constants/databaseTypes";
-import type { CoinDenomination } from "@/utils/currency";
 import { sql } from "drizzle-orm/sql";
 import {
   AnySQLiteColumn,
@@ -16,10 +15,6 @@ import {
 export const charactersTable = sqliteTable("characters", {
   character_id: integer("character_id").primaryKey(),
   name: text("name").notNull(),
-  copper: integer("copper").default(0).notNull(),
-  silver: integer("silver").default(0).notNull(),
-  gold: integer("gold").default(0).notNull(),
-  platinum: integer("platinum").default(0).notNull(),
   max_encumbrance: integer("max_encumbrance").default(100).notNull(),
   weight_tracking: integer("weight_tracking", { mode: "boolean" })
     .default(true)
@@ -44,7 +39,7 @@ export const itemsTable = sqliteTable(
     properties: text("properties", { mode: "json" }),
     quantity: integer("quantity").default(1).notNull(),
     value: real("value"),
-    value_currency: text("value_currency").$type<CoinDenomination>(),
+    value_currency: text("value_currency"),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
   },
   (table) => [
@@ -92,6 +87,47 @@ export const storageLocationsTable = sqliteTable(
       sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
     ),
   ],
+);
+
+export const currencyDefinitionsTable = sqliteTable(
+  "currency_definitions",
+  {
+    currency_id: integer("currency_id").primaryKey(),
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    name: text("name").notNull(),
+    abbreviation: text("abbreviation").notNull(),
+    value_in_gold: real("value_in_gold").notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+    deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_currency_definitions_char").on(table.character_id),
+    uniqueIndex("uq_currency_definitions_char_abbr_active")
+      .on(table.character_id, sql`lower(${table.abbreviation})`)
+      .where(sql`${table.deleted_at} IS NULL`),
+    check(
+      "currency_definitions_value_positive",
+      sql`${table.value_in_gold} > 0`,
+    ),
+  ],
+);
+
+// character_id duplicates the definition's owner so balances can be live-queried
+// per character without a join.
+export const currencyBalancesTable = sqliteTable(
+  "currency_balances",
+  {
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    currency_id: integer("currency_id")
+      .references(() => currencyDefinitionsTable.currency_id)
+      .notNull(),
+    amount: integer("amount").default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.character_id, table.currency_id] })],
 );
 
 export type LedgerKind = "item" | "currency" | "container";
@@ -203,7 +239,7 @@ export const itemTemplatesTable = sqliteTable(
     weight: real("weight").notNull().default(0),
     rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
     value: real("value"),
-    value_currency: text("value_currency").$type<CoinDenomination>(),
+    value_currency: text("value_currency"),
     default_tags: text("default_tags", { mode: "json" })
       .$type<string[]>()
       .notNull()
@@ -231,6 +267,8 @@ export type Ledger = typeof ledgerTable.$inferSelect;
 export type Tag = typeof tagsTable.$inferSelect;
 export type ItemTag = typeof itemTagsTable.$inferSelect;
 export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
+export type CurrencyDefinition = typeof currencyDefinitionsTable.$inferSelect;
+export type CurrencyBalance = typeof currencyBalancesTable.$inferSelect;
 
 export const schema = {
   charactersTable,
@@ -240,4 +278,6 @@ export const schema = {
   tagsTable,
   itemTagsTable,
   itemTemplatesTable,
+  currencyDefinitionsTable,
+  currencyBalancesTable,
 };

@@ -9,9 +9,11 @@ import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
 import { spacing } from "@/constants/theme";
 import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
   CoinPurse,
+  CurrencySystem,
+  DEFAULT_DENOMINATION,
   formatPurseSummary,
 } from "@/utils/currency";
 import { parseNonNegative } from "@/utils/numbers";
@@ -63,7 +65,7 @@ export const selectAcquisitionChoice = (
   return {
     kind: "bought",
     paidAmountText: hasValue ? trimmedValue : "",
-    paidCurrency: hasValue ? itemValue.currency : "gp",
+    paidCurrency: hasValue ? itemValue.currency : DEFAULT_DENOMINATION,
     shouldDeductFromPurse: true,
     note,
   };
@@ -72,6 +74,7 @@ export const selectAcquisitionChoice = (
 interface ItemAcquisitionSectionProps {
   state: AcquisitionState;
   purse: CoinPurse | null;
+  system: CurrencySystem;
   onSelect: (choice: AcquisitionChoice) => void;
   onChangeNote: (note: string) => void;
   onPatchBought: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
@@ -80,15 +83,18 @@ interface ItemAcquisitionSectionProps {
 const BoughtAcquisitionFields = ({
   state,
   purse,
+  system,
   onChangeNote,
   onPatchBought,
 }: {
   state: BoughtAcquisition;
   purse: CoinPurse | null;
+  system: CurrencySystem;
   onChangeNote: (note: string) => void;
   onPatchBought: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
 }) => {
-  const paidCopper = amountToCopper(
+  const paidBase = amountToBase(
+    system,
     parseNonNegative(state.paidAmountText),
     state.paidCurrency,
   );
@@ -102,15 +108,16 @@ const BoughtAcquisitionFields = ({
         }
         currency={state.paidCurrency}
         onChangeCurrency={(paidCurrency) => onPatchBought({ paidCurrency })}
+        system={system}
         placeholder="Amount paid"
         testIdPrefix="item-paid"
       />
       {purse !== null ? (
         <ThemedText variant="caption" tabularNums>
-          Purse: {formatPurseSummary(purse)}
+          Purse: {formatPurseSummary(system, purse)}
         </ThemedText>
       ) : null}
-      {paidCopper > 0 ? (
+      {paidBase > 0 ? (
         <SwitchRow
           label="Deduct from purse"
           description="Turn off if another party member paid"
@@ -128,6 +135,7 @@ const BoughtAcquisitionFields = ({
           direction="spend"
           amountText={state.paidAmountText}
           currency={state.paidCurrency}
+          system={system}
           label="After purchase"
           onSkipPurse={() => onPatchBought({ shouldDeductFromPurse: false })}
           onUseAvailable={(paidAmountText, paidCurrency) =>
@@ -148,6 +156,7 @@ const BoughtAcquisitionFields = ({
 const ItemAcquisitionSection = ({
   state,
   purse,
+  system,
   onSelect,
   onChangeNote,
   onPatchBought,
@@ -170,6 +179,7 @@ const ItemAcquisitionSection = ({
         <BoughtAcquisitionFields
           state={state}
           purse={purse}
+          system={system}
           onChangeNote={onChangeNote}
           onPatchBought={onPatchBought}
         />

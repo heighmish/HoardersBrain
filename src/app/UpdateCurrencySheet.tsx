@@ -16,17 +16,18 @@ import {
 } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
-import { useCharacterGearCopper } from "@/hooks/useCharacterGearCopper";
-import {
-  type CurrencySheetInitial,
-  useCurrencySheetState,
-} from "@/hooks/useCurrencySheetState";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
+import { useCharacterGearValue } from "@/hooks/useCharacterGearValue";
+import { useCurrencySheetState } from "@/hooks/useCurrencySheetState";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import {
+  type CoinDenomination,
   type CoinPurse,
+  type CurrencySystem,
   formatPurseSummary,
-  purseToCopper,
+  purseToBase,
 } from "@/utils/currency";
+import type { NonNegativeInt } from "@/utils/numbers";
 import { parseNonNegative, parseNonNegativeInt } from "@/utils/numbers";
 import { router } from "expo-router";
 import React from "react";
@@ -35,9 +36,10 @@ import { Keyboard } from "react-native";
 const UpdateCurrencySheet = () => {
   const character = useSelectedCharacter();
   const characterQuery = useCharacter(character.id);
-  const gear = useCharacterGearCopper(character.id);
+  const currencies = useCharacterCurrencies(character.id);
+  const gear = useCharacterGearValue(character.id, currencies);
 
-  if (characterQuery.status === "error") {
+  if (characterQuery.status === "error" || currencies.error !== undefined) {
     return (
       <SheetContainer title="Currency" onClose={() => router.dismiss()}>
         <ThemedText variant="body">
@@ -47,46 +49,48 @@ const UpdateCurrencySheet = () => {
     );
   }
 
-  if (characterQuery.status !== "ready") return null;
+  if (characterQuery.status !== "ready" || !currencies.isReady) return null;
 
   return (
     <CurrencyForm
       key={character.id}
-      initial={characterQuery.data}
       characterId={character.id}
-      gearCopper={gear.gearCopper}
+      purse={currencies.purse}
+      system={currencies.system}
+      gearBase={gear.gearBase}
       itemsReady={gear.isReady}
     />
   );
 };
 
 interface CurrencyFormProps {
-  initial: CurrencySheetInitial;
   characterId: number;
-  gearCopper: number;
+  purse: CoinPurse;
+  system: CurrencySystem;
+  gearBase: number;
   itemsReady: boolean;
 }
 
 const CurrencyForm: React.FC<CurrencyFormProps> = ({
-  initial,
   characterId,
-  gearCopper,
+  purse,
+  system,
+  gearBase,
   itemsReady,
 }) => {
   const db = useDatabase();
-  const [state, dispatch] = useCurrencySheetState(initial);
+  const [state, dispatch] = useCurrencySheetState({ purse, system });
   const { submitting, error, run, clearError } = useAsyncAction({
     keepBusyOnSuccess: true,
   });
 
-  const purse: CoinPurse = initial;
-  const purseCopper = purseToCopper(purse);
-  const editedPurse = {
-    platinum: parseNonNegativeInt(state.editDraft.pp),
-    gold: parseNonNegativeInt(state.editDraft.gp),
-    silver: parseNonNegativeInt(state.editDraft.sp),
-    copper: parseNonNegativeInt(state.editDraft.cp),
-  };
+  const purseBase = purseToBase(system, purse);
+  const editedPurse: Record<CoinDenomination, NonNegativeInt> = {};
+  for (const { abbreviation } of system.definitions) {
+    editedPurse[abbreviation] = parseNonNegativeInt(
+      state.editDraft[abbreviation] ?? "",
+    );
+  }
   const mode = state.mode;
 
   const submitTransaction = (direction: TransactionDirection) => {
@@ -119,13 +123,14 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
   return (
     <SheetContainer
       title="Currency"
-      subtitle={formatPurseSummary(purse)}
+      subtitle={formatPurseSummary(system, purse)}
       onClose={() => router.dismiss()}
     >
       <WealthSummaryCard
-        purseCopper={purseCopper}
-        gearCopper={gearCopper}
+        purseBase={purseBase}
+        gearBase={gearBase}
         itemsReady={itemsReady}
+        system={system}
       />
 
       <CurrencyModePicker
@@ -141,6 +146,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         <EditPurseGrid
           purse={purse}
           editedPurse={editedPurse}
+          system={system}
           draft={state.editDraft}
           note={state.editNote}
           submitting={submitting}
@@ -155,6 +161,7 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
           direction={mode}
           draft={state[mode]}
           purse={purse}
+          system={system}
           submitting={submitting}
           onChangeDraft={(patch) =>
             dispatch({ type: "SET_TRANSACTION", direction: mode, patch })

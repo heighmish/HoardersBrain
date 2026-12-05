@@ -9,6 +9,7 @@ import m0004 from './0004_add_item_tags_and_value.sql';
 import m0005 from './0005_drop_item_type.sql';
 import m0006 from './0006_enrich_ledger.sql';
 import m0007 from './0007_add_item_templates.sql';
+import m0008 from './0008_currency_definitions.sql';
 
   export default {
     journal,
@@ -20,7 +21,8 @@ m0003,
 m0004,
 m0005,
 m0006,
-m0007
+m0007,
+m0008
     }
   }
   

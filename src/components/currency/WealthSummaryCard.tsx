@@ -3,20 +3,22 @@ import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
-import { formatCopperInDenomination } from "@/utils/currency";
+import { formatBaseInGold, type CurrencySystem } from "@/utils/currency";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
 interface WealthSummaryCardProps {
-  purseCopper: number;
-  gearCopper: number;
+  purseBase: number;
+  gearBase: number;
   itemsReady: boolean;
+  system: CurrencySystem;
 }
 
 const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
-  purseCopper,
-  gearCopper,
+  purseBase,
+  gearBase,
   itemsReady,
+  system,
 }) => {
   const theme = useTheme();
   const { shouldStack: stackWealth } = useLayout();
@@ -25,23 +27,21 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
     {
       key: "purse",
       label: "Purse",
-      value: formatCopperInDenomination(purseCopper, "gp"),
+      value: formatBaseInGold(system, purseBase),
       testID: "wealth-purse-value",
       accent: false,
     },
     {
       key: "gear",
       label: "Gear",
-      value: itemsReady ? formatCopperInDenomination(gearCopper, "gp") : "—",
+      value: itemsReady ? formatBaseInGold(system, gearBase) : "—",
       testID: "wealth-gear-value",
       accent: false,
     },
     {
       key: "net-worth",
       label: "Net worth",
-      value: itemsReady
-        ? formatCopperInDenomination(purseCopper + gearCopper, "gp")
-        : "—",
+      value: itemsReady ? formatBaseInGold(system, purseBase + gearBase) : "—",
       testID: "wealth-net-worth-value",
       accent: true,
     },

@@ -1,22 +1,17 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import type { Item } from "@/db/schema";
+import { LedgerEventType, LedgerKind, ledgerTable } from "@/db/schema";
 import {
-  charactersTable,
-  LedgerEventType,
-  LedgerKind,
-  ledgerTable,
-} from "@/db/schema";
-import {
-  amountToCopper,
+  amountToBase,
   CoinDenomination,
   CoinPurse,
   creditPurse,
   deductFromPurse,
-  formatCopperInDenomination,
-  toCoinPurse,
+  formatBaseInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { loadWalletInTx, writePurseInTx } from "./currencies";
 import { requireActiveCharacterInTx, trimmedOrNull } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
@@ -111,37 +106,44 @@ const applyCurrencyTransaction = async (
   input: CurrencyTransactionInput,
   mode: CurrencyTransactionMode,
 ): Promise<void> => {
-  const deltaCp = amountToCopper(input.amount, input.denomination);
-  if (deltaCp <= 0) {
-    return;
-  }
-
   await db.transaction((tx) => {
-    const purse = toCoinPurse(requireActiveCharacterInTx(tx, characterId));
+    requireActiveCharacterInTx(tx, characterId);
+    const wallet = loadWalletInTx(tx, characterId);
+    const { system, purse } = wallet;
+    const deltaBase = amountToBase(system, input.amount, input.denomination);
+    if (deltaBase <= 0) {
+      return;
+    }
 
     let nextPurse: CoinPurse;
     if (mode === "spend") {
-      const result = deductFromPurse(purse, input.amount, input.denomination);
+      const result = deductFromPurse(
+        system,
+        purse,
+        input.amount,
+        input.denomination,
+      );
       if (result.status === "insufficient") {
         throw new Error("Insufficient funds");
       }
       nextPurse = result.nextPurse;
     } else {
-      nextPurse = creditPurse(purse, input.amount, input.denomination);
+      nextPurse = creditPurse(system, purse, input.amount, input.denomination);
     }
 
-    tx.update(charactersTable)
-      .set(nextPurse)
-      .where(eq(charactersTable.character_id, characterId))
-      .run();
+    const copperDelta = writePurseInTx(tx, characterId, wallet, nextPurse);
 
     const note = trimmedNoteOrNull(input.note);
-    const amount = formatCopperInDenomination(deltaCp, input.denomination);
+    const amount = formatBaseInDenomination(
+      system,
+      deltaBase,
+      input.denomination,
+    );
     insertLedgerEntryInTransaction(tx, {
       character_id: characterId,
       kind: "currency",
       event_type: mode === "spend" ? "currency_spent" : "currency_received",
-      copper_delta: mode === "spend" ? -deltaCp : deltaCp,
+      copper_delta: copperDelta,
       note,
       message:
         mode === "spend"

@@ -4,3 +4,4 @@ export * from "./items";
 export * from "./itemTemplates";
 export * from "./ledger";
 export * from "./tags";
+export * from "./currencies";

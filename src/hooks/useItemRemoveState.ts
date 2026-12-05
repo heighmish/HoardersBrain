@@ -1,5 +1,5 @@
 import type { Item } from "@/db/schema";
-import type { CoinDenomination } from "@/utils/currency";
+import { DEFAULT_DENOMINATION, type CoinDenomination } from "@/utils/currency";
 import { formatDecimal, parseClampedPositiveInt } from "@/utils/numbers";
 import { type Dispatch, useEffect, useReducer } from "react";
 
@@ -63,7 +63,7 @@ const createInitialState = (item: Item): ItemRemoveState => ({
   sell: {
     qtyText: "1",
     amountText: "",
-    currency: item.value_currency ?? "gp",
+    currency: item.value_currency ?? DEFAULT_DENOMINATION,
     addToPurse: true,
     note: "",
   },

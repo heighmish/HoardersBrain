@@ -9,8 +9,11 @@ import { Ledger, LedgerKind } from "@/db/schema";
 import { LedgerRowStates } from "@/hooks/useLedgerRowStates";
 import { useTheme } from "@/stores/ThemeContext";
 import {
+  formatSignedLedgerCopper,
+  type CurrencySystem,
+} from "@/utils/currency";
+import {
   formatLedgerTime,
-  formatSignedCopper,
   groupLedgerEntriesByDay,
   parseLedgerTimestamp,
 } from "@/utils/ledger";
@@ -21,11 +24,16 @@ export type LedgerRow =
       key: string;
       type: "entry";
       entry: Ledger;
+      deltaLabel: string;
       isFirstInDay: boolean;
       isLastInDay: boolean;
     };
 
-export const buildLedgerRows = (entries: readonly Ledger[]): LedgerRow[] => {
+export const buildLedgerRows = (
+  entries: readonly Ledger[],
+  /** Null while currencies load; delta labels stay empty until then. */
+  system: CurrencySystem | null,
+): LedgerRow[] => {
   const rows: LedgerRow[] = [];
   for (const group of groupLedgerEntriesByDay(entries)) {
     rows.push({
@@ -38,6 +46,12 @@ export const buildLedgerRows = (entries: readonly Ledger[]): LedgerRow[] => {
         key: `entry-${entry.ledger_id}`,
         type: "entry",
         entry,
+        deltaLabel:
+          system !== null &&
+          entry.copper_delta !== null &&
+          entry.copper_delta !== 0
+            ? formatSignedLedgerCopper(system, entry.copper_delta)
+            : "",
         isFirstInDay: index === 0,
         isLastInDay: index === group.entries.length - 1,
       });
@@ -78,14 +92,10 @@ const LedgerRowItem = ({
     );
   }
 
-  const { entry, isFirstInDay, isLastInDay } = row;
+  const { entry, deltaLabel, isFirstInDay, isLastInDay } = row;
   const parsedTimestamp = parseLedgerTimestamp(entry.timestamp);
   const timeLabel =
     parsedTimestamp !== null ? formatLedgerTime(parsedTimestamp) : "";
-  const deltaLabel =
-    entry.copper_delta !== null && entry.copper_delta !== 0
-      ? formatSignedCopper(entry.copper_delta)
-      : "";
   const deltaColor =
     (entry.copper_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
 
