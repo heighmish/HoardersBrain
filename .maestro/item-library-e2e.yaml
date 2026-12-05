@@ -64,7 +64,8 @@ name: Item library save, staged add, prefill, edit, and delete end to end
 - tapOn:
     id: item-name-input
 - inputText: "Healing Draught"
-- hideKeyboard
+- pressKey: Enter
+- pressKey: Enter
 - tapOn: "Potion"
 - scrollUntilVisible:
     element:
@@ -205,7 +206,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     id: item-name-input
 - eraseText
 - inputText: "Brass Compass"
-- hideKeyboard
+- pressKey: Enter
 - tapOn:
     id: save-template-button
 - extendedWaitUntil:

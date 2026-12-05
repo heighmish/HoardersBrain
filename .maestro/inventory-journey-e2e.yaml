@@ -48,7 +48,8 @@ name: Inventory, containers, items, and transfer end to end
 - tapOn:
     id: storage-name-input
 - inputText: "Bag of Holding"
-- hideKeyboard
+- pressKey: Enter
+- pressKey: Enter
 - tapOn:
     id: storage-rarity-row
 - tapOn: "Uncommon"
