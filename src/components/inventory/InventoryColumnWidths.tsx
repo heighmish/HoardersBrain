@@ -58,40 +58,43 @@ export const InventoryColumnWidthProvider: React.FC<
     );
   };
 
-  const widths: InventoryColumnWidths = {};
-  for (const column of INVENTORY_COLUMNS) {
-    const key = column.key;
-    if (key === "name") {
-      continue;
+  const widths = useMemo(() => {
+    const next: InventoryColumnWidths = {};
+    for (const column of INVENTORY_COLUMNS) {
+      const key = column.key;
+      if (key === "name") {
+        continue;
+      }
+
+      const headerNormal =
+        measurements[measurementKey(key, "header-normal", column.label)];
+      const headerBold =
+        measurements[measurementKey(key, "header-bold", column.label)];
+      const cellWidths = candidates[key].map(
+        (value) => measurements[measurementKey(key, "cell", value)],
+      );
+
+      if (
+        headerNormal === undefined ||
+        headerBold === undefined ||
+        cellWidths.some((width) => width === undefined)
+      ) {
+        continue;
+      }
+
+      const cellWidth = cellWidths.reduce<number>(
+        (widest, width) => Math.max(widest, width ?? 0),
+        0,
+      );
+      const headerWidth = Math.max(headerNormal, headerBold);
+
+      next[key] = Math.min(
+        INVENTORY_METRIC_MAX_WIDTH,
+        Math.ceil(Math.max(cellWidth, headerWidth + INVENTORY_SORT_ARROW_SLOT)),
+      );
     }
-
-    const headerNormal =
-      measurements[measurementKey(key, "header-normal", column.label)];
-    const headerBold =
-      measurements[measurementKey(key, "header-bold", column.label)];
-    const cellWidths = candidates[key].map(
-      (value) => measurements[measurementKey(key, "cell", value)],
-    );
-
-    if (
-      headerNormal === undefined ||
-      headerBold === undefined ||
-      cellWidths.some((width) => width === undefined)
-    ) {
-      continue;
-    }
-
-    const cellWidth = cellWidths.reduce<number>(
-      (widest, width) => Math.max(widest, width ?? 0),
-      0,
-    );
-    const headerWidth = Math.max(headerNormal, headerBold);
-
-    widths[key] = Math.min(
-      INVENTORY_METRIC_MAX_WIDTH,
-      Math.ceil(Math.max(cellWidth, headerWidth + INVENTORY_SORT_ARROW_SLOT)),
-    );
-  }
+    return next;
+  }, [candidates, measurements]);
 
   return (
     <InventoryColumnWidthsContext.Provider value={widths}>
