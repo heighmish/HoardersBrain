@@ -4,6 +4,7 @@ import { ItemTemplate, itemTemplatesTable, itemsTable } from "@/db/schema";
 import { CoinDenomination } from "@/utils/currency";
 import {
   normalizeTemplateTagNames,
+  preserveUnavailableTemplateTags,
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
@@ -27,7 +28,14 @@ export type ItemTemplateInput = {
   default_tags: readonly string[];
 };
 
-export type SaveItemTemplateOptions = { templateId?: number; upsert?: boolean };
+export type SaveItemTemplateOptions = {
+  templateId?: number;
+  upsert?: boolean;
+  /** Tag names the saving character can see; on update, existing tags outside this set are kept. */
+  availableTagNames?: readonly string[];
+  /** On update, keep the existing weight (the saving character doesn't track weight). */
+  keepExistingWeight?: boolean;
+};
 
 export const hasItemTemplates = (db: AppDatabase): boolean =>
   db
@@ -67,9 +75,32 @@ export const saveItemTemplateInTx = (
     throw new Error("A template with that name already exists");
   }
   if (targetId !== undefined) {
+    const existing = tx
+      .select()
+      .from(itemTemplatesTable)
+      .where(eq(itemTemplatesTable.template_id, targetId))
+      .get();
+    if (existing === undefined) {
+      throw new Error("Template not found");
+    }
+    const preservedTags =
+      options?.availableTagNames === undefined
+        ? []
+        : preserveUnavailableTemplateTags(
+            existing.default_tags,
+            options.availableTagNames,
+          );
     const updated = tx
       .update(itemTemplatesTable)
-      .set({ ...values, updated_at: new Date() })
+      .set({
+        ...values,
+        weight: options?.keepExistingWeight ? existing.weight : values.weight,
+        default_tags: normalizeTemplateTagNames([
+          ...preservedTags,
+          ...values.default_tags,
+        ]),
+        updated_at: new Date(),
+      })
       .where(eq(itemTemplatesTable.template_id, targetId))
       .returning()
       .get();

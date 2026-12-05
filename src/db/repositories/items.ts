@@ -6,7 +6,6 @@ import {
   itemTagsTable,
   LedgerEventType,
   storageLocationsTable,
-  tagsTable,
 } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
 import { saveItemTemplateInTx } from "./itemTemplates";
@@ -15,7 +14,11 @@ import {
   insertLedgerEntryInTransaction,
   tryCoalesceItemUseInTx,
 } from "./ledger";
-import { remapItemTagsInTransaction, setItemTagsInTransaction } from "./tags";
+import {
+  loadActiveTagsInTx,
+  remapItemTagsInTransaction,
+  setItemTagsInTransaction,
+} from "./tags";
 import {
   findActiveCharacterInTx,
   findActiveContainerInTx,
@@ -33,7 +36,7 @@ import {
   toCoinPurse,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Pick<
   Item,
@@ -189,20 +192,9 @@ export const createItem = async (
       setItemTagsInTransaction(tx, created.item_id, tagIds);
     }
     if (options?.saveToLibrary === true) {
-      const tagNames =
-        tagIds === undefined || tagIds.length === 0
-          ? []
-          : tx
-              .select({ name: tagsTable.name })
-              .from(tagsTable)
-              .where(
-                and(
-                  inArray(tagsTable.tag_id, [...tagIds]),
-                  isNull(tagsTable.deleted_at),
-                ),
-              )
-              .all()
-              .map((row) => row.name);
+      const activeTags = loadActiveTagsInTx(tx, values.character_id);
+      const selectedTagIds = new Set(tagIds ?? []);
+      const character = findActiveCharacterInTx(tx, values.character_id);
       saveItemTemplateInTx(
         tx,
         {
@@ -212,9 +204,15 @@ export const createItem = async (
           rarity: values.rarity ?? "Common",
           value: values.value,
           value_currency: values.value_currency ?? null,
-          default_tags: tagNames,
+          default_tags: activeTags
+            .filter((tag) => selectedTagIds.has(tag.tag_id))
+            .map((tag) => tag.name),
         },
-        { upsert: true },
+        {
+          upsert: true,
+          availableTagNames: activeTags.map((tag) => tag.name),
+          keepExistingWeight: character?.weight_tracking === false,
+        },
       );
     }
 

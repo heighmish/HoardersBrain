@@ -49,13 +49,18 @@ import {
   useItemDetailState,
 } from "@/hooks/useItemDetailState";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
+import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
 import { CoinPurse, toCoinPurse } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
+import {
+  findItemTemplateByName,
+  getTemplateMatchStatus,
+} from "@/utils/itemTemplates";
 import { returnToInventory } from "@/utils/navigation";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -137,12 +142,12 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const db = useDatabase();
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
-  const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
+  const templates = useItemTemplates();
 
   const action = useAsyncAction<ActionKind>();
 
@@ -190,6 +195,20 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const showWeight =
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
 
+  const matchingTemplate = findItemTemplateByName(templates.data, name);
+  const templateStatus = getTemplateMatchStatus(
+    matchingTemplate,
+    {
+      description: normalizedDescription,
+      weight: parsedWeight,
+      rarity,
+      value: parsedDraftValue,
+      value_currency: parsedDraftValue === null ? null : valueCurrency,
+      tagNames: activeSelectedTags.map((tag) => tag.name),
+    },
+    { compareWeight: showWeight, availableTags: allTags },
+  );
+
   const canSave = !busy && name.trim().length > 0;
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
@@ -204,13 +223,17 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     work: () => Promise<"exit" | void>,
     fallbackMessage: string,
   ) => {
-    void action.run(async () => {
-      const outcome = await work();
-      if (outcome === "exit") {
-        returnToInventory();
-        return "exit";
-      }
-    }, fallbackMessage, kind);
+    void action.run(
+      async () => {
+        const outcome = await work();
+        if (outcome === "exit") {
+          returnToInventory();
+          return "exit";
+        }
+      },
+      fallbackMessage,
+      kind,
+    );
   };
 
   const handleSave = () => {
@@ -246,6 +269,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     if (name.trim().length === 0) {
       return;
     }
+    Keyboard.dismiss();
     runAction(
       "saveTemplate",
       async () => {
@@ -260,10 +284,17 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             value_currency: parsedDraftValue === null ? null : valueCurrency,
             default_tags: activeSelectedTags.map((tag) => tag.name),
           },
-          { upsert: true },
+          {
+            upsert: true,
+            availableTagNames: allTags.map((tag) => tag.name),
+            keepExistingWeight: !showWeight,
+          },
         );
-        setSavedToLibrary(true);
-        AccessibilityInfo.announceForAccessibility("Saved to library");
+        AccessibilityInfo.announceForAccessibility(
+          matchingTemplate !== undefined
+            ? "Updated library template"
+            : "Saved to library",
+        );
       },
       "Failed to save template.",
     );
@@ -362,7 +393,28 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   return (
     <View style={styles.flex}>
-      <AppHeader title="Item" />
+      <AppHeader
+        title="Item"
+        rightAction={
+          templates.isReady &&
+          name.trim().length > 0 &&
+          (templateStatus !== "synced" || isLoading("saveTemplate")) ? (
+            <Button
+              title={
+                templateStatus === "modified"
+                  ? "Update library"
+                  : "Save to library"
+              }
+              variant="secondary"
+              size="sm"
+              loading={isLoading("saveTemplate")}
+              disabled={busy || name.trim().length === 0}
+              onPress={handleSaveToLibrary}
+              testID="item-save-to-library-button"
+            />
+          ) : undefined
+        }
+      />
       <KeyboardAwareScrollView
         style={styles.flex}
         bottomOffset={FORM_FOOTER_OFFSET}
@@ -392,7 +444,11 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
             variant="bare"
             style={[theme.type.body, styles.heroDescription]}
           />
-          {rarity !== "Common" || activeSelectedTags.length > 0 ? (
+          {rarity !== "Common" ||
+          activeSelectedTags.length > 0 ||
+          (templates.isReady &&
+            templateStatus === "synced" &&
+            matchingTemplate !== undefined) ? (
             <ChipGroup>
               {rarity !== "Common" ? (
                 <BadgeChip
@@ -415,6 +471,26 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
                   testID={`item-hero-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
                 />
               ))}
+              {templates.isReady &&
+              templateStatus === "synced" &&
+              matchingTemplate !== undefined ? (
+                <BadgeChip
+                  label="In library"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/CreateItemForm",
+                      params: {
+                        mode: "template",
+                        templateId: String(matchingTemplate.template_id),
+                      },
+                    })
+                  }
+                  filled={false}
+                  color={theme.colors.borderControl}
+                  accessibilityLabel="In library, edit template"
+                  testID="item-in-library-badge"
+                />
+              ) : null}
             </ChipGroup>
           ) : null}
         </View>
@@ -532,35 +608,23 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
           </DisclosureCard>
         </View>
 
-        <View style={styles.sectionGroup}>
-          <SectionLabel label="Actions" />
-          <Button
-            title={savedToLibrary ? "Saved to library" : "Save to library"}
-            variant="secondary"
-            loading={isLoading("saveTemplate")}
-            disabled={busy || name.trim().length === 0}
-            onPress={handleSaveToLibrary}
-            testID="item-save-to-library-button"
-            fullWidth
-          />
-          <ItemRemoveSection
-            item={item}
-            draftValue={parsedDraftValue}
-            draftValueCurrency={valueCurrency}
-            otherCharacters={otherCharacters}
-            purse={purse}
-            isOpen={expanded === "remove"}
-            onToggleOpen={() => toggleSection("remove")}
-            busy={busy}
-            removeLoading={isLoading("remove")}
-            transferLoading={isLoading("transfer")}
-            deleteLoading={isLoading("delete")}
-            onSell={handleSell}
-            onDrop={handleDrop}
-            onTransfer={handleTransfer}
-            onDelete={handleDelete}
-          />
-        </View>
+        <ItemRemoveSection
+          item={item}
+          draftValue={parsedDraftValue}
+          draftValueCurrency={valueCurrency}
+          otherCharacters={otherCharacters}
+          purse={purse}
+          isOpen={expanded === "remove"}
+          onToggleOpen={() => toggleSection("remove")}
+          busy={busy}
+          removeLoading={isLoading("remove")}
+          transferLoading={isLoading("transfer")}
+          deleteLoading={isLoading("delete")}
+          onSell={handleSell}
+          onDrop={handleDrop}
+          onTransfer={handleTransfer}
+          onDelete={handleDelete}
+        />
 
         <InlineError message={actionError} />
       </KeyboardAwareScrollView>
