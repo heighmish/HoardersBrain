@@ -58,7 +58,7 @@ export const InventoryColumnWidthProvider: React.FC<
     );
   };
 
-  const widths = useMemo(() => {
+  const measuredWidths = useMemo(() => {
     const next: InventoryColumnWidths = {};
     for (const column of INVENTORY_COLUMNS) {
       const key = column.key;
@@ -95,6 +95,22 @@ export const InventoryColumnWidthProvider: React.FC<
     }
     return next;
   }, [candidates, measurements]);
+
+  // A column whose candidates changed (e.g. quick-use turns "20" into "18")
+  // keeps its last settled width until the new strings report onLayout, so it
+  // never flashes back to the fallback width for a frame.
+  const [settledWidths, setSettledWidths] =
+    useState<InventoryColumnWidths>(EMPTY_WIDTHS);
+  const widths = useMemo(
+    () => ({ ...settledWidths, ...measuredWidths }),
+    [settledWidths, measuredWidths],
+  );
+  const hasUnsettledWidth = (
+    Object.keys(measuredWidths) as InventoryMetricColumnKey[]
+  ).some((key) => settledWidths[key] !== measuredWidths[key]);
+  if (hasUnsettledWidth) {
+    setSettledWidths(widths);
+  }
 
   return (
     <InventoryColumnWidthsContext.Provider value={widths}>

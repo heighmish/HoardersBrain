@@ -2,7 +2,8 @@ import type { InventoryMetricColumnKey } from "@/constants/inventoryColumns";
 import type { Item } from "@/db/schema";
 import { formatWeight } from "@/utils/encumbrance";
 
-const MAX_CANDIDATES = 3;
+const MIN_CANDIDATES = 3;
+const MAX_CANDIDATES = 6;
 
 type MetricItem = Pick<
   Item,
@@ -29,8 +30,29 @@ export const formatInventoryMetricValue = (
   return formatItemValue(item);
 };
 
-const topLongest = (values: Set<string>): string[] =>
-  [...values].sort((a, b) => b.length - a.length).slice(0, MAX_CANDIDATES);
+// Rough relative glyph widths so "1000 gp" outranks "10.5 gp" despite equal
+// length; the measuring layer still decides the real width.
+const NARROW_GLYPHS = new Set([".", ",", " "]);
+const estimateWidth = (text: string): number => {
+  let width = 0;
+  for (const char of text) {
+    width += NARROW_GLYPHS.has(char) ? 0.5 : 1;
+  }
+  return width;
+};
+
+const widestCandidates = (values: Set<string>): string[] => {
+  const ranked = [...values]
+    .map((text) => ({ text, estimate: estimateWidth(text) }))
+    .sort((a, b) => b.estimate - a.estimate);
+  const cutoff = ranked[MIN_CANDIDATES - 1]?.estimate ?? 0;
+  return ranked
+    .filter(
+      (entry, index) => index < MIN_CANDIDATES || entry.estimate >= cutoff,
+    )
+    .slice(0, MAX_CANDIDATES)
+    .map((entry) => entry.text);
+};
 
 /**
  * Widest-plausible cell strings for the current character's whole inventory.
@@ -51,8 +73,8 @@ export const getInventoryMetricCandidates = (
   }
 
   return {
-    quantity: topLongest(quantity),
-    weight: topLongest(weight),
-    value: topLongest(value),
+    quantity: widestCandidates(quantity),
+    weight: widestCandidates(weight),
+    value: widestCandidates(value),
   };
 };
