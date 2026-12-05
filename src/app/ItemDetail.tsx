@@ -56,10 +56,9 @@ import { formatWeight } from "@/utils/encumbrance";
 import {
   findItemTemplateByName,
   getTemplateMatchStatus,
-  preserveUnavailableTemplateTags,
 } from "@/utils/itemTemplates";
 import { returnToInventory } from "@/utils/navigation";
-import { toNonNegative, type PositiveInt } from "@/utils/numbers";
+import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -224,13 +223,17 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     work: () => Promise<"exit" | void>,
     fallbackMessage: string,
   ) => {
-    void action.run(async () => {
-      const outcome = await work();
-      if (outcome === "exit") {
-        returnToInventory();
-        return "exit";
-      }
-    }, fallbackMessage, kind);
+    void action.run(
+      async () => {
+        const outcome = await work();
+        if (outcome === "exit") {
+          returnToInventory();
+          return "exit";
+        }
+      },
+      fallbackMessage,
+      kind,
+    );
   };
 
   const handleSave = () => {
@@ -270,28 +273,22 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     runAction(
       "saveTemplate",
       async () => {
-        const weight =
-          !showWeight && matchingTemplate !== undefined
-            ? toNonNegative(matchingTemplate.weight)
-            : parsedWeight;
         await saveItemTemplate(
           db,
           {
             name: name.trim(),
             description: normalizedDescription,
-            weight,
+            weight: parsedWeight,
             rarity,
             value: parsedDraftValue,
             value_currency: parsedDraftValue === null ? null : valueCurrency,
-            default_tags: [
-              ...preserveUnavailableTemplateTags(
-                matchingTemplate?.default_tags ?? [],
-                allTags,
-              ),
-              ...activeSelectedTags.map((tag) => tag.name),
-            ],
+            default_tags: activeSelectedTags.map((tag) => tag.name),
           },
-          { upsert: true },
+          {
+            upsert: true,
+            availableTagNames: allTags.map((tag) => tag.name),
+            keepExistingWeight: !showWeight,
+          },
         );
         AccessibilityInfo.announceForAccessibility(
           matchingTemplate !== undefined

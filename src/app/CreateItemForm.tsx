@@ -49,7 +49,6 @@ import {
 import {
   findItemTemplateByName,
   getTemplateMatchStatus,
-  preserveUnavailableTemplateTags,
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
 import { dismissToInventory, returnToInventory } from "@/utils/navigation";
@@ -202,7 +201,11 @@ const ItemFormBody = ({
     createInitialDraft(initialTemplate, initialName),
   );
   const [tagSelection, setTagSelection] = useState<number[] | null>(null);
-  const [saveToLibrary, setSaveToLibrary] = useState(false);
+  // The template the toggle was switched on for ("new" = create one), so a name
+  // change that retargets an existing template switches the toggle back off.
+  const [saveToLibraryTarget, setSaveToLibraryTarget] = useState<
+    number | "new" | null
+  >(null);
   const [selectedContainerId, setSelectedContainerId] = useState<number | null>(
     storageId ?? null,
   );
@@ -259,6 +262,9 @@ const ItemFormBody = ({
     },
     { compareWeight: weightTracking, availableTags: allTags },
   );
+  const libraryTarget = matchingTemplate?.template_id ?? "new";
+  const saveToLibrary =
+    templateStatus !== "synced" && saveToLibraryTarget === libraryTarget;
 
   const containerList = useCharacterContainers(characterId).data;
   const containerId =
@@ -316,11 +322,6 @@ const ItemFormBody = ({
     const valueCurrency = value === null ? null : draft.valueCurrency;
 
     if (isTemplate) {
-      const preservedTags = preserveUnavailableTemplateTags(
-        initialTemplate?.default_tags ?? [],
-        allTags,
-      );
-
       void action.run(async () => {
         await saveItemTemplate(
           db,
@@ -331,9 +332,12 @@ const ItemFormBody = ({
             rarity: draft.rarity,
             value,
             value_currency: valueCurrency,
-            default_tags: [...preservedTags, ...selectedTagNames],
+            default_tags: selectedTagNames,
           },
-          { templateId: initialTemplate?.template_id },
+          {
+            templateId: initialTemplate?.template_id,
+            availableTagNames: allTags.map((tag) => tag.name),
+          },
         );
         leaveTemplateForm();
       }, "Failed to save template.");
@@ -361,9 +365,7 @@ const ItemFormBody = ({
         },
         visibleSelectedTagIds,
         buildAcquisition(),
-        saveToLibrary && templateStatus !== "synced"
-          ? { saveToLibrary: true }
-          : undefined,
+        saveToLibrary ? { saveToLibrary: true } : undefined,
       );
       dismissToInventory();
     }, "Failed to save item.");
@@ -538,7 +540,9 @@ const ItemFormBody = ({
                     : "Save to library"
                 }
                 value={saveToLibrary}
-                onValueChange={setSaveToLibrary}
+                onValueChange={(enabled) =>
+                  setSaveToLibraryTarget(enabled ? libraryTarget : null)
+                }
                 testID="save-to-library-row"
                 switchTestID="save-to-library-toggle"
               />

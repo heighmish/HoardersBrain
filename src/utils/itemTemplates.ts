@@ -89,11 +89,9 @@ export const findItemTemplateByName = (
  */
 export const preserveUnavailableTemplateTags = (
   templateTags: readonly string[],
-  availableTags: readonly Tag[],
+  availableTagNames: readonly string[],
 ): string[] => {
-  const availableLower = new Set(
-    availableTags.map((tag) => normalizeName(tag.name)),
-  );
+  const availableLower = new Set(availableTagNames.map(normalizeName));
   return templateTags.filter(
     (name) => !availableLower.has(normalizeName(name)),
   );
