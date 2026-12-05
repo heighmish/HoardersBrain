@@ -19,7 +19,7 @@ import {
   useInventoryDisplay,
 } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { formatWeight } from "@/utils/encumbrance";
+import { formatInventoryMetricValue } from "@/utils/inventoryColumnMetrics";
 import { router } from "expo-router";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 
@@ -88,11 +88,8 @@ const ItemComponent: React.FC<ItemProps> = ({
   const hasRarityAccent = prefs.showRarity && item.rarity !== "Common";
   const isUsable = prefs.showQuickUse && tags.some((tag) => tag.is_usable);
   const visibleTags = prefs.showTags ? tags.slice(0, MAX_INLINE_TAGS) : [];
-  const valueLabel =
-    item.value !== null && item.value_currency !== null
-      ? `${item.value} ${item.value_currency}`
-      : "—";
-  const totalWeight = formatWeight(item.weight * item.quantity);
+  const valueLabel = formatInventoryMetricValue("value", item);
+  const totalWeight = formatInventoryMetricValue("weight", item);
 
   const { compactMeta, spokenSummary } = buildItemRowMeta(
     item,
@@ -107,7 +104,10 @@ const ItemComponent: React.FC<ItemProps> = ({
     InventoryMetricColumnKey,
     { muted: boolean; value: string | number }
   > = {
-    quantity: { muted: false, value: item.quantity },
+    quantity: {
+      muted: false,
+      value: formatInventoryMetricValue("quantity", item),
+    },
     weight: { muted: true, value: totalWeight },
     value: { muted: true, value: valueLabel },
   };

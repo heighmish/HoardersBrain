@@ -1,5 +1,6 @@
 import EmptyState from "@/components/Basic/EmptyState";
 import AddContainerButton from "@/components/inventory/AddContainerButton";
+import { InventoryColumnWidthProvider } from "@/components/inventory/InventoryColumnWidths";
 import InventoryHeaderActions from "@/components/inventory/InventoryHeaderActions";
 import InventoryRowItem from "@/components/inventory/InventoryRowItem";
 import InventorySearchDock from "@/components/inventory/InventorySearchDock";
@@ -88,52 +89,54 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
           headerRight: () => <InventoryHeaderActions />,
         }}
       />
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        initialNumToRender={16}
-        maxToRenderPerBatch={12}
-        windowSize={7}
-        ListHeaderComponent={
-          <View style={{ marginBottom: theme.spacing.sm }}>
-            <InventorySummaryStrip
-              characterId={character.id}
-              items={allItems.data}
-              containers={storageLocations.data}
-              encumbranceReady={allItems.isReady && storageLocations.isReady}
+      <InventoryColumnWidthProvider items={allItems.data}>
+        <FlatList
+          ref={listRef}
+          data={rows}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          initialNumToRender={16}
+          maxToRenderPerBatch={12}
+          windowSize={7}
+          ListHeaderComponent={
+            <View style={{ marginBottom: theme.spacing.sm }}>
+              <InventorySummaryStrip
+                characterId={character.id}
+                items={allItems.data}
+                containers={storageLocations.data}
+                encumbranceReady={allItems.isReady && storageLocations.isReady}
+              />
+            </View>
+          }
+          renderItem={({ item: row }) => (
+            <InventoryRowItem
+              row={row}
+              sort={effectiveSort}
+              scope={scope}
+              tagsByItemId={tagsByItemId}
+              dispatch={dispatch}
             />
-          </View>
-        }
-        renderItem={({ item: row }) => (
-          <InventoryRowItem
-            row={row}
-            sort={effectiveSort}
-            scope={scope}
-            tagsByItemId={tagsByItemId}
-            dispatch={dispatch}
-          />
-        )}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing.sm,
-          paddingTop: theme.spacing.sm,
-          paddingBottom: dockHeight + theme.spacing.md,
-        }}
-        keyExtractor={(row) => row.key}
-        ListEmptyComponent={isFiltering ? <EmptyState /> : undefined}
-        ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
-      />
-      <InventorySearchDock
-        enabled={isFocused}
-        tabBarHeight={tabBarHeight}
-        onHeightChange={setDockHeight}
-        ui={ui}
-        dispatch={dispatch}
-        hasSearchInput={hasSearchInput}
-        activeTagChips={activeTagChips}
-        tagFilterChips={tagFilterChips}
-      />
+          )}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.sm,
+            paddingTop: theme.spacing.sm,
+            paddingBottom: dockHeight + theme.spacing.md,
+          }}
+          keyExtractor={(row) => row.key}
+          ListEmptyComponent={isFiltering ? <EmptyState /> : undefined}
+          ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
+        />
+        <InventorySearchDock
+          enabled={isFocused}
+          tabBarHeight={tabBarHeight}
+          onHeightChange={setDockHeight}
+          ui={ui}
+          dispatch={dispatch}
+          hasSearchInput={hasSearchInput}
+          activeTagChips={activeTagChips}
+          tagFilterChips={tagFilterChips}
+        />
+      </InventoryColumnWidthProvider>
     </View>
   );
 };

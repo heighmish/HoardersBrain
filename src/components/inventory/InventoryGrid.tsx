@@ -1,6 +1,8 @@
 import OverlineLabel from "@/components/Basic/OverlineLabel";
+import { useInventoryColumnWidths } from "@/components/inventory/InventoryColumnWidths";
 import {
   INVENTORY_COLUMNS,
+  INVENTORY_SORT_ARROW_SIZE,
   InventoryColumnDef,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
@@ -27,27 +29,41 @@ interface InventoryGridRowProps {
 /**
  * Shared column geometry: headers and item rows pass the same descriptors here
  * so every metric cell aligns pixel-for-pixel, whether or not a row shows the
- * quick-use pill.
+ * quick-use pill. Metric widths come from the measuring layer; without it each
+ * column keeps its fallback width.
  */
 export const InventoryGridRow: React.FC<InventoryGridRowProps> = ({
   columns,
   style,
   renderColumn,
-}) => (
-  <View style={[styles.gridRow, style]}>
-    {columns.map((column) => (
-      <View
-        key={column.key}
-        style={{
-          flex: column.flex,
-          minWidth: column.key === "name" ? 0 : column.minWidth,
-        }}
-      >
-        {renderColumn(column)}
-      </View>
-    ))}
-  </View>
-);
+}) => {
+  const columnWidths = useInventoryColumnWidths();
+
+  return (
+    <View style={[styles.gridRow, style]}>
+      {columns.map((column) => {
+        const key = column.key;
+        const width =
+          key === "name"
+            ? undefined
+            : (columnWidths[key] ?? column.fallbackWidth);
+
+        return (
+          <View
+            key={key}
+            style={
+              key === "name"
+                ? styles.nameColumn
+                : [styles.metricColumn, { width }]
+            }
+          >
+            {renderColumn(column)}
+          </View>
+        );
+      })}
+    </View>
+  );
+};
 
 interface InventoryColumnHeaderRowProps {
   sort: InventorySortState | null;
@@ -74,21 +90,30 @@ export const InventoryColumnHeaderRow: React.FC<
       columns={visibleColumns}
       style={[styles.headerRow, { borderColor: theme.colors.border }]}
       renderColumn={(column) => {
-        const isActive = sort?.key === column.key;
+        const key = column.key;
+        const isMetric = key !== "name";
+        const isActive = sort?.key === key;
         const directionLabel =
           sort?.direction === "asc" ? "ascending" : "descending";
+        const sortIcon = isActive ? (
+          <Ionicons
+            name={sort?.direction === "asc" ? "arrow-up" : "arrow-down"}
+            size={INVENTORY_SORT_ARROW_SIZE}
+            color={theme.colors.accent}
+          />
+        ) : null;
 
         return (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
               isActive
-                ? `Sort by ${column.label}, currently ${directionLabel}`
-                : `Sort by ${column.label}`
+                ? `Sort by ${column.settingsLabel}, currently ${directionLabel}`
+                : `Sort by ${column.settingsLabel}`
             }
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-            onPress={() => onToggleSort(column.key)}
-            testID={`sort-col-${column.key}`}
+            onPress={() => onToggleSort(key)}
+            testID={`sort-col-${key}`}
             style={({ pressed }) => [
               styles.sortHeader,
               {
@@ -108,13 +133,11 @@ export const InventoryColumnHeaderRow: React.FC<
             >
               {column.label}
             </OverlineLabel>
-            {isActive ? (
-              <Ionicons
-                name={sort?.direction === "asc" ? "arrow-up" : "arrow-down"}
-                size={11}
-                color={theme.colors.accent}
-              />
-            ) : null}
+            {isMetric ? (
+              <View style={styles.sortArrowSlot}>{sortIcon}</View>
+            ) : (
+              sortIcon
+            )}
           </Pressable>
         );
       }}
@@ -128,6 +151,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
+  nameColumn: {
+    flex: 1,
+    minWidth: 0,
+  },
+  metricColumn: {
+    flexShrink: 0,
+  },
   headerRow: {
     borderBottomWidth: layout.hairline,
     paddingBottom: spacing.xs,
@@ -138,6 +168,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.xs,
     minHeight: layout.controlSm,
+  },
+  sortArrowSlot: {
+    width: INVENTORY_SORT_ARROW_SIZE,
+    alignItems: "center",
   },
   headerLabel: {
     flexShrink: 1,
