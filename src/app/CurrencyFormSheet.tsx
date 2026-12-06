@@ -224,8 +224,18 @@ const CurrencyForm = ({
     input,
   );
 
+  // On Add, a field the user hasn't reached yet shouldn't raise its own error.
+  const pendingEmptyField =
+    !planResult.ok &&
+    editing === null &&
+    ((planResult.error.code === "name_required" &&
+      state.name.trim().length === 0) ||
+      (planResult.error.code === "abbreviation_invalid" &&
+        state.abbreviation.trim().length === 0) ||
+      (planResult.error.code === "count_invalid" &&
+        state.countText.trim().length === 0));
   const validationMessage =
-    state.countText.trim().length > 0 && !planResult.ok
+    !planResult.ok && !pendingEmptyField
       ? errorMessage(planResult.error)
       : null;
 
@@ -521,7 +531,11 @@ const CurrencyForm = ({
             title="Delete Currency"
             variant="destructiveOutline"
             onPress={confirmDelete}
-            disabled={submitting !== null || items.error !== undefined}
+            disabled={
+              submitting !== null ||
+              !items.isReady ||
+              items.error !== undefined
+            }
             loading={submitting === "delete"}
             testID="currency-delete-button"
             fullWidth

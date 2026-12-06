@@ -143,6 +143,10 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 
   // Currency-aware defaults (value coin, sell coin) need the live coin set;
   // hold the form until it loads so those defaults never start on a guess.
+  // A failed live query never becomes ready, so it needs its own state.
+  if (currencies.error !== undefined) {
+    return <ItemScreenState status="error" />;
+  }
   if (!currencies.isReady) {
     return <ItemScreenState status="loading" />;
   }

@@ -374,11 +374,25 @@ export const formatBaseInPrimary = (
   formatBaseInDenomination(system, base, system.primaryDenomination);
 
 // "pp" → "p": two-letter "…p" (piece) abbreviations shorten to their first
-// letter; anything else stays whole so custom sets never collide.
-const compactSymbol = (abbreviation: CoinDenomination): string =>
+// letter unless another coin in the set would read the same ("g" beside "gp").
+const shortSymbol = (abbreviation: CoinDenomination): string =>
   abbreviation.length === 2 && abbreviation.endsWith("p")
     ? abbreviation.charAt(0)
     : abbreviation;
+
+const compactSymbolFor = (
+  system: CurrencySystem,
+): ((abbreviation: CoinDenomination) => string) => {
+  const counts = new Map<string, number>();
+  for (const { abbreviation } of system.definitions) {
+    const key = shortSymbol(abbreviation).toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return (abbreviation) => {
+    const short = shortSymbol(abbreviation);
+    return (counts.get(short.toLowerCase()) ?? 0) > 1 ? abbreviation : short;
+  };
+};
 
 const formatPurseParts = (
   system: CurrencySystem,
@@ -404,7 +418,8 @@ export const formatPurseSummary = (
 export const formatCompactPurse = (
   system: CurrencySystem,
   purse: CoinPurse,
-): string => formatPurseParts(system, purse, compactSymbol, " · ");
+): string =>
+  formatPurseParts(system, purse, compactSymbolFor(system), " · ");
 
 const primaryUnitValue = (system: CurrencySystem): number => {
   const definition = findDefinition(system, system.primaryDenomination);

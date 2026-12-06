@@ -86,37 +86,47 @@ interface ItemFormBodyProps {
   initialName: string;
 }
 
-const resolveInitialCurrency = (
+// A template priced in a coin this character doesn't have keeps no price:
+// relabelling the number with another coin would misstate it.
+const findActiveCurrency = (
   template: ItemTemplate | null,
   system: CurrencySystem,
-): CoinDenomination => {
+): CoinDenomination | null => {
   const templateCurrency = template?.value_currency;
-  if (templateCurrency !== null && templateCurrency !== undefined) {
-    const active = system.definitions.find(
-      (definition) =>
-        definition.abbreviation.toLowerCase() ===
-        templateCurrency.toLowerCase(),
-    );
-    if (active !== undefined) {
-      return active.abbreviation;
-    }
+  if (templateCurrency === null || templateCurrency === undefined) {
+    return null;
   }
-  return system.primaryDenomination;
+  const active = system.definitions.find(
+    (definition) =>
+      definition.abbreviation.toLowerCase() === templateCurrency.toLowerCase(),
+  );
+  return active?.abbreviation ?? null;
 };
 
 const createInitialDraft = (
   template: ItemTemplate | null,
   initialName: string,
   system: CurrencySystem,
-): ItemDraft => ({
-  name: template?.name ?? initialName,
-  description: template?.description ?? "",
-  rarity: template?.rarity ?? "Common",
-  weightText: String(template?.weight ?? 1),
-  quantityText: "1",
-  valueText: template?.value == null ? "" : String(template.value),
-  valueCurrency: resolveInitialCurrency(template, system),
-});
+  isTemplate: boolean,
+): ItemDraft => {
+  // Templates are shared by every character, so editing one keeps its own
+  // price and coin even when the active character has no such coin.
+  const activeCurrency = isTemplate
+    ? (template?.value_currency ?? null)
+    : findActiveCurrency(template, system);
+  return {
+    name: template?.name ?? initialName,
+    description: template?.description ?? "",
+    rarity: template?.rarity ?? "Common",
+    weightText: String(template?.weight ?? 1),
+    quantityText: "1",
+    valueText:
+      template?.value == null || activeCurrency === null
+        ? ""
+        : String(template.value),
+    valueCurrency: activeCurrency ?? system.primaryDenomination,
+  };
+};
 
 const leaveTemplateForm = () => {
   if (router.canGoBack()) {
@@ -213,7 +223,18 @@ const ItemFormBody = (props: ItemFormBodyProps) => {
   const currencies = useCharacterCurrencies(props.characterId);
 
   // Coin-derived defaults (value, paid currency) read the live coin set; wait
-  // for it rather than seeding the draft with a fallback coin.
+  // for it rather than seeding the draft with a fallback coin. A failed live
+  // query never becomes ready, so it needs its own state.
+  if (currencies.error !== undefined) {
+    return (
+      <QueryScreenState
+        status="error"
+        errorMessage="Failed to load currency information"
+        missingMessage="Failed to load currency information"
+        onBack={() => router.back()}
+      />
+    );
+  }
   if (!currencies.isReady) {
     return <ScreenState kind="loading" />;
   }
@@ -244,7 +265,12 @@ const ItemFormFields = ({
   const db = useDatabase();
   const descriptionRef = useRef<InputRef>(null);
   const [draft, setDraft] = useState(() =>
-    createInitialDraft(initialTemplate, initialName, currencySystem),
+    createInitialDraft(
+      initialTemplate,
+      initialName,
+      currencySystem,
+      isTemplate,
+    ),
   );
   const [tagSelection, setTagSelection] = useState<number[] | null>(null);
   // The template the toggle was switched on for ("new" = create one), so a name
