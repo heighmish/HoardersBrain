@@ -43,7 +43,8 @@ name: Currency management end to end
 - inputText: "ep"
 - pressKey: Enter
 - inputText: "5"
-- hideKeyboard
+# The number pad has no return key; its accessory bar has a Done button.
+- tapOn: "Done"
 - tapOn:
     id: currency-reference-sp
 - scrollUntilVisible:
@@ -75,7 +76,7 @@ name: Currency management end to end
 - inputText: "Elec"
 - pressKey: Enter
 - pressKey: Enter
-- hideKeyboard
+- tapOn: "Done"
 - scrollUntilVisible:
     element:
       id: currency-save-button
