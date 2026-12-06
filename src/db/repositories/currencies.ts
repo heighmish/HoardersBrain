@@ -402,7 +402,8 @@ export const deleteCurrency = async (
 
     tx.update(itemsTable)
       .set({
-        value: sql`CAST(${itemsTable.value} AS REAL) * ${target.unit_value} / ${primary.unit_value}`,
+        // Non-decimal ratios (3 sp = 1 gp) would otherwise store 0.3333333333333333.
+        value: sql`ROUND(CAST(${itemsTable.value} AS REAL) * ${target.unit_value} / ${primary.unit_value}, 2)`,
         value_currency: primary.abbreviation,
       })
       .where(

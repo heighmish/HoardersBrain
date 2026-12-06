@@ -110,7 +110,7 @@ const FixedValue = ({ value }: { value: string }) => {
         styles.fixedValue,
         {
           backgroundColor: theme.colors.background,
-          borderColor: theme.colors.borderControl,
+          borderColor: theme.colors.border,
         },
       ]}
     >
@@ -398,8 +398,8 @@ const CurrencyForm = ({
           maxLength={MAX_ABBREVIATION_LENGTH}
           autoCapitalize="none"
           autoCorrect={false}
-          returnKeyType="next"
-          submitBehavior="submit"
+          returnKeyType={others.length > 0 ? "next" : "done"}
+          submitBehavior={others.length > 0 ? "submit" : "blurAndSubmit"}
           onSubmitEditing={() => countRef.current?.focus()}
           testID="currency-abbreviation-input"
         />
@@ -503,7 +503,7 @@ const CurrencyForm = ({
           <ThemedText variant="caption">{ratePreview}</ThemedText>
         ) : null}
 
-        <InlineError message={validationMessage ?? actionError} />
+        <InlineError message={actionError ?? validationMessage} />
 
         {editing !== null && !editing.is_primary ? (
           <Button

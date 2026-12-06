@@ -162,8 +162,9 @@ export const planCurrencyWrite = (
       if (Number.isInteger(quotient)) {
         targetUnitValue = quotient;
       } else {
-        factor = count / gcd(reference.unit_value, count);
-        targetUnitValue = (reference.unit_value * factor) / count;
+        const divisor = gcd(reference.unit_value, count);
+        factor = count / divisor;
+        targetUnitValue = reference.unit_value / divisor;
       }
     }
   }
@@ -185,6 +186,16 @@ export const planCurrencyWrite = (
   ];
   const values = resulting.map((entry) => entry.unit_value);
 
+  // Checked first: past the safe-integer range the whole-multiple and
+  // duplicate checks below would compare rounded values.
+  if (
+    values.some(
+      (value) => !Number.isSafeInteger(value) || value > MAX_UNIT_VALUE,
+    )
+  ) {
+    return { ok: false, error: { code: "ratio_too_large" } };
+  }
+
   if (new Set(values).size !== values.length) {
     return { ok: false, error: { code: "duplicate_value" } };
   }
@@ -200,10 +211,7 @@ export const planCurrencyWrite = (
     };
   }
 
-  if (
-    Math.max(...values) / smallest > MAX_UNIT_RATIO ||
-    values.some((value) => value > MAX_UNIT_VALUE)
-  ) {
+  if (Math.max(...values) / smallest > MAX_UNIT_RATIO) {
     return { ok: false, error: { code: "ratio_too_large" } };
   }
 

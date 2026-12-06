@@ -92,12 +92,10 @@ const CurrencySettings = () => {
           <DisclosureCard>
             <ListRow
               title="Primary coin"
-              trailing={
-                primary !== undefined ? (
-                  <ThemedText variant="subhead">
-                    {primary.name} {primary.abbreviation}
-                  </ThemedText>
-                ) : undefined
+              subtitle={
+                primary !== undefined
+                  ? `${primary.name} ${primary.abbreviation}`
+                  : undefined
               }
               showChevron
               accessibilityLabel={
