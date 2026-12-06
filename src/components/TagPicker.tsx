@@ -1,5 +1,6 @@
 import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { Tag } from "@/db/schema";
+import { testIDSlug } from "@/utils/text";
 
 interface TagPickerProps {
   tags: readonly Tag[];
@@ -42,7 +43,7 @@ const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
             onPress={() => onToggle(tag.tag_id)}
             selected={selected || childSelected}
             filled={selected}
-            testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
+            testID={`item-tag-${testIDSlug(tag.name)}`}
           />
         );
       })}

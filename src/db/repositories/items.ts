@@ -24,7 +24,6 @@ import {
   findActiveContainerInTx,
   requireActiveCharacterInTx,
   requireDestinationContainerInTx,
-  trimmedOrNull,
 } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 import {
@@ -36,6 +35,7 @@ import {
   formatBaseInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
+import { trimmedOrNull } from "@/utils/text";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 export type ItemDetails = Pick<
@@ -284,12 +284,7 @@ export const updateItemDetails = async (
   db.transaction((tx) => {
     const item = requireActiveItemInTx(tx, itemId);
 
-    const trimmedDescription =
-      details.description === null ? null : details.description.trim();
-    const description =
-      trimmedDescription !== null && trimmedDescription.length === 0
-        ? null
-        : trimmedDescription;
+    const description = trimmedOrNull(details.description);
 
     tx.update(itemsTable)
       .set({ ...details, description })

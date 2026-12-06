@@ -4,6 +4,8 @@
  * a transaction; nothing here touches the database.
  */
 
+import { gcd } from "@/utils/numbers";
+
 export const MAX_CURRENCIES = 6;
 export const MAX_ABBREVIATION_LENGTH = 3;
 
@@ -14,7 +16,7 @@ const MAX_UNIT_VALUE = 1e12;
 
 export type RateDirection = "each" | "per";
 
-export interface CurrencyRateInput {
+interface CurrencyRateInput {
   /** `each`: 1 target = count reference. `per`: count target = 1 reference. */
   direction: RateDirection;
   count: number;
@@ -28,7 +30,7 @@ export interface CurrencyFormInput {
   isPrimary: boolean;
 }
 
-export interface DefinitionRow {
+interface DefinitionRow {
   currency_id: number;
   name: string;
   abbreviation: string;
@@ -71,15 +73,6 @@ export interface CurrencyDeletionPlan {
   /** currency_id -> coins added to each remaining coin. */
   convertedPurse: ReadonlyMap<number, number>;
 }
-
-const gcd = (a: number, b: number): number => {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    [x, y] = [y, x % y];
-  }
-  return x;
-};
 
 const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
   definitions: readonly T[],

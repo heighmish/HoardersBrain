@@ -10,6 +10,16 @@ export type NonNegativeNumber = number & {
 
 export const ZERO = 0 as NonNegativeNumber;
 
+/** Greatest common divisor, ignoring sign. */
+export const gcd = (a: number, b: number): number => {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    [x, y] = [y, x % y];
+  }
+  return x;
+};
+
 /** Strict parse: whole number >= 1, or null when blank or invalid. */
 export const parsePositiveInt = (raw: string): PositiveInt | null => {
   const trimmed = raw.trim();

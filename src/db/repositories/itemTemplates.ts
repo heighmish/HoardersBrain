@@ -8,13 +8,13 @@ import {
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
+import { trimmedOrNull } from "@/utils/text";
 import { eq, sql } from "drizzle-orm";
 import { insertLedgerEntryInTransaction } from "./ledger";
 import { loadActiveTagsInTx, setItemTagsInTransaction } from "./tags";
 import {
   requireActiveCharacterInTx,
   requireDestinationContainerInTx,
-  trimmedOrNull,
 } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 

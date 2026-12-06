@@ -47,7 +47,7 @@ export const formatLedgerTime = (date: Date): string =>
     minute: "2-digit",
   });
 
-export interface LedgerDayGroup<T> {
+interface LedgerDayGroup<T> {
   dayKey: string;
   title: string;
   entries: T[];

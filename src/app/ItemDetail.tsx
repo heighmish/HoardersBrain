@@ -58,10 +58,10 @@ import {
   findItemTemplateByName,
   getTemplateMatchStatus,
 } from "@/utils/itemTemplates";
-import { returnToInventory } from "@/utils/navigation";
+import { openTemplateEditor, returnToInventory } from "@/utils/navigation";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -508,13 +508,7 @@ const ItemDetailFields = ({
                 <BadgeChip
                   label="In library"
                   onPress={() =>
-                    router.push({
-                      pathname: "/CreateItemForm",
-                      params: {
-                        mode: "template",
-                        templateId: String(matchingTemplate.template_id),
-                      },
-                    })
+                    openTemplateEditor(matchingTemplate.template_id)
                   }
                   filled={false}
                   color={theme.colors.borderControl}

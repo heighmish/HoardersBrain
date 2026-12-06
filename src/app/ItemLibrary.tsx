@@ -11,6 +11,7 @@ import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates } from "@/utils/itemTemplates";
+import { openTemplateEditor } from "@/utils/navigation";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ReactNode, useState } from "react";
@@ -64,15 +65,7 @@ const ItemLibrary = () => {
                 <LibraryTemplateRow
                   template={template}
                   testID={`library-template-row-${template.template_id}`}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/CreateItemForm",
-                      params: {
-                        mode: "template",
-                        templateId: String(template.template_id),
-                      },
-                    })
-                  }
+                  onPress={() => openTemplateEditor(template.template_id)}
                   trailing={
                     <AntDesign
                       name="right"
@@ -98,12 +91,7 @@ const ItemLibrary = () => {
             title="New"
             size="sm"
             testID="new-template-button"
-            onPress={() =>
-              router.push({
-                pathname: "/CreateItemForm",
-                params: { mode: "template" },
-              })
-            }
+            onPress={() => openTemplateEditor()}
           />
         }
       />

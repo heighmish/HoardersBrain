@@ -24,9 +24,10 @@ import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates } from "@/utils/itemTemplates";
-import { dismissToInventory } from "@/utils/navigation";
+import { dismissToInventory, openItemForm } from "@/utils/navigation";
 import { parsePositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
+import { formatCount } from "@/utils/text";
 import { router, useLocalSearchParams } from "expo-router";
 import { Fragment, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -120,24 +121,17 @@ const AddFromLibraryBody = ({
   );
   const showCreateRow = trimmedQuery.length > 0 && !hasExactMatch;
   const filteredTemplates = filterItemTemplates(templates.data, query);
-  const storageParam = containerId !== null ? String(containerId) : undefined;
 
   const openCustom = () =>
-    router.push({
-      pathname: "/CreateItemForm",
-      params: {
-        storageId: storageParam,
-        initialName: trimmedQuery.length > 0 ? trimmedQuery : undefined,
-      },
+    openItemForm({
+      storageId: containerId ?? undefined,
+      initialName: trimmedQuery.length > 0 ? trimmedQuery : undefined,
     });
 
   const openTemplate = (template: ItemTemplate) =>
-    router.push({
-      pathname: "/CreateItemForm",
-      params: {
-        templateId: String(template.template_id),
-        storageId: storageParam,
-      },
+    openItemForm({
+      templateId: template.template_id,
+      storageId: containerId ?? undefined,
     });
 
   const handleConfirmAdd = () => {
@@ -266,9 +260,7 @@ const AddFromLibraryBody = ({
           <FormFooter>
             {totalStaged > 0 ? (
               <Button
-                title={
-                  totalStaged === 1 ? "Add 1 item" : `Add ${totalStaged} items`
-                }
+                title={`Add ${formatCount(totalStaged, "item")}`}
                 testID="library-add-confirm-button"
                 loading={busy}
                 disabled={busy || containerId === null}

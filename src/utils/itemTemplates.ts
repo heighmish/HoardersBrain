@@ -1,6 +1,9 @@
 import type { Rarity } from "@/constants/databaseTypes";
 import type { ItemTemplate, Tag } from "@/db/schema";
 import type { CoinDenomination } from "@/utils/currency";
+import { trimmedOrNull } from "@/utils/text";
+
+const normalizeName = (name: string): string => name.trim().toLowerCase();
 
 /** Trims names, drops blanks and dedupes case-insensitively (first wins). */
 export const normalizeTemplateTagNames = (
@@ -9,7 +12,7 @@ export const normalizeTemplateTagNames = (
   const seen = new Set<string>();
   return names.flatMap((name) => {
     const trimmed = name.trim();
-    const key = trimmed.toLowerCase();
+    const key = normalizeName(name);
     if (!trimmed || seen.has(key)) return [];
     seen.add(key);
     return [trimmed];
@@ -23,12 +26,12 @@ export const resolveTemplateTagIds = (
   const idByLowerName = new Map<string, number>();
   // Character-scoped tags overwrite global tags of the same name.
   for (const tag of availableTags) {
-    const key = tag.name.trim().toLowerCase();
+    const key = normalizeName(tag.name);
     if (!idByLowerName.has(key) || tag.character_id !== null)
       idByLowerName.set(key, tag.tag_id);
   }
   const ids = defaultTags.flatMap((name) => {
-    const tagId = idByLowerName.get(name.trim().toLowerCase());
+    const tagId = idByLowerName.get(normalizeName(name));
     return tagId === undefined ? [] : [tagId];
   });
   return [...new Set(ids)];
@@ -39,7 +42,7 @@ export const filterItemTemplates = (
   templates: readonly ItemTemplate[],
   query: string,
 ): ItemTemplate[] => {
-  const needle = query.trim().toLowerCase();
+  const needle = normalizeName(query);
   if (needle.length === 0) return [...templates];
   return templates.filter(
     (template) =>
@@ -50,17 +53,10 @@ export const filterItemTemplates = (
   );
 };
 
-const normalizeName = (name: string): string => name.trim().toLowerCase();
-
 const normalizedTagSet = (names: readonly string[]): string[] =>
-  [
-    ...new Set(
-      names.flatMap((name) => {
-        const normalized = normalizeName(name);
-        return normalized.length === 0 ? [] : [normalized];
-      }),
-    ),
-  ].sort();
+  normalizeTemplateTagNames(names)
+    .map((name) => name.toLowerCase())
+    .sort();
 
 const tagSetsEqual = (left: readonly string[], right: readonly string[]) => {
   const leftTags = normalizedTagSet(left);
@@ -97,9 +93,9 @@ export const preserveUnavailableTemplateTags = (
   );
 };
 
-export type TemplateMatchStatus = "none" | "synced" | "modified";
+type TemplateMatchStatus = "none" | "synced" | "modified";
 
-export interface TemplateDraft {
+interface TemplateDraft {
   description: string | null;
   weight: number;
   rarity: Rarity;
@@ -132,8 +128,7 @@ export const getTemplateMatchStatus = (
         );
 
   const descriptionMatches =
-    (template.description?.trim() || null) ===
-    (draft.description?.trim() || null);
+    trimmedOrNull(template.description) === trimmedOrNull(draft.description);
   const weightMatches =
     options?.compareWeight === false || template.weight === draft.weight;
   const rarityMatches = template.rarity === draft.rarity;

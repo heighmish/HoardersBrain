@@ -53,7 +53,11 @@ import {
   getTemplateMatchStatus,
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
-import { dismissToInventory, returnToInventory } from "@/utils/navigation";
+import {
+  dismissToInventory,
+  goBackOr,
+  returnToInventory,
+} from "@/utils/navigation";
 import {
   parseClampedPositiveInt,
   parseNonNegative,
@@ -128,14 +132,6 @@ const createInitialDraft = (
   };
 };
 
-const leaveTemplateForm = () => {
-  if (router.canGoBack()) {
-    router.back();
-    return;
-  }
-  router.replace("/ItemLibrary");
-};
-
 const CreateItemForm = () => {
   const { colors } = useTheme();
   const character = useSelectedCharacter();
@@ -202,7 +198,7 @@ const TemplateLoader = ({
         status={template.status}
         errorMessage="Failed to load template"
         missingMessage="Template not found"
-        onBack={isTemplate ? leaveTemplateForm : returnToInventory}
+        onBack={isTemplate ? () => goBackOr("/ItemLibrary") : returnToInventory}
         actionTestID={isTemplate ? undefined : "template-not-found-back"}
       />
     );
@@ -375,7 +371,7 @@ const ItemFormFields = ({
     Keyboard.dismiss();
     void action.run(async () => {
       await deleteItemTemplate(db, initialTemplate.template_id);
-      leaveTemplateForm();
+      goBackOr("/ItemLibrary");
     }, "Failed to delete template.");
   };
 
@@ -409,7 +405,7 @@ const ItemFormFields = ({
             availableTagNames: allTags.map((tag) => tag.name),
           },
         );
-        leaveTemplateForm();
+        goBackOr("/ItemLibrary");
       }, "Failed to save template.");
       return;
     }

@@ -3,6 +3,7 @@ import { Ledger, ledgerTable } from "@/db/schema";
 import { useTableChanges } from "@/hooks/useWatchedQuery";
 import { and, asc, desc, eq, or, SQL, sql } from "drizzle-orm";
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { toError } from "@/utils/errors";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -48,9 +49,6 @@ const ledgerReducer = (
       return { ...state, isLoadingMore: false, error: action.error };
   }
 };
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 const requireSql = (condition: SQL | undefined): SQL => {
   if (condition === undefined) {

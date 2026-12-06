@@ -4,7 +4,7 @@ import { amountToBase, CurrencySystem, itemStackBase } from "@/utils/currency";
 import { toNonNegative } from "@/utils/numbers";
 
 export type InventorySortKey = InventoryColumnKey;
-export type SortDirection = "asc" | "desc";
+type SortDirection = "asc" | "desc";
 
 export interface InventorySortState {
   key: InventorySortKey;

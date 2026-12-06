@@ -5,6 +5,7 @@ import {
 import type { AppDatabase, DatabaseTableName } from "@/db/DatabaseProvider";
 import type { DependencyList } from "react";
 import { useEffect, useReducer, useRef } from "react";
+import { toError } from "@/utils/errors";
 
 export interface WatchedQueryResult<T> {
   data: T;
@@ -12,7 +13,7 @@ export interface WatchedQueryResult<T> {
   updatedAt: Date | undefined;
 }
 
-export interface WatchedQueryOptions<T> {
+interface WatchedQueryOptions<T> {
   /** Tables whose changes re-run `queryFn`. */
   tables: readonly DatabaseTableName[];
   queryFn: (db: AppDatabase) => Promise<T>;
@@ -66,9 +67,6 @@ const watchedQueryReducer = <T>(
       };
   }
 };
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 // Assigns a stable, GC-safe identity token to each object/function so `deps`
 // can be compared with React's `Object.is` semantics in a single effect dep

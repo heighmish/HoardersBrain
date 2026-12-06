@@ -2,7 +2,7 @@ import type { Item, Tag } from "@/db/schema";
 
 export type TagFilterToken = "usable" | number;
 
-export interface InventoryFilterCriteria {
+interface InventoryFilterCriteria {
   query: string;
   tagFilters: readonly TagFilterToken[];
 }

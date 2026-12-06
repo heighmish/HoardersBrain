@@ -9,11 +9,13 @@ import {
   deductFromPurse,
   formatBaseInDenomination,
   formatCoinAmount,
+  hasDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber } from "@/utils/numbers";
+import { trimmedOrNull } from "@/utils/text";
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { loadWalletInTx, writePurseInTx } from "./currencies";
-import { requireActiveCharacterInTx, trimmedOrNull } from "./txHelpers";
+import { requireActiveCharacterInTx } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
 export type { RepositoryTransaction } from "./txHelpers";
@@ -112,10 +114,7 @@ const applyCurrencyTransaction = async (
     const wallet = loadWalletInTx(tx, characterId);
     const { system, purse } = wallet;
     const key = input.denomination.toLowerCase();
-    const known = system.definitions.some(
-      (definition) => definition.abbreviation.toLowerCase() === key,
-    );
-    if (!known || input.amount <= 0) {
+    if (!hasDenomination(system, input.denomination) || input.amount <= 0) {
       return;
     }
     const deltaBase = amountToBase(system, input.amount, input.denomination);

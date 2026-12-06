@@ -130,7 +130,7 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
   ],
 };
 
-export type SampleDataResult = {
+type SampleDataResult = {
   id: number;
   name: string;
   status: "created" | "reloaded";

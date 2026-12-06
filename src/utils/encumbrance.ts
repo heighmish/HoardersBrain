@@ -40,13 +40,13 @@ export const calculateEncumbranceFillRatio = (
   maxEncumbrance: number,
 ): number => Math.min(1, rawEncumbranceRatio(carrying, maxEncumbrance));
 
-export interface EncumbranceItemLike {
+interface EncumbranceItemLike {
   storage_location_id: number;
   weight: number;
   quantity: number;
 }
 
-export interface EncumbranceContainerLike {
+interface EncumbranceContainerLike {
   storage_location_id: number;
   weight: number;
   carrying: boolean;

@@ -1,5 +1,5 @@
 import ThemedText from "@/components/Basic/ThemedText";
-import { getRarityColor } from "@/constants/rarity";
+import { getRarityToken } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
 import type { ItemTemplate } from "@/db/schema";
 import { useTheme } from "@/stores/ThemeContext";
@@ -64,10 +64,10 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
             style={[
               styles.rarityBar,
               {
-                backgroundColor: getRarityColor(
+                backgroundColor: getRarityToken(
                   template.rarity,
                   theme.resolvedMode,
-                ),
+                ).color,
               },
             ]}
           />

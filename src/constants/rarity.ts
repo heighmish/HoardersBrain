@@ -1,12 +1,12 @@
 import { Rarity } from "@/constants/databaseTypes";
 import { ResolvedThemeMode } from "@/constants/theme";
 
-export type RarityToken = {
+type RarityToken = {
   color: string;
   textColor: string;
 };
 
-export const rarityTokensByMode: Record<
+const rarityTokensByMode: Record<
   ResolvedThemeMode,
   Record<Rarity, RarityToken>
 > = {
@@ -30,8 +30,3 @@ export const getRarityToken = (
   rarity: Rarity,
   mode: ResolvedThemeMode,
 ): RarityToken => rarityTokensByMode[mode][rarity];
-
-export const getRarityColor = (
-  rarity: Rarity,
-  mode: ResolvedThemeMode,
-): string => rarityTokensByMode[mode][rarity].color;

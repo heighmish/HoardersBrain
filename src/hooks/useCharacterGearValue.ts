@@ -4,7 +4,7 @@ import { useWatchedQuery } from "@/hooks/useWatchedQuery";
 import type { CurrencySystem } from "@/utils/currency";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 
-export interface CharacterGearValueResult {
+interface CharacterGearValueResult {
   gearBase: number;
   isReady: boolean;
   error: Error | undefined;

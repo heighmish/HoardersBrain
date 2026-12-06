@@ -7,6 +7,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { openAddItemFlow } from "@/utils/navigation";
+import { formatCount } from "@/utils/text";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -91,7 +92,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   if (prefs.showValue && valueLabel !== null) {
     metaParts.push(valueLabel);
   }
-  metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
+  metaParts.push(formatCount(itemCount, "item"));
 
   const isStandaloneCard = isCollapsed || itemCount === 0;
 
@@ -202,7 +203,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   const { prefs } = useInventoryDisplay();
   const isStandaloneCard = itemCount === 0;
 
-  const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
+  const countLabel = formatCount(itemCount, "item");
   const metaParts: string[] = [];
   if (prefs.showValue && valueLabel !== null) {
     metaParts.push(valueLabel);
@@ -301,11 +302,7 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
         {nextPageCount > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              nextPageCount === 1
-                ? "Show 1 more item"
-                : `Show ${nextPageCount} more items`
-            }
+            accessibilityLabel={`Show ${formatCount(nextPageCount, "more item", "more items")}`}
             onPress={onShowMore}
             style={({ pressed }) => [
               styles.footerButton,

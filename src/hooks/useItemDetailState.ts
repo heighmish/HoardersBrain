@@ -6,6 +6,7 @@ import {
   parseNonNegative,
   parseOptionalNonNegative,
 } from "@/utils/numbers";
+import { trimmedOrNull } from "@/utils/text";
 import { useState } from "react";
 
 export type ExpandedSection =
@@ -88,12 +89,8 @@ export const useItemDetailState = (
   const parsedWeight = parseNonNegative(weightText);
   const parsedDraftValue = parseOptionalNonNegative(valueText);
 
-  const normalizedDescription =
-    description.trim().length === 0 ? null : description.trim();
-  const normalizedItemDescription =
-    item.description !== null && item.description.trim().length > 0
-      ? item.description.trim()
-      : null;
+  const normalizedDescription = trimmedOrNull(description);
+  const normalizedItemDescription = trimmedOrNull(item.description);
   const initialVisibleTagIds = initialTagIds
     .filter((id) => activeTagIds.has(id))
     .sort((a, b) => a - b);
