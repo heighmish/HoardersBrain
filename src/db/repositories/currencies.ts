@@ -265,6 +265,37 @@ export const addCurrency = async (
     return created.currency_id;
   });
 
+export const setPrimaryCurrency = async (
+  db: AppDatabase,
+  characterId: number,
+  currencyId: number,
+): Promise<void> => {
+  await db.transaction((tx) => {
+    requireActiveCharacterInTx(tx, characterId);
+    const definitions = loadActiveDefinitionsInTx(tx, characterId);
+    const target = definitions.find(
+      (definition) => definition.currency_id === currencyId,
+    );
+    if (target === undefined) {
+      throw new CurrencyValidationErrorException({ code: "not_found" });
+    }
+    if (target.is_primary) {
+      return;
+    }
+
+    clearPrimaryInTx(tx, characterId);
+    tx.update(currencyDefinitionsTable)
+      .set({ is_primary: true })
+      .where(
+        and(
+          eq(currencyDefinitionsTable.character_id, characterId),
+          eq(currencyDefinitionsTable.currency_id, currencyId),
+        ),
+      )
+      .run();
+  });
+};
+
 export const updateCurrency = async (
   db: AppDatabase,
   characterId: number,

@@ -11,7 +11,6 @@ export interface CurrencyFormState {
   countText: string;
   direction: RateDirection;
   referenceCurrencyId: number | null;
-  isPrimary: boolean;
 }
 
 export type CurrencyFormAction =
@@ -19,8 +18,7 @@ export type CurrencyFormAction =
   | { type: "SET_ABBREVIATION"; value: string }
   | { type: "SET_COUNT"; value: string }
   | { type: "TOGGLE_DIRECTION" }
-  | { type: "SET_REFERENCE"; value: number }
-  | { type: "SET_PRIMARY"; value: boolean };
+  | { type: "SET_REFERENCE"; value: number };
 
 export interface CurrencyFormInitial {
   definitions: readonly CurrencyDefinition[];
@@ -39,7 +37,6 @@ export const createCurrencyFormState = ({
       countText: rate === null ? "" : String(rate.count),
       direction: rate?.direction ?? "each",
       referenceCurrencyId: rate?.referenceCurrencyId ?? null,
-      isPrimary: editing.is_primary,
     };
   }
 
@@ -51,7 +48,6 @@ export const createCurrencyFormState = ({
     countText: "",
     direction: "each",
     referenceCurrencyId: smallest?.currency_id ?? null,
-    isPrimary: false,
   };
 };
 
@@ -73,8 +69,6 @@ const currencyFormReducer = (
       };
     case "SET_REFERENCE":
       return { ...state, referenceCurrencyId: action.value };
-    case "SET_PRIMARY":
-      return { ...state, isPrimary: action.value };
     default:
       return state;
   }

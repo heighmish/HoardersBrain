@@ -1,12 +1,9 @@
+import AppHeader from "@/components/Basic/AppHeader";
 import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import {
-  DisclosureCard,
-  SectionLabel,
-  SwitchRow,
-} from "@/components/Basic/DisclosureSection";
+import { SectionLabel } from "@/components/Basic/DisclosureSection";
+import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
 import Input, { InputRef } from "@/components/Basic/Input";
-import SheetContainer from "@/components/Basic/SheetContainer";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -40,6 +37,7 @@ import { AntDesign } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 const errorMessage = (error: CurrencyValidationError): string => {
   switch (error.code) {
@@ -123,53 +121,55 @@ const FixedValue = ({ value }: { value: string }) => {
   );
 };
 
-const CurrencyFormSheet = () => {
+const CurrencyFormPage = () => {
+  const theme = useTheme();
   const { currencyId } = useLocalSearchParams<{ currencyId?: string }>();
   const parsedId = parseIdParam(currencyId);
   const character = useSelectedCharacter();
   const currencies = useCharacterCurrencies(character.id);
+  const title = currencyId === undefined ? "New currency" : "Edit currency";
 
   if (currencyId !== undefined && parsedId === null) {
-    return null;
+    return (
+      <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+        <AppHeader title={title} />
+      </View>
+    );
   }
 
   if (currencies.error !== undefined) {
     return (
-      <SheetContainer
-        title="Currency"
-        onClose={() => router.dismiss()}
-        testID="currency-form-sheet"
-      >
-        <ThemedText variant="body">
-          Failed to load currency information
-        </ThemedText>
-      </SheetContainer>
+      <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+        <AppHeader title={title} />
+        <View style={styles.content}>
+          <ThemedText variant="body">
+            Failed to load currency information
+          </ThemedText>
+        </View>
+      </View>
     );
   }
 
-  if (!currencies.isReady) {
-    return null;
-  }
-
   const editing =
-    parsedId === null
-      ? null
-      : (currencies.definitions.find(
+    currencies.isReady && parsedId !== null
+      ? (currencies.definitions.find(
           (definition) => definition.currency_id === parsedId,
-        ) ?? null);
-
-  if (parsedId !== null && editing === null) {
-    return null;
-  }
+        ) ?? null)
+      : null;
 
   return (
-    <CurrencyForm
-      key={`${character.id}-${parsedId ?? "new"}`}
-      characterId={character.id}
-      definitions={currencies.definitions}
-      purse={currencies.purse}
-      editing={editing}
-    />
+    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+      <AppHeader title={title} />
+      {currencies.isReady && (parsedId === null || editing !== null) ? (
+        <CurrencyForm
+          key={`${character.id}-${parsedId ?? "new"}`}
+          characterId={character.id}
+          definitions={currencies.definitions}
+          purse={currencies.purse}
+          editing={editing}
+        />
+      ) : null}
+    </View>
   );
 };
 
@@ -216,7 +216,7 @@ const CurrencyForm = ({
       count,
       referenceCurrencyId: state.referenceCurrencyId,
     },
-    isPrimary: state.isPrimary,
+    isPrimary: editing?.is_primary ?? false,
   };
   const planResult = planCurrencyWrite(
     definitions,
@@ -241,7 +241,7 @@ const CurrencyForm = ({
 
   const primary = definitions.find((definition) => definition.is_primary);
   let ratePreview: string | null = null;
-  if (planResult.ok && !state.isPrimary && primary !== undefined) {
+  if (planResult.ok && !input.isPrimary && primary !== undefined) {
     const plannedPrimary =
       planResult.plan.factor > 1
         ? (planResult.plan.unitValues.get(primary.currency_id) ??
@@ -373,151 +373,153 @@ const CurrencyForm = ({
   };
 
   return (
-    <SheetContainer
-      title={editing === null ? "New currency" : "Edit currency"}
-      onClose={() => router.dismiss()}
-      testID="currency-form-sheet"
-    >
-      <Input
-        variant="inset"
-        placeholder="Name"
-        value={state.name}
-        onChangeText={(value) => update({ type: "SET_NAME", value })}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => abbreviationRef.current?.focus()}
-        testID="currency-name-input"
-      />
-      <Input
-        ref={abbreviationRef}
-        variant="inset"
-        placeholder="Abbreviation"
-        value={state.abbreviation}
-        onChangeText={(value) => update({ type: "SET_ABBREVIATION", value })}
-        maxLength={MAX_ABBREVIATION_LENGTH}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => countRef.current?.focus()}
-        testID="currency-abbreviation-input"
-      />
+    <View style={styles.flex}>
+      <KeyboardAwareScrollView
+        style={styles.flex}
+        bottomOffset={FORM_FOOTER_OFFSET}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
+        <Input
+          placeholder="Name"
+          value={state.name}
+          onChangeText={(value) => update({ type: "SET_NAME", value })}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => abbreviationRef.current?.focus()}
+          testID="currency-name-input"
+        />
+        <Input
+          ref={abbreviationRef}
+          placeholder="Abbreviation"
+          value={state.abbreviation}
+          onChangeText={(value) => update({ type: "SET_ABBREVIATION", value })}
+          maxLength={MAX_ABBREVIATION_LENGTH}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => countRef.current?.focus()}
+          testID="currency-abbreviation-input"
+        />
 
-      {others.length > 0 ? (
-        <View style={styles.section}>
-          <SectionLabel label="Value" />
-          <View style={styles.rateRow}>
-            {state.direction === "each" ? (
-              <>
-                <FixedValue value="1" />
-                <ThemedText
-                  variant="body"
-                  numberOfLines={1}
-                  style={styles.rateAbbreviation}
-                >
-                  {abbreviationLabel}
-                </ThemedText>
-                <ThemedText variant="body">=</ThemedText>
-                <Input
-                  ref={countRef}
-                  variant="inset"
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  onSubmitEditing={Keyboard.dismiss}
-                  value={state.countText}
-                  onChangeText={(value) => update({ type: "SET_COUNT", value })}
-                  accessibilityLabel="Rate count"
-                  style={styles.countInput}
-                  testID="currency-count-input"
+        {others.length > 0 ? (
+          <View style={styles.section}>
+            <SectionLabel label="Value" />
+            <View style={styles.rateRow}>
+              {state.direction === "each" ? (
+                <>
+                  <FixedValue value="1" />
+                  <ThemedText
+                    variant="body"
+                    numberOfLines={1}
+                    style={styles.rateAbbreviation}
+                  >
+                    {abbreviationLabel}
+                  </ThemedText>
+                  <ThemedText variant="body">=</ThemedText>
+                  <Input
+                    ref={countRef}
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                    onSubmitEditing={Keyboard.dismiss}
+                    value={state.countText}
+                    onChangeText={(value) =>
+                      update({ type: "SET_COUNT", value })
+                    }
+                    accessibilityLabel="Rate count"
+                    style={styles.countInput}
+                    testID="currency-count-input"
+                  />
+                </>
+              ) : (
+                <>
+                  <Input
+                    ref={countRef}
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                    onSubmitEditing={Keyboard.dismiss}
+                    value={state.countText}
+                    onChangeText={(value) =>
+                      update({ type: "SET_COUNT", value })
+                    }
+                    accessibilityLabel="Rate count"
+                    style={styles.countInput}
+                    testID="currency-count-input"
+                  />
+                  <ThemedText
+                    variant="body"
+                    numberOfLines={1}
+                    style={styles.rateAbbreviation}
+                  >
+                    {abbreviationLabel}
+                  </ThemedText>
+                  <ThemedText variant="body">=</ThemedText>
+                  <FixedValue value="1" />
+                </>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Swap direction"
+                onPress={() => update({ type: "TOGGLE_DIRECTION" })}
+                style={({ pressed }) => [
+                  styles.swapButton,
+                  pressed && { opacity: theme.opacity.pressed },
+                ]}
+                testID="currency-direction-swap"
+              >
+                <AntDesign
+                  name="swap"
+                  size={theme.layout.icon.md}
+                  color={theme.colors.accent}
                 />
-              </>
-            ) : (
-              <>
-                <Input
-                  ref={countRef}
-                  variant="inset"
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  onSubmitEditing={Keyboard.dismiss}
-                  value={state.countText}
-                  onChangeText={(value) => update({ type: "SET_COUNT", value })}
-                  accessibilityLabel="Rate count"
-                  style={styles.countInput}
-                  testID="currency-count-input"
+              </Pressable>
+            </View>
+
+            <ChipGroup accessibilityRole="radiogroup">
+              {others.map((definition) => (
+                <BadgeChip
+                  key={definition.currency_id}
+                  label={definition.abbreviation}
+                  selected={
+                    state.referenceCurrencyId === definition.currency_id
+                  }
+                  accessibilityRole="radio"
+                  onPress={() =>
+                    update({
+                      type: "SET_REFERENCE",
+                      value: definition.currency_id,
+                    })
+                  }
+                  testID={`currency-reference-${definition.abbreviation}`}
                 />
-                <ThemedText
-                  variant="body"
-                  numberOfLines={1}
-                  style={styles.rateAbbreviation}
-                >
-                  {abbreviationLabel}
-                </ThemedText>
-                <ThemedText variant="body">=</ThemedText>
-                <FixedValue value="1" />
-              </>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Swap direction"
-              onPress={() => update({ type: "TOGGLE_DIRECTION" })}
-              style={({ pressed }) => [
-                styles.swapButton,
-                pressed && { opacity: theme.opacity.pressed },
-              ]}
-              testID="currency-direction-swap"
-            >
-              <AntDesign
-                name="swap"
-                size={theme.layout.icon.md}
-                color={theme.colors.accent}
-              />
-            </Pressable>
+              ))}
+            </ChipGroup>
           </View>
-
-          <ChipGroup accessibilityRole="radiogroup">
-            {others.map((definition) => (
-              <BadgeChip
-                key={definition.currency_id}
-                label={definition.abbreviation}
-                selected={state.referenceCurrencyId === definition.currency_id}
-                accessibilityRole="radio"
-                onPress={() =>
-                  update({
-                    type: "SET_REFERENCE",
-                    value: definition.currency_id,
-                  })
-                }
-                testID={`currency-reference-${definition.abbreviation}`}
-              />
-            ))}
-          </ChipGroup>
-        </View>
-      ) : null}
-
-      {ratePreview !== null ? (
-        <ThemedText variant="caption">{ratePreview}</ThemedText>
-      ) : null}
-
-      <InlineError message={validationMessage ?? actionError} />
-
-      <View style={styles.section}>
-        <DisclosureCard background="background">
-          <SwitchRow
-            label="Primary"
-            value={state.isPrimary}
-            onValueChange={(value) => update({ type: "SET_PRIMARY", value })}
-            switchTestID="currency-primary-switch"
-            disabled={editing?.is_primary === true}
-          />
-        </DisclosureCard>
-        {editing?.is_primary === true ? (
-          <ThemedText variant="caption">
-            To change the primary, turn it on for another coin.
-          </ThemedText>
         ) : null}
-      </View>
 
-      <View style={styles.footer}>
+        {ratePreview !== null ? (
+          <ThemedText variant="caption">{ratePreview}</ThemedText>
+        ) : null}
+
+        <InlineError message={validationMessage ?? actionError} />
+
+        {editing !== null && !editing.is_primary ? (
+          <Button
+            title="Delete Currency"
+            variant="destructiveOutline"
+            onPress={confirmDelete}
+            disabled={
+              submitting !== null || !items.isReady || items.error !== undefined
+            }
+            loading={submitting === "delete"}
+            testID="currency-delete-button"
+            fullWidth
+          />
+        ) : null}
+      </KeyboardAwareScrollView>
+      <FormFooter>
         <Button
           title={editing === null ? "Add Currency" : "Save"}
           onPress={save}
@@ -526,27 +528,19 @@ const CurrencyForm = ({
           testID="currency-save-button"
           fullWidth
         />
-        {editing !== null && !editing.is_primary ? (
-          <Button
-            title="Delete Currency"
-            variant="destructiveOutline"
-            onPress={confirmDelete}
-            disabled={
-              submitting !== null ||
-              !items.isReady ||
-              items.error !== undefined
-            }
-            loading={submitting === "delete"}
-            testID="currency-delete-button"
-            fullWidth
-          />
-        ) : null}
-      </View>
-    </SheetContainer>
+      </FormFooter>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+  },
   section: {
     gap: spacing.sm,
   },
@@ -583,9 +577,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  footer: {
-    gap: spacing.sm,
-  },
 });
 
-export default CurrencyFormSheet;
+export default CurrencyFormPage;

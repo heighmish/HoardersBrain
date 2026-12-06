@@ -77,6 +77,7 @@ const CurrencySettings = () => {
   }
 
   const definitions = currencies.definitions;
+  const primary = definitions.find((definition) => definition.is_primary);
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
@@ -87,6 +88,29 @@ const CurrencySettings = () => {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
+        <View style={styles.section}>
+          <DisclosureCard>
+            <ListRow
+              title="Primary coin"
+              trailing={
+                primary !== undefined ? (
+                  <ThemedText variant="subhead">
+                    {primary.name} {primary.abbreviation}
+                  </ThemedText>
+                ) : undefined
+              }
+              showChevron
+              accessibilityLabel={
+                primary !== undefined
+                  ? `Primary coin, ${primary.name} ${primary.abbreviation}`
+                  : "Primary coin"
+              }
+              onPress={() => router.push("/PrimaryCurrency")}
+              testID="currency-primary-row"
+            />
+          </DisclosureCard>
+        </View>
+
         <View style={styles.section}>
           <SectionLabel
             label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}
@@ -119,7 +143,7 @@ const CurrencySettings = () => {
                       .join(", ")}
                     onPress={() =>
                       router.push({
-                        pathname: "/CurrencyFormSheet",
+                        pathname: "/CurrencyForm",
                         params: {
                           currencyId: String(definition.currency_id),
                         },
@@ -133,7 +157,7 @@ const CurrencySettings = () => {
           </DisclosureCard>
           <Button
             title="Add Currency"
-            onPress={() => router.push("/CurrencyFormSheet")}
+            onPress={() => router.push("/CurrencyForm")}
             disabled={definitions.length >= MAX_CURRENCIES}
             testID="currency-add-button"
             fullWidth

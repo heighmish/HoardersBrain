@@ -17,6 +17,7 @@ interface ListRowProps {
   destructive?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
+  accessibilityRole?: "button" | "radio";
   testID?: string;
 }
 
@@ -35,6 +36,7 @@ const ListRow = ({
   destructive = false,
   onPress,
   accessibilityLabel,
+  accessibilityRole = "button",
   testID,
 }: ListRowProps) => {
   const theme = useTheme();
@@ -104,7 +106,7 @@ const ListRow = ({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={selected ? { selected: true } : undefined}
       onPress={onPress}

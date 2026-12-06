@@ -176,12 +176,24 @@ name: Capture visual evidence across the core journey
       id: currency-name-input
     timeout: 30000
 - takeScreenshot: 16-currency-form
-- swipe:
-    start: "50%, 50%"
-    end: "50%, 95%"
+- tapOn:
+    id: back-button
 - extendedWaitUntil:
     notVisible:
       id: currency-name-input
+    timeout: 30000
+- tapOn:
+    id: currency-primary-row
+- extendedWaitUntil:
+    visible:
+      id: primary-currency-option-gp
+    timeout: 30000
+- takeScreenshot: 17-primary-currency
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-primary-row
     timeout: 30000
 - tapOn:
     id: back-button
