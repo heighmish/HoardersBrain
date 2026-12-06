@@ -60,12 +60,13 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     effectiveSort,
     scope,
     isFiltering,
-    hasSearchInput,
     activeTagChips,
     tagFilterChips,
   } = useInventoryView({
     prefs,
-    ui,
+    sort: ui.sort,
+    tagFilters: ui.tagFilters,
+    containers: ui.containers,
     effectiveQuery,
     storageLocations,
     allItems,
@@ -73,6 +74,8 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     tagsByItemId,
     currencySystem: currencies.system,
   });
+
+  const hasSearchInput = ui.query.length > 0 || activeTagChips.length > 0;
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });

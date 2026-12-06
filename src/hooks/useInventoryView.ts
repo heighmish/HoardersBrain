@@ -10,7 +10,7 @@ import {
 import type { Item, Storage, Tag } from "@/db/schema";
 import type { LiveListResult } from "@/hooks/queryState";
 import type {
-  InventoryUiState,
+  ContainerScopeState,
   InventoryViewScope,
 } from "@/hooks/useInventoryUiState";
 import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
@@ -29,7 +29,9 @@ const CONTAINER_PAGE_SIZE = 50;
 
 export interface InventoryViewInput {
   prefs: InventoryDisplayPrefs;
-  ui: InventoryUiState;
+  sort: InventorySortState | null;
+  tagFilters: readonly TagFilterToken[];
+  containers: Record<InventoryViewScope, ContainerScopeState>;
   effectiveQuery: string;
   storageLocations: LiveListResult<Storage>;
   allItems: LiveListResult<Item>;
@@ -43,14 +45,13 @@ export interface InventoryViewModel {
   effectiveSort: InventorySortState | null;
   scope: InventoryViewScope;
   isFiltering: boolean;
-  hasSearchInput: boolean;
   activeTagChips: ActiveTagChip[];
   tagFilterChips: TagFilterChip[];
 }
 
 interface BuildRowsInput {
   prefs: InventoryDisplayPrefs;
-  ui: InventoryUiState;
+  containers: Record<InventoryViewScope, ContainerScopeState>;
   scope: InventoryViewScope;
   isFiltering: boolean;
   effectiveSort: InventorySortState | null;
@@ -72,7 +73,7 @@ const headerValueLabel = (
 
 const buildInventoryRows = ({
   prefs,
-  ui,
+  containers,
   scope,
   isFiltering,
   effectiveSort,
@@ -119,7 +120,7 @@ const buildInventoryRows = ({
     return rows;
   }
 
-  const scopeUi = ui.containers[scope];
+  const scopeUi = containers[scope];
 
   for (const storage of visibleContainers) {
     const storageId = storage.storage_location_id;
@@ -227,7 +228,9 @@ const buildTagFilterChips = (allTags: readonly Tag[]): TagFilterChip[] => [
  */
 export const useInventoryView = ({
   prefs,
-  ui,
+  sort,
+  tagFilters,
+  containers,
   effectiveQuery,
   storageLocations,
   allItems,
@@ -242,14 +245,13 @@ export const useInventoryView = ({
   const tagById = new Map(allTags.map((tag) => [tag.tag_id, tag]));
 
   // Ignore tag filters for tags that were deleted in settings.
-  const effectiveTagFilters = ui.tagFilters.filter(
+  const effectiveTagFilters = tagFilters.filter(
     (token) => token === "usable" || tagById.has(token),
   );
 
   const isFiltering =
     effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
   const scope: InventoryViewScope = isFiltering ? "filter" : "browse";
-  const hasSearchInput = ui.query.length > 0 || effectiveTagFilters.length > 0;
 
   const activeTagChips = buildActiveTagChips(effectiveTagFilters, tagById);
   const tagFilterChips = buildTagFilterChips(allTags);
@@ -257,9 +259,8 @@ export const useInventoryView = ({
   // Drop active sort when its column is hidden so rows never stay sorted by an
   // invisible criterion with no indicator.
   const effectiveSort: InventorySortState | null =
-    ui.sort !== null &&
-    isColumnVisible(INVENTORY_COLUMN_BY_KEY[ui.sort.key], prefs)
-      ? ui.sort
+    sort !== null && isColumnVisible(INVENTORY_COLUMN_BY_KEY[sort.key], prefs)
+      ? sort
       : null;
 
   const containerById = new Map(
@@ -301,7 +302,7 @@ export const useInventoryView = ({
 
   const rows = buildInventoryRows({
     prefs,
-    ui,
+    containers,
     scope,
     isFiltering,
     effectiveSort,
@@ -318,7 +319,6 @@ export const useInventoryView = ({
     effectiveSort,
     scope,
     isFiltering,
-    hasSearchInput,
     activeTagChips,
     tagFilterChips,
   };
