@@ -8,7 +8,6 @@ import type {
   CoinPurse,
   CurrencySystem,
 } from "@/utils/currency";
-import { DEFAULT_DENOMINATION } from "@/utils/currency";
 import { toNonNegativeInt } from "@/utils/numbers";
 import { type Dispatch, useReducer } from "react";
 
@@ -39,9 +38,9 @@ export type CurrencySheetAction =
     }
   | { type: "SET_EDIT_NOTE"; value: string };
 
-const createDraft = (): CoinTxDraft => ({
+const createDraft = (currency: CoinDenomination): CoinTxDraft => ({
   amountText: "",
-  currency: DEFAULT_DENOMINATION,
+  currency,
   note: "",
 });
 
@@ -50,8 +49,8 @@ const createInitialState = ({
   system,
 }: CurrencySheetInitial): CurrencySheetState => ({
   mode: "spend",
-  spend: createDraft(),
-  receive: createDraft(),
+  spend: createDraft(system.primaryDenomination),
+  receive: createDraft(system.primaryDenomination),
   editDraft: Object.fromEntries(
     system.definitions.map(({ abbreviation }) => [
       abbreviation,

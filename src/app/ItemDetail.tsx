@@ -52,6 +52,7 @@ import {
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
+import type { CoinPurse, CurrencySystem } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import {
   findItemTemplateByName,
@@ -138,6 +139,39 @@ interface ItemDetailBodyProps {
 }
 
 const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
+  const currencies = useCharacterCurrencies(item.character_id);
+
+  // Currency-aware defaults (value coin, sell coin) need the live coin set;
+  // hold the form until it loads so those defaults never start on a guess.
+  // A failed live query never becomes ready, so it needs its own state.
+  if (currencies.error !== undefined) {
+    return <ItemScreenState status="error" />;
+  }
+  if (!currencies.isReady) {
+    return <ItemScreenState status="loading" />;
+  }
+
+  return (
+    <ItemDetailFields
+      item={item}
+      initialTagIds={initialTagIds}
+      purse={currencies.purse}
+      currencySystem={currencies.system}
+    />
+  );
+};
+
+interface ItemDetailFieldsProps extends ItemDetailBodyProps {
+  purse: CoinPurse;
+  currencySystem: CurrencySystem;
+}
+
+const ItemDetailFields = ({
+  item,
+  initialTagIds,
+  purse,
+  currencySystem,
+}: ItemDetailFieldsProps) => {
   const theme = useTheme();
   const db = useDatabase();
 
@@ -148,7 +182,6 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const allTags = useCharacterTags(item.character_id);
   const characters = useActiveCharacters();
   const templates = useItemTemplates();
-  const currencies = useCharacterCurrencies(item.character_id);
 
   const action = useAsyncAction<ActionKind>();
 
@@ -184,14 +217,16 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
     normalizedDescription,
     isDirty,
     canUse,
-  } = useItemDetailState(item, initialTagIds, allTags);
+  } = useItemDetailState(
+    item,
+    initialTagIds,
+    allTags,
+    currencySystem.primaryDenomination,
+  );
 
   const currentContainer = containers.data.find(
     (container) => container.storage_location_id === item.storage_location_id,
   );
-
-  const purse = currencies.isReady ? currencies.purse : null;
-  const currencySystem = currencies.system;
 
   const showWeight =
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;

@@ -190,11 +190,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
               {system.primaryDenomination}
             </ThemedText>
           </View>
-          <ThemedText
-            variant="caption"
-            tabularNums
-            numberOfLines={stackTiles ? 2 : 1}
-          >
+          <ThemedText variant="caption" tabularNums numberOfLines={2}>
             {compactPurse}
           </ThemedText>
         </View>

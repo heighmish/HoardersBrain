@@ -37,7 +37,7 @@ interface Denomination {
 }
 
 export interface CurrencySystem {
-  /** Active definitions in display order. */
+  /** Active definitions, largest value first. */
   readonly definitions: readonly CurrencyDefinitionLike[];
   /** Exchangeable denominations, largest value first, for change-making. */
   readonly byValueDesc: readonly Denomination[];
@@ -67,7 +67,10 @@ const normalizeUnitValue = (definition: CurrencyDefinitionLike): number =>
 export const buildCurrencySystem = (
   definitions: readonly CurrencyDefinitionLike[],
 ): CurrencySystem => {
-  const ordered = [...definitions].sort((a, b) => a.sort_order - b.sort_order);
+  // Largest value first; ties keep the legacy sort_order and then input order.
+  const ordered = [...definitions].sort(
+    (a, b) => b.unit_value - a.unit_value || a.sort_order - b.sort_order,
+  );
   // Only exchangeable coins convert into one another, so only they participate
   // in base-unit math and change-making.
   const exchangeable = ordered.filter((definition) => definition.is_exchangeable);
@@ -371,11 +374,25 @@ export const formatBaseInPrimary = (
   formatBaseInDenomination(system, base, system.primaryDenomination);
 
 // "pp" → "p": two-letter "…p" (piece) abbreviations shorten to their first
-// letter; anything else stays whole so custom sets never collide.
-const compactSymbol = (abbreviation: CoinDenomination): string =>
+// letter unless another coin in the set would read the same ("g" beside "gp").
+const shortSymbol = (abbreviation: CoinDenomination): string =>
   abbreviation.length === 2 && abbreviation.endsWith("p")
     ? abbreviation.charAt(0)
     : abbreviation;
+
+const compactSymbolFor = (
+  system: CurrencySystem,
+): ((abbreviation: CoinDenomination) => string) => {
+  const counts = new Map<string, number>();
+  for (const { abbreviation } of system.definitions) {
+    const key = shortSymbol(abbreviation).toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return (abbreviation) => {
+    const short = shortSymbol(abbreviation);
+    return (counts.get(short.toLowerCase()) ?? 0) > 1 ? abbreviation : short;
+  };
+};
 
 const formatPurseParts = (
   system: CurrencySystem,
@@ -401,7 +418,8 @@ export const formatPurseSummary = (
 export const formatCompactPurse = (
   system: CurrencySystem,
   purse: CoinPurse,
-): string => formatPurseParts(system, purse, compactSymbol, " · ");
+): string =>
+  formatPurseParts(system, purse, compactSymbolFor(system), " · ");
 
 const primaryUnitValue = (system: CurrencySystem): number => {
   const definition = findDefinition(system, system.primaryDenomination);

@@ -1,6 +1,6 @@
 import { Rarity } from "@/constants/databaseTypes";
 import type { Item, Tag } from "@/db/schema";
-import { CoinDenomination, DEFAULT_DENOMINATION } from "@/utils/currency";
+import { CoinDenomination } from "@/utils/currency";
 import {
   parseClampedPositiveInt,
   parseNonNegative,
@@ -38,6 +38,7 @@ export const useItemDetailState = (
   item: Item,
   initialTagIds: number[],
   allTags: Tag[],
+  primaryDenomination: CoinDenomination,
 ) => {
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description ?? "");
@@ -49,7 +50,7 @@ export const useItemDetailState = (
     item.value === null ? "" : String(item.value),
   );
   const [valueCurrency, setValueCurrency] = useState<CoinDenomination>(
-    item.value_currency ?? DEFAULT_DENOMINATION,
+    item.value_currency ?? primaryDenomination,
   );
   const [rarity, setRarity] = useState<Rarity>(item.rarity);
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>(() => [
@@ -110,7 +111,7 @@ export const useItemDetailState = (
     parsedWeight !== item.weight ||
     parsedDraftValue !== item.value ||
     (parsedDraftValue !== null &&
-      valueCurrency !== (item.value_currency ?? DEFAULT_DENOMINATION)) ||
+      valueCurrency !== (item.value_currency ?? primaryDenomination)) ||
     rarity !== item.rarity ||
     tagsDirty;
 

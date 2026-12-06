@@ -7,11 +7,12 @@ import {
   CurrencySystem,
   purseFromBalances,
 } from "@/utils/currency";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo } from "react";
 
 export interface CharacterCurrencies {
+  definitions: readonly CurrencyDefinition[];
   system: CurrencySystem;
   purse: CoinPurse;
   isReady: boolean;
@@ -40,7 +41,7 @@ export const useCharacterCurrencies = (
         isNull(currencyDefinitionsTable.deleted_at),
       ),
       orderBy: [
-        asc(currencyDefinitionsTable.sort_order),
+        desc(currencyDefinitionsTable.unit_value),
         asc(currencyDefinitionsTable.currency_id),
       ],
     }),
@@ -81,6 +82,7 @@ export const useCharacterCurrencies = (
   );
 
   return {
+    definitions,
     system,
     purse,
     isReady: fresh,

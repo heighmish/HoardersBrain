@@ -41,6 +41,10 @@ const CoinInput: React.FC<CoinInputProps> = ({
     (definition) => definition.abbreviation,
   );
 
+  // A spend/receive sheet with one coin has nothing to choose; the draft
+  // already holds that coin. Item value chips keep showing it.
+  const hideUnitRow = fullWidthUnits && denominations.length === 1;
+
   const unitRow = fullWidthUnits ? (
     <View style={[styles.fullWidthUnits, !stacked && styles.unitsInline]}>
       {denominations.map((unit) => {
@@ -107,7 +111,7 @@ const CoinInput: React.FC<CoinInputProps> = ({
           style={styles.amountInput}
         />
       </View>
-      {unitRow}
+      {hideUnitRow ? null : unitRow}
     </View>
   );
 };

@@ -66,6 +66,10 @@ const Settings = () => {
             {linkRow("tag", "Tags", "settings-tags-row", () =>
               router.push("/TagSettings"),
             )}
+            <CardDivider />
+            {linkRow("wallet", "Currencies", "settings-currencies-row", () =>
+              router.push("/CurrencySettings"),
+            )}
           </DisclosureCard>
         </View>
 

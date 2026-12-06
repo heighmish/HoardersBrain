@@ -116,11 +116,14 @@ Intentionally sequenced after the core tabletop loop is proven and polished. Cus
 
 Currencies become data instead of hardcoded columns (`pp/gp/sp/cp`).
 
-- [ ] Schema: currency **definitions** (name, abbreviation, value-in-gold as real, sort order) and **balances**
-- [ ] Migration: seed each existing character with the 5e set (pp/gp/sp/cp, base-10 chain), carry over balances from the old columns, drop the old columns
-- [ ] New characters get the default set seeded
-- [ ] Currency management UI: add custom (e.g. electrum at 0.5 gp), rename, remove defaults, reorder
-- [ ] Wire Currency tile, Spend/Receive/Edit sheet, item values, and Buy/Sell flows to N currency definitions
+- [x] Schema: currency **definitions** (name, abbreviation, integer unit value, primary flag) and **balances**
+- [x] Migration: seed each existing character with the 5e set (pp/gp/sp/cp, base-10 chain), carry over balances from the old columns, drop the old columns
+- [x] New characters get the default set seeded
+- [x] Currency management UI (Settings → Currencies): add custom (e.g. electrum at 1 ep = 5 sp), rename, revalue, remove defaults, choose the primary coin
+- [x] Wire Currency tile, Spend/Receive/Edit sheet, item values, and Buy/Sell flows to N currency definitions
+- [ ] Library adds and character transfers: convert item prices in a coin the receiving character doesn't have (currently shown as unpriced)
+- [ ] Ledger entry when a coin's value changes
+- [ ] Currency icons
 
 ### Phase 7 — Data-driven rarities *(M)*
 
@@ -190,6 +193,7 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 - **Tappable column sorting & unified search dock** (Dec 2026) — sorting lives directly on every visible column header (`Name`, `Qty`, `Weight`, `Value`, driven from one `INVENTORY_COLUMNS` descriptor) with no extra sort bar; rarity sort and rarity dock chips are skipped; multi-tag filtering stays unified inside the Floating Search Dock rather than adding a second filter surface.
 - **In-memory inventory sorting vs. SQLite aggregation** (Dec 2026) — measured on real Drizzle SQLite fixtures (25–5,000 items): sorting stays in memory with a hoisted `Intl.Collator` and precomputed keys (~1.8–2.8 ms at 5k items vs. ~6.6–8.0 ms SQLite re-query + RN bridge re-hydration, keeping a single live subscription and Phase 6 currency-table compatibility; revisit SQL `ORDER BY` only if per-character inventories exceed ~2k items or a paginated cross-character library view lands). Single-scalar aggregates (`UpdateCurrencySheet` Gear value) run in SQLite (`useCharacterGearCopper`, ~4.6× faster and transfers 1 integer instead of hydrating all rows).
 - **Inventory value placement** (Dec 2026) — container subtitles show container value when the `Value` column is enabled (matching `Weight`), and `UpdateCurrencySheet` displays the Purse / Gear / Net worth breakdown without crowding the summary tiles.
+- **Currency model** (Dec 2026) — 1–6 coins per character, always sorted largest to smallest (no manual reorder). Every coin is a whole multiple of the smallest; values are entered as "1 X = N Y" (or flipped for a new smallest coin) and rescale unit values plus ledger history invisibly when needed. One primary coin: totals display in it, new prices default to it, and it can't be deleted. Existing item prices keep the coin they were entered in. Deleting a coin converts its balance greedily (unconvertible remainder logged) and its item prices to the primary. All coins are exchangeable; coin weight and system presets come later.
 - **Committed UI reference snapshots** (Dec 2026) — `npm run screenshots` captures `.maestro/design-screens.yaml` and compresses 1x WebP snapshots into `docs/ui-reference/` so agents and reviews have up-to-date visual context without booting a simulator first.
 
 - **Core tabletop loop before deep customization** (Nov 2026) — ship services/currency transactions, Ledger, sorting, and item library first on the 5e foundation; push data-driven currencies/rarities, custom attributes, configurable encumbrance, and campaigns toward the end so the core app is great before taking on heavy customization complexity.

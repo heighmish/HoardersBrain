@@ -134,7 +134,10 @@ const ItemRemoveSection = ({
   onDelete,
 }: ItemRemoveSectionProps) => {
   const theme = useTheme();
-  const [state, dispatch] = useItemRemoveState(item);
+  const [state, dispatch] = useItemRemoveState(
+    item,
+    system.primaryDenomination,
+  );
 
   const hasOtherCharacters = otherCharacters.length > 0;
   const removeKind: RemoveKind =
