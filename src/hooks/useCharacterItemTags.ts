@@ -1,12 +1,22 @@
-import { AppDatabase, useDatabase } from "@/db/DatabaseProvider";
+import { AppDatabase } from "@/db/DatabaseProvider";
 import { Tag, itemTagsTable, itemsTable } from "@/db/schema";
+import { useWatchedQuery } from "@/hooks/useWatchedQuery";
 import { and, eq, isNull } from "drizzle-orm";
-import { addDatabaseChangeListener } from "expo-sqlite";
-import { useEffect, useRef, useState } from "react";
 
 type ItemTagLink = {
   item_id: number;
   tag_id: number;
+};
+
+type LoadedItemTagLinks = {
+  characterId: number;
+  links: ItemTagLink[];
+};
+
+const EMPTY_LINKS: ItemTagLink[] = [];
+const EMPTY_LOADED: LoadedItemTagLinks = {
+  characterId: -1,
+  links: EMPTY_LINKS,
 };
 
 const queryItemTagLinks = (
@@ -30,63 +40,27 @@ const queryItemTagLinks = (
 /**
  * Item -> tags map for a character's active items.
  *
- * Uses `addDatabaseChangeListener` instead of Drizzle's `useLiveQuery` because
- * the query joins `item_tags` against `items`, and `useLiveQuery` only
- * subscribes to the primary `FROM` table, so item soft-delete/restore would be
- * missed. Both tables are watched explicitly.
+ * Watches `item_tags` and `items` explicitly because the query joins them; a
+ * single-table live query would miss item soft-delete/restore.
  */
 export const useCharacterItemTags = (
   characterId: number,
   characterTags: readonly Tag[],
 ): Map<number, Tag[]> => {
-  const db = useDatabase();
-  const [loaded, setLoaded] = useState<{
-    characterId: number;
-    links: ItemTagLink[];
-  }>({ characterId, links: [] });
-  // Monotonic sequence so a slower refresh can never overwrite a newer one
-  // when writes land in quick succession or the character switches.
-  const requestSequenceRef = useRef(0);
+  const query = useWatchedQuery<LoadedItemTagLinks>({
+    tables: ["item_tags", "items"],
+    queryFn: (db) =>
+      queryItemTagLinks(db, characterId).then((links) => ({
+        characterId,
+        links,
+      })),
+    initialData: EMPTY_LOADED,
+    deps: [characterId],
+    resetOnDepsChange: true,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const refresh = (): void => {
-      const sequence = requestSequenceRef.current + 1;
-      requestSequenceRef.current = sequence;
-
-      void queryItemTagLinks(db, characterId).then(
-        (nextLinks) => {
-          if (cancelled || sequence !== requestSequenceRef.current) {
-            return;
-          }
-          setLoaded({ characterId, links: nextLinks });
-        },
-        () => {
-          // Keep the last known map: tags are decorative and the caller already
-          // surfaces its own error state.
-        },
-      );
-    };
-
-    const subscription = addDatabaseChangeListener(({ tableName }) => {
-      if (tableName !== "item_tags" && tableName !== "items") {
-        return;
-      }
-      refresh();
-    });
-
-    refresh();
-
-    return () => {
-      cancelled = true;
-      // Invalidate any in-flight refresh so it cannot update state after unmount.
-      requestSequenceRef.current += 1;
-      subscription.remove();
-    };
-  }, [db, characterId]);
-
-  const links = loaded.characterId === characterId ? loaded.links : [];
+  const loaded = query.data;
+  const links = loaded.characterId === characterId ? loaded.links : EMPTY_LINKS;
 
   const tagById = new Map<number, Tag>(
     characterTags.map((tag) => [tag.tag_id, tag]),

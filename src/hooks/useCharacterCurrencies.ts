@@ -1,6 +1,6 @@
-import { useDatabase } from "@/db/DatabaseProvider";
 import type { CurrencyBalance, CurrencyDefinition } from "@/db/schema";
 import { currencyBalancesTable, currencyDefinitionsTable } from "@/db/schema";
+import { useWatchedQuery } from "@/hooks/useWatchedQuery";
 import {
   buildCurrencySystem,
   CoinPurse,
@@ -8,7 +8,6 @@ import {
   purseFromBalances,
 } from "@/utils/currency";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo } from "react";
 
 export interface CharacterCurrencies {
@@ -25,34 +24,40 @@ const EMPTY_BALANCES: readonly CurrencyBalance[] = [];
 /**
  * Active definitions and balances as one live wallet.
  *
- * Two single-table queries: `useLiveQuery` only subscribes to a relational
- * query's primary table, so a definition/balance join would miss one side.
- * Rows from the previous character can linger for one render after the id
- * changes, and those are discarded wholesale rather than mixed with fresh ones.
+ * Two single-table queries watching their own table so balance writes keep
+ * `system` (memoized on definitions alone) stable and do not re-trigger the
+ * gear-value query. Rows from the previous character can linger for one render
+ * after the id changes, and those are discarded wholesale rather than mixed
+ * with fresh ones.
  */
 export const useCharacterCurrencies = (
   characterId: number,
 ): CharacterCurrencies => {
-  const db = useDatabase();
-  const definitionsQuery = useLiveQuery(
-    db.query.currencyDefinitionsTable.findMany({
-      where: and(
-        eq(currencyDefinitionsTable.character_id, characterId),
-        isNull(currencyDefinitionsTable.deleted_at),
-      ),
-      orderBy: [
-        desc(currencyDefinitionsTable.unit_value),
-        asc(currencyDefinitionsTable.currency_id),
-      ],
-    }),
-    [characterId],
-  );
-  const balancesQuery = useLiveQuery(
-    db.query.currencyBalancesTable.findMany({
-      where: eq(currencyBalancesTable.character_id, characterId),
-    }),
-    [characterId],
-  );
+  const definitionsQuery = useWatchedQuery<readonly CurrencyDefinition[]>({
+    tables: ["currency_definitions"],
+    queryFn: (db) =>
+      db.query.currencyDefinitionsTable.findMany({
+        where: and(
+          eq(currencyDefinitionsTable.character_id, characterId),
+          isNull(currencyDefinitionsTable.deleted_at),
+        ),
+        orderBy: [
+          desc(currencyDefinitionsTable.unit_value),
+          asc(currencyDefinitionsTable.currency_id),
+        ],
+      }),
+    initialData: EMPTY_DEFINITIONS,
+    deps: [characterId],
+  });
+  const balancesQuery = useWatchedQuery<readonly CurrencyBalance[]>({
+    tables: ["currency_balances"],
+    queryFn: (db) =>
+      db.query.currencyBalancesTable.findMany({
+        where: eq(currencyBalancesTable.character_id, characterId),
+      }),
+    initialData: EMPTY_BALANCES,
+    deps: [characterId],
+  });
 
   const {
     data: definitionsData,

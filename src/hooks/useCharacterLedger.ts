@@ -1,7 +1,7 @@
 import { AppDatabase, useDatabase } from "@/db/DatabaseProvider";
 import { Ledger, ledgerTable } from "@/db/schema";
+import { useTableChanges } from "@/hooks/useWatchedQuery";
 import { and, asc, desc, eq, or, SQL, sql } from "drizzle-orm";
-import { addDatabaseChangeListener } from "expo-sqlite";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 const LEDGER_PAGE_SIZE = 20;
@@ -175,13 +175,6 @@ export const useCharacterLedger = (
 
     fetchWindowRef.current = fetchWindow;
 
-    const subscription = addDatabaseChangeListener(({ tableName }) => {
-      if (tableName !== "ledger") {
-        return;
-      }
-      fetchWindow(limitRef.current);
-    });
-
     fetchWindow(LEDGER_PAGE_SIZE);
 
     return () => {
@@ -191,9 +184,14 @@ export const useCharacterLedger = (
       if (fetchWindowRef.current === fetchWindow) {
         fetchWindowRef.current = null;
       }
-      subscription.remove();
     };
   }, [db, characterId, needle, sortOrder]);
+
+  // A write (including in-place coalescing of quick-use rows) refetches the
+  // current window so mutated rows are always reflected.
+  useTableChanges(["ledger"], () => {
+    fetchWindowRef.current?.(limitRef.current);
+  });
 
   const loadMore = useCallback(() => {
     // `hasMoreRef` only flips true after the initial window loads, so this

@@ -1,7 +1,7 @@
 import { AppDatabase, useDatabase } from "@/db/DatabaseProvider";
 import { Ledger, itemsTable, storageLocationsTable } from "@/db/schema";
+import { useTableChanges } from "@/hooks/useWatchedQuery";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useReducer, useRef } from "react";
 
 // Stay well under SQLite's default bind-parameter limit (999 before 3.32).
@@ -169,11 +169,10 @@ const queryLedgerRowStates = async (
  * rows referenced by the current page, the newest ledger entry that carries
  * their Restore action.
  *
- * Uses `addDatabaseChangeListener` instead of Drizzle's `useLiveQuery` because
- * the refresh spans `items`, `storage_locations` and `ledger` (correlated
- * subqueries), and `useLiveQuery` only subscribes to the primary `FROM` table.
- * State only resets on a character switch: pagination growth and database
- * changes refresh in place so the list never flashes back to a spinner.
+ * Watches `items`, `storage_locations` and `ledger` through the shared change
+ * bus because the refresh spans all three (correlated subqueries). State only
+ * resets on a character switch: pagination growth and database changes refresh
+ * in place so the list never flashes back to a spinner.
  */
 export const useLedgerRowStates = (
   characterId: number,
@@ -188,6 +187,7 @@ export const useLedgerRowStates = (
   // Monotonic sequence so a slower refresh can never overwrite a newer one
   // when writes land in quick succession or the character switches.
   const requestSequenceRef = useRef(0);
+  const refreshRef = useRef<(() => void) | null>(null);
 
   const itemIds: number[] = [];
   const containerIds: number[] = [];
@@ -239,26 +239,22 @@ export const useLedgerRowStates = (
       );
     };
 
-    const subscription = addDatabaseChangeListener(({ tableName }) => {
-      if (
-        tableName !== "items" &&
-        tableName !== "storage_locations" &&
-        tableName !== "ledger"
-      ) {
-        return;
-      }
-      refresh();
-    });
-
+    refreshRef.current = refresh;
     refresh();
 
     return () => {
       cancelled = true;
       // Invalidate any in-flight refresh so it cannot dispatch after unmount.
       requestSequenceRef.current += 1;
-      subscription.remove();
+      if (refreshRef.current === refresh) {
+        refreshRef.current = null;
+      }
     };
   }, [db, characterId, itemIdsKey, containerIdsKey]);
+
+  useTableChanges(["items", "storage_locations", "ledger"], () => {
+    refreshRef.current?.();
+  });
 
   if (state.characterId !== characterId) {
     return createInitialState(characterId);
