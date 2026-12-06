@@ -1,9 +1,11 @@
 import { useDatabase } from "@/db/DatabaseProvider";
 import { ensureDefaultTagsForCharacter } from "@/db/repositories/tags";
 import { Tag, tagsTable } from "@/db/schema";
+import { useWatchedQuery } from "@/hooks/useWatchedQuery";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useEffect } from "react";
+
+const EMPTY_TAGS: Tag[] = [];
 
 const activeCharacterTagsQuery = (characterId: number) => ({
   where: and(
@@ -20,10 +22,13 @@ export const useCharacterTags = (characterId: number): Tag[] => {
     void ensureDefaultTagsForCharacter(db, characterId).catch(console.error);
   }, [db, characterId]);
 
-  const query = useLiveQuery(
-    db.query.tagsTable.findMany(activeCharacterTagsQuery(characterId)),
-    [characterId],
-  );
+  const query = useWatchedQuery({
+    tables: ["tags"],
+    queryFn: (queryDb) =>
+      queryDb.query.tagsTable.findMany(activeCharacterTagsQuery(characterId)),
+    initialData: EMPTY_TAGS,
+    deps: [characterId],
+  });
 
   return query.data;
 };

@@ -10,7 +10,7 @@ import {
 import { getRarityColor } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
-import { useOneFromItem } from "@/db/repositories";
+import { consumeOneFromItem } from "@/db/repositories";
 import { Item, Tag } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLayout } from "@/hooks/useLayout";
@@ -243,7 +243,7 @@ const ItemComponent: React.FC<ItemProps> = ({
                 tabularNums
                 onPress={() => {
                   void useAction.run(async () => {
-                    await useOneFromItem(db, item.item_id);
+                    await consumeOneFromItem(db, item.item_id);
                     AccessibilityInfo.announceForAccessibility(
                       `Used one ${item.name}`,
                     );

@@ -62,10 +62,12 @@ const INITIAL_UI_STATE: InventoryUiState = {
 
 const resetFilterScope = (
   state: InventoryUiState,
-): Record<InventoryViewScope, ContainerScopeState> => ({
-  ...state.containers,
-  filter: EMPTY_SCOPE,
-});
+): Record<InventoryViewScope, ContainerScopeState> =>
+  // Avoid handing downstream derivations a new containers object on every
+  // keystroke when the filter scope is already empty.
+  state.containers.filter === EMPTY_SCOPE
+    ? state.containers
+    : { ...state.containers, filter: EMPTY_SCOPE };
 
 const updateContainerScope = (
   state: InventoryUiState,
@@ -88,7 +90,9 @@ export const inventoryUiReducer = (
         containers: resetFilterScope(state),
       };
     case "SET_FOCUSED":
-      return { ...state, focused: action.focused };
+      return state.focused === action.focused
+        ? state
+        : { ...state, focused: action.focused };
     case "TOGGLE_TAG":
       return {
         ...state,

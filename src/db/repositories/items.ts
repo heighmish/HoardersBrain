@@ -373,7 +373,7 @@ export const restoreDeletedItem = async (
   });
 };
 
-export const useOneFromItem = async (
+export const consumeOneFromItem = async (
   db: AppDatabase,
   itemId: number,
 ): Promise<void> => {

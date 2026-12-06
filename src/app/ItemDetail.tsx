@@ -26,6 +26,7 @@ import { getRarityToken } from "@/constants/rarity";
 import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
+  consumeOneFromItem,
   deleteItemRow,
   moveItemToContainer,
   removeItemsFromStack,
@@ -33,7 +34,6 @@ import {
   splitItemStack,
   transferItemToCharacter,
   updateItemDetails,
-  useOneFromItem,
 } from "@/db/repositories";
 import type { ItemRemoval } from "@/db/repositories";
 import { Item } from "@/db/schema";
@@ -65,11 +65,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-
-// `useOneFromItem` is a repository call, not a hook; the Compiler's hook
-// heuristic rejects calling the `use*`-named binding inside a callback.
-const consumeOneFromItem = (...args: Parameters<typeof useOneFromItem>) =>
-  useOneFromItem(...args);
 
 interface ItemScreenStateProps {
   status: "loading" | "error" | "missing";
