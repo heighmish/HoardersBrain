@@ -13,7 +13,6 @@ import PursePreview from "@/components/PursePreview";
 import { spacing } from "@/constants/theme";
 import type { Character, Item } from "@/db/schema";
 import type { ItemRemoval } from "@/db/repositories";
-import type { ActionKind } from "@/hooks/useItemDetailState";
 import {
   type RemoveKind,
   useItemRemoveState,
@@ -90,7 +89,7 @@ interface ItemRemoveSectionProps {
   isOpen: boolean;
   onToggleOpen: () => void;
   busy: boolean;
-  isLoading: (kind: ActionKind) => boolean;
+  isLoading: (kind: "remove" | "transfer" | "delete") => boolean;
   onRemove: (removal: ItemRemoval) => Promise<boolean>;
   onTransfer: (targetCharacterId: number) => Promise<boolean>;
   onDelete: () => Promise<boolean>;

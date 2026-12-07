@@ -37,28 +37,36 @@ import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItem } from "@/hooks/useItem";
-import {
-  ActionKind,
-  ExpandedSection,
-  useItemDetailState,
-} from "@/hooks/useItemDetailState";
+import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
 import type { CoinPurse, CurrencySystem } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
-import { parseItemDraft, toTemplateDraft } from "@/utils/itemDraft";
 import {
   findItemTemplateByName,
   getTemplateMatchStatus,
 } from "@/utils/itemTemplates";
 import { openTemplateEditor, returnToInventory } from "@/utils/navigation";
-import type { PositiveInt } from "@/utils/numbers";
+import { parseClampedPositiveInt, type PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
-import { testIDSlug } from "@/utils/text";
+import { testIDSlug, trimmedOrNull } from "@/utils/text";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
+
+type ExpandedSection =
+  "container" | "tags" | "value" | "rarity" | "remove" | null;
+
+type ActionKind =
+  | "save"
+  | "saveTemplate"
+  | "move"
+  | "split"
+  | "use"
+  | "remove"
+  | "transfer"
+  | "delete";
 
 interface ItemScreenStateProps {
   status: "loading" | "error" | "missing";
@@ -159,6 +167,9 @@ const ItemDetailFields = ({
   const db = useDatabase();
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [editedQuantityText, setEditedQuantityText] = useState<string | null>(
+    null,
+  );
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
@@ -176,44 +187,27 @@ const ItemDetailFields = ({
     (character) => character.character_id !== item.character_id,
   );
 
-  const {
-    name,
-    setName,
-    description,
-    setDescription,
-    quantityText,
-    setQuantityText,
-    weightText,
-    setWeightText,
-    valueText,
-    setValueText,
-    valueCurrency,
-    setValueCurrency,
-    rarity,
-    setRarity,
-    toggleTag,
-    visibleSelectedTagIds,
-    activeSelectedTags,
-    parsedQuantity,
-    parsedWeight,
-    isDirty,
-    canUse,
-  } = useItemDetailState(
-    item,
-    initialTagIds,
-    allTags,
-    currencySystem.primaryDenomination,
-  );
+  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
+    useItemDraft({
+      initialDraft: {
+        name: item.name,
+        description: item.description ?? "",
+        weightText: String(item.weight),
+        valueText: item.value === null ? "" : String(item.value),
+        valueCurrency:
+          item.value_currency ?? currencySystem.primaryDenomination,
+        rarity: item.rarity,
+      },
+      allTags,
+      defaultTagIds: initialTagIds,
+    });
 
-  const draft = parseItemDraft({
-    name,
-    description,
-    weightText,
-    valueText,
-    valueCurrency,
-    rarity,
-  });
-  const trimmedName = name.trim();
+  // A "synced" quantity mirrors the live item row, so use/partial sell/split
+  // updates land without an effect or a second render pass.
+  const quantityText = editedQuantityText ?? String(item.quantity);
+  const setQuantityText = (text: string) =>
+    setEditedQuantityText(text === String(item.quantity) ? null : text);
+  const parsedQuantity = parseClampedPositiveInt(quantityText);
 
   const currentContainer = containers.data.find(
     (container) => container.storage_location_id === item.storage_location_id,
@@ -222,13 +216,10 @@ const ItemDetailFields = ({
   const showWeight =
     characterQuery.status !== "ready" || characterQuery.data.weight_tracking;
 
-  const matchingTemplate = findItemTemplateByName(templates.data, name);
+  const matchingTemplate = findItemTemplateByName(templates.data, draft.name);
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
-    toTemplateDraft(
-      draft,
-      activeSelectedTags.map((tag) => tag.name),
-    ),
+    { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
     { compareWeight: showWeight, availableTags: allTags },
   );
   const inLibraryTemplate =
@@ -237,7 +228,31 @@ const ItemDetailFields = ({
       : undefined;
   const inLibrary = inLibraryTemplate !== undefined;
 
-  const canSave = !busy && trimmedName.length > 0;
+  const activeTagIds = new Set(allTags.map((tag) => tag.tag_id));
+  const initialVisibleTagIds = initialTagIds
+    .filter((id) => activeTagIds.has(id))
+    .sort((a, b) => a - b);
+  const sortedSelectedTagIds = [...selectedTagIds].sort((a, b) => a - b);
+  const tagsDirty =
+    initialVisibleTagIds.length !== sortedSelectedTagIds.length ||
+    initialVisibleTagIds.some(
+      (id, index) => id !== sortedSelectedTagIds[index],
+    );
+
+  const isDirty =
+    parsed.name !== item.name ||
+    parsed.description !== trimmedOrNull(item.description) ||
+    parsedQuantity !== item.quantity ||
+    parsed.weight !== item.weight ||
+    parsed.rarity !== item.rarity ||
+    parsed.value !== item.value ||
+    (parsed.value !== null &&
+      parsed.value_currency !==
+        (item.value_currency ?? currencySystem.primaryDenomination)) ||
+    tagsDirty;
+
+  const canUse = selectedTags.some((tag) => tag.is_usable);
+  const canSave = !busy && parsed.name.length > 0;
 
   const toggleSection = (section: Exclude<ExpandedSection, null>) => {
     if (section !== "value") {
@@ -264,7 +279,7 @@ const ItemDetailFields = ({
     );
 
   const handleSave = () => {
-    if (trimmedName.length === 0) {
+    if (parsed.name.length === 0) {
       return;
     }
     Keyboard.dismiss();
@@ -275,11 +290,11 @@ const ItemDetailFields = ({
           db,
           item.item_id,
           {
-            ...draft,
+            ...parsed,
             quantity: parsedQuantity,
             properties: item.properties,
           },
-          visibleSelectedTagIds,
+          selectedTagIds,
         );
         return "exit";
       },
@@ -295,13 +310,13 @@ const ItemDetailFields = ({
         await saveItemTemplate(
           db,
           {
-            name: draft.name,
-            description: draft.description,
-            weight: draft.weight,
-            rarity: draft.rarity,
-            value: draft.value,
-            value_currency: draft.value_currency,
-            default_tags: activeSelectedTags.map((tag) => tag.name),
+            name: parsed.name,
+            description: parsed.description,
+            weight: parsed.weight,
+            rarity: parsed.rarity,
+            value: parsed.value,
+            value_currency: parsed.value_currency,
+            default_tags: selectedTags.map((tag) => tag.name),
           },
           {
             upsert: true,
@@ -382,14 +397,14 @@ const ItemDetailFields = ({
       "Failed to delete item.",
     );
 
-  const rarityToken = getRarityToken(rarity, theme.resolvedMode);
+  const rarityToken = getRarityToken(draft.rarity, theme.resolvedMode);
 
   return (
     <Page
       title="Item"
       rightAction={
         templates.isReady &&
-        trimmedName.length > 0 &&
+        parsed.name.length > 0 &&
         (templateStatus !== "synced" || isLoading("saveTemplate")) ? (
           <Button
             title={
@@ -423,8 +438,8 @@ const ItemDetailFields = ({
       >
         <View style={styles.heroGroup}>
           <Input
-            value={name}
-            onChangeText={setName}
+            value={draft.name}
+            onChangeText={(name) => patch({ name })}
             placeholder="Name"
             accessibilityLabel="Item name"
             testID="item-name-input"
@@ -432,8 +447,8 @@ const ItemDetailFields = ({
             style={[theme.type.title, styles.heroName]}
           />
           <Input
-            value={description}
-            onChangeText={setDescription}
+            value={draft.description}
+            onChangeText={(description) => patch({ description })}
             placeholder="Add description"
             accessibilityLabel="Description"
             multiline
@@ -442,11 +457,11 @@ const ItemDetailFields = ({
             variant="bare"
             style={[theme.type.body, styles.heroDescription]}
           />
-          {rarity !== "Common" || activeSelectedTags.length > 0 || inLibrary ? (
+          {draft.rarity !== "Common" || selectedTags.length > 0 || inLibrary ? (
             <ChipGroup>
-              {rarity !== "Common" ? (
+              {draft.rarity !== "Common" ? (
                 <BadgeChip
-                  label={rarity}
+                  label={draft.rarity}
                   onPress={() => toggleSection("rarity")}
                   selected
                   color={rarityToken.color}
@@ -454,7 +469,7 @@ const ItemDetailFields = ({
                   testID="item-rarity-badge"
                 />
               ) : null}
-              {activeSelectedTags.map((tag) => (
+              {selectedTags.map((tag) => (
                 <BadgeChip
                   key={`item-hero-tag-${tag.tag_id}`}
                   label={tag.name}
@@ -484,12 +499,12 @@ const ItemDetailFields = ({
         <ItemQuantityWeightRow
           quantityText={quantityText}
           onChangeQuantityText={setQuantityText}
-          weightText={weightText}
-          onChangeWeightText={setWeightText}
+          weightText={draft.weightText}
+          onChangeWeightText={(weightText) => patch({ weightText })}
           showWeight={showWeight}
           totalWeightLabel={
             parsedQuantity > 1
-              ? `${formatWeight(parsedWeight * parsedQuantity)} total`
+              ? `${formatWeight(parsed.weight * parsedQuantity)} total`
               : undefined
           }
         />
@@ -527,33 +542,35 @@ const ItemDetailFields = ({
             <Disclosure
               label="Tags"
               summary={
-                activeSelectedTags.length > 0
-                  ? activeSelectedTags.map((tag) => tag.name).join(", ")
+                selectedTags.length > 0
+                  ? selectedTags.map((tag) => tag.name).join(", ")
                   : "Add"
               }
-              highlighted={activeSelectedTags.length > 0}
+              highlighted={selectedTags.length > 0}
               isOpen={expanded === "tags"}
               onToggle={() => toggleSection("tags")}
               testID="item-tags-row"
             >
               <TagPicker
                 tags={allTags}
-                selectedTagIds={visibleSelectedTagIds}
+                selectedTagIds={selectedTagIds}
                 onToggle={toggleTag}
               />
             </Disclosure>
             <ItemValueDisclosure
-              valueText={valueText}
-              valueCurrency={valueCurrency}
-              onChangeValueText={setValueText}
-              onChangeValueCurrency={setValueCurrency}
+              valueText={draft.valueText}
+              valueCurrency={draft.valueCurrency}
+              onChangeValueText={(valueText) => patch({ valueText })}
+              onChangeValueCurrency={(valueCurrency) =>
+                patch({ valueCurrency })
+              }
               system={currencySystem}
               isOpen={expanded === "value"}
               onToggle={() => toggleSection("value")}
             />
             <RarityDisclosure
-              value={rarity}
-              onChange={setRarity}
+              value={draft.rarity}
+              onChange={(rarity) => patch({ rarity })}
               isOpen={expanded === "rarity"}
               onToggle={() => toggleSection("rarity")}
               rowTestID="item-rarity-row"
@@ -564,8 +581,8 @@ const ItemDetailFields = ({
 
         <ItemRemoveSection
           item={item}
-          draftValue={draft.value}
-          draftValueCurrency={valueCurrency}
+          draftValue={parsed.value}
+          draftValueCurrency={draft.valueCurrency}
           otherCharacters={otherCharacters}
           purse={purse}
           system={currencySystem}

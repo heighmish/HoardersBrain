@@ -5,9 +5,9 @@ import {
   Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ScreenState, { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
-import { Page, PageScroll } from "@/components/Basic/Page";
 import ContainerPicker from "@/components/ContainerPicker";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import { NameDescriptionFields } from "@/components/NameDescriptionFields";
@@ -27,6 +27,7 @@ import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
+import { useItemDraft, type ItemDraftText } from "@/hooks/useItemDraft";
 import { useItemTemplate, useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import {
@@ -36,15 +37,12 @@ import {
   type AcquisitionState,
 } from "@/utils/acquisition";
 import { resolveContainerId } from "@/utils/containers";
-import { CoinDenomination, CoinPurse, CurrencySystem } from "@/utils/currency";
+import type {
+  CoinDenomination,
+  CoinPurse,
+  CurrencySystem,
+} from "@/utils/currency";
 import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
-import {
-  parseItemDraft,
-  selectVisibleTags,
-  toTemplateDraft,
-  toggleId,
-  type ItemDraftText,
-} from "@/utils/itemDraft";
 import {
   findItemTemplateByName,
   getTemplateMatchStatus,
@@ -63,16 +61,24 @@ import { Keyboard } from "react-native";
 
 type ExpandedSection = "value" | "acquisition" | "rarity" | null;
 
-interface ItemDraft extends ItemDraftText {
-  quantityText: string;
-}
-
-interface ItemFormBodyProps {
+interface FormTargetProps {
   characterId: number;
   storageId?: number;
   isTemplate: boolean;
   initialTemplate: ItemTemplate | null;
   initialName: string;
+}
+
+interface DraftBodyProps {
+  characterId: number;
+  initialTemplate: ItemTemplate | null;
+  initialName: string;
+  currencySystem: CurrencySystem;
+}
+
+interface CreateItemBodyProps extends DraftBodyProps {
+  storageId?: number;
+  purse: CoinPurse;
 }
 
 // A template priced in a coin this character doesn't have keeps no price:
@@ -90,31 +96,6 @@ const findActiveCurrency = (
       definition.abbreviation.toLowerCase() === templateCurrency.toLowerCase(),
   );
   return active?.abbreviation ?? null;
-};
-
-const createInitialDraft = (
-  template: ItemTemplate | null,
-  initialName: string,
-  system: CurrencySystem,
-  isTemplate: boolean,
-): ItemDraft => {
-  // Templates are shared by every character, so editing one keeps its own
-  // price and coin even when the active character has no such coin.
-  const activeCurrency = isTemplate
-    ? (template?.value_currency ?? null)
-    : findActiveCurrency(template, system);
-  return {
-    name: template?.name ?? initialName,
-    description: template?.description ?? "",
-    rarity: template?.rarity ?? "Common",
-    weightText: String(template?.weight ?? 1),
-    quantityText: "1",
-    valueText:
-      template?.value == null || activeCurrency === null
-        ? ""
-        : String(template.value),
-    valueCurrency: activeCurrency ?? system.primaryDenomination,
-  };
 };
 
 const CreateItemForm = () => {
@@ -142,7 +123,7 @@ const CreateItemForm = () => {
   return (
     <Page title={title}>
       {templateId === null ? (
-        <ItemFormBody
+        <CurrencyGate
           key={`${character.id}-${isTemplate}-${initialName}`}
           characterId={character.id}
           storageId={storageId}
@@ -187,7 +168,7 @@ const TemplateLoader = ({
     );
   }
   return (
-    <ItemFormBody
+    <CurrencyGate
       key={`${characterId}-${isTemplate}-${template.data.template_id}`}
       characterId={characterId}
       storageId={storageId}
@@ -198,12 +179,18 @@ const TemplateLoader = ({
   );
 };
 
-const ItemFormBody = (props: ItemFormBodyProps) => {
-  const currencies = useCharacterCurrencies(props.characterId);
+// Coin-derived defaults (value, paid currency) read the live coin set; wait for
+// it rather than seeding a draft with a fallback coin. A failed live query
+// never becomes ready, so it needs its own state.
+const CurrencyGate = ({
+  characterId,
+  storageId,
+  isTemplate,
+  initialTemplate,
+  initialName,
+}: FormTargetProps) => {
+  const currencies = useCharacterCurrencies(characterId);
 
-  // Coin-derived defaults (value, paid currency) read the live coin set; wait
-  // for it rather than seeding the draft with a fallback coin. A failed live
-  // query never becomes ready, so it needs its own state.
   if (currencies.error !== undefined) {
     return (
       <QueryScreenState
@@ -218,39 +205,66 @@ const ItemFormBody = (props: ItemFormBodyProps) => {
     return <ScreenState kind="loading" />;
   }
 
-  return (
-    <ItemFormFields
-      {...props}
+  return isTemplate ? (
+    <TemplateFormBody
+      characterId={characterId}
+      initialTemplate={initialTemplate}
+      initialName={initialName}
+      currencySystem={currencies.system}
+    />
+  ) : (
+    <CreateItemBody
+      characterId={characterId}
+      storageId={storageId}
+      initialTemplate={initialTemplate}
+      initialName={initialName}
       purse={currencies.purse}
       currencySystem={currencies.system}
     />
   );
 };
 
-interface ItemFormFieldsProps extends ItemFormBodyProps {
-  purse: CoinPurse;
-  currencySystem: CurrencySystem;
-}
-
-const ItemFormFields = ({
+const CreateItemBody = ({
   characterId,
   storageId,
-  isTemplate,
   initialTemplate,
   initialName,
   purse,
   currencySystem,
-}: ItemFormFieldsProps) => {
+}: CreateItemBodyProps) => {
   const db = useDatabase();
-  const [draft, setDraft] = useState(() =>
-    createInitialDraft(
-      initialTemplate,
-      initialName,
-      currencySystem,
-      isTemplate,
-    ),
-  );
-  const [tagSelection, setTagSelection] = useState<number[] | null>(null);
+  const characterQuery = useCharacter(characterId);
+  const weightTracking =
+    characterQuery.status === "ready"
+      ? characterQuery.data.weight_tracking
+      : true;
+
+  const allTags = useCharacterTags(characterId);
+  const templates = useItemTemplates();
+  const defaultTagIds =
+    initialTemplate === null
+      ? []
+      : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
+  const activeCurrency = findActiveCurrency(initialTemplate, currencySystem);
+
+  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
+    useItemDraft({
+      initialDraft: {
+        name: initialTemplate?.name ?? initialName,
+        description: initialTemplate?.description ?? "",
+        rarity: initialTemplate?.rarity ?? "Common",
+        weightText: String(initialTemplate?.weight ?? 1),
+        valueText:
+          initialTemplate?.value == null || activeCurrency === null
+            ? ""
+            : String(initialTemplate.value),
+        valueCurrency: activeCurrency ?? currencySystem.primaryDenomination,
+      } satisfies ItemDraftText,
+      allTags,
+      defaultTagIds,
+    });
+
+  const [quantityText, setQuantityText] = useState("1");
   // The template the toggle was switched on for ("new" = create one), so a name
   // change that retargets an existing template switches the toggle back off.
   const [saveToLibraryTarget, setSaveToLibraryTarget] = useState<
@@ -265,32 +279,10 @@ const ItemFormFields = ({
   );
   const action = useAsyncAction({ keepBusyOnSuccess: true });
 
-  const patchDraft = (next: Partial<ItemDraft>) =>
-    setDraft((prev) => ({ ...prev, ...next }));
-  const characterQuery = useCharacter(characterId);
-  const weightTracking =
-    characterQuery.status === "ready"
-      ? characterQuery.data.weight_tracking
-      : true;
-
-  const allTags = useCharacterTags(characterId);
-  const templates = useItemTemplates();
-  const templateTagIds =
-    initialTemplate === null
-      ? []
-      : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
-  const selectedTagIds = tagSelection ?? templateTagIds;
-  const visibleSelection = selectVisibleTags(allTags, selectedTagIds);
-  const toggleTag = (tagId: number) => {
-    setTagSelection((prev) => toggleId(prev ?? templateTagIds, tagId));
-  };
-
-  const selectedTagNames = visibleSelection.tags.map((tag) => tag.name);
-  const parsedDraft = parseItemDraft(draft);
   const matchingTemplate = findItemTemplateByName(templates.data, draft.name);
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
-    toTemplateDraft(parsedDraft, selectedTagNames),
+    { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
     { compareWeight: weightTracking, availableTags: allTags },
   );
   const libraryTarget = matchingTemplate?.template_id ?? "new";
@@ -300,48 +292,11 @@ const ItemFormFields = ({
   const containerList = useCharacterContainers(characterId).data;
   const containerId = resolveContainerId(containerList, selectedContainerId);
 
-  const handleDeleteTemplate = () => {
-    if (initialTemplate === null) {
-      return;
-    }
-    Keyboard.dismiss();
-    void action.run(async () => {
-      await deleteItemTemplate(db, initialTemplate.template_id);
-      goBackOr("/ItemLibrary");
-    }, "Failed to delete template.");
-  };
-
   const submit = () => {
-    const { name, description, weight, rarity, value, value_currency } =
-      parsedDraft;
-    if (name.length === 0) {
+    if (parsed.name.length === 0) {
       return;
     }
     Keyboard.dismiss();
-
-    if (isTemplate) {
-      void action.run(async () => {
-        await saveItemTemplate(
-          db,
-          {
-            name,
-            description,
-            weight,
-            rarity,
-            value,
-            value_currency,
-            default_tags: selectedTagNames,
-          },
-          {
-            templateId: initialTemplate?.template_id,
-            availableTagNames: allTags.map((tag) => tag.name),
-          },
-        );
-        goBackOr("/ItemLibrary");
-      }, "Failed to save template.");
-      return;
-    }
-
     if (containerId === null) {
       return;
     }
@@ -349,18 +304,18 @@ const ItemFormFields = ({
       await createItem(
         db,
         {
-          name,
-          description,
-          rarity,
+          name: parsed.name,
+          description: parsed.description,
+          rarity: parsed.rarity,
           character_id: characterId,
           properties: null,
-          quantity: parseClampedPositiveInt(draft.quantityText),
+          quantity: parseClampedPositiveInt(quantityText),
           storage_location_id: containerId,
-          weight: weightTracking ? weight : ZERO,
-          value,
-          value_currency,
+          weight: weightTracking ? parsed.weight : ZERO,
+          value: parsed.value,
+          value_currency: parsed.value_currency,
         },
-        visibleSelection.ids,
+        selectedTagIds,
         toItemAcquisition(acquisition, currencySystem),
         saveToLibrary ? { saveToLibrary: true } : undefined,
       );
@@ -375,15 +330,15 @@ const ItemFormFields = ({
     <PageScroll
       footer={
         <Button
-          title={isTemplate && initialTemplate !== null ? "Save" : "Create"}
+          title="Create"
           onPress={submit}
           loading={action.submitting}
           disabled={
             action.submitting ||
-            draft.name.trim().length === 0 ||
-            (!isTemplate && containerId === null)
+            parsed.name.length === 0 ||
+            containerId === null
           }
-          testID={isTemplate ? "save-template-button" : "create-item-button"}
+          testID="create-item-button"
           fullWidth
         />
       }
@@ -392,32 +347,29 @@ const ItemFormFields = ({
         testIdPrefix="item"
         name={draft.name}
         description={draft.description}
-        onChangeName={(name) => patchDraft({ name })}
-        onChangeDescription={(description) => patchDraft({ description })}
+        onChangeName={(name) => patch({ name })}
+        onChangeDescription={(description) => patch({ description })}
       />
 
       <ItemQuantityWeightRow
-        quantityText={draft.quantityText}
-        onChangeQuantityText={(quantityText) => patchDraft({ quantityText })}
+        quantityText={quantityText}
+        onChangeQuantityText={setQuantityText}
         weightText={draft.weightText}
-        onChangeWeightText={(weightText) => patchDraft({ weightText })}
-        showQuantity={!isTemplate}
-        showWeight={isTemplate || weightTracking}
+        onChangeWeightText={(weightText) => patch({ weightText })}
+        showWeight={weightTracking}
       />
 
-      {!isTemplate ? (
-        <Section label="Container">
-          <ContainerPicker
-            containers={containerList}
-            selectedId={containerId}
-            onSelect={setSelectedContainerId}
-            testIdPrefix="item-container"
-            emptyText="No containers"
-          />
-        </Section>
-      ) : null}
+      <Section label="Container">
+        <ContainerPicker
+          containers={containerList}
+          selectedId={containerId}
+          onSelect={setSelectedContainerId}
+          testIdPrefix="item-container"
+          emptyText="No containers"
+        />
+      </Section>
 
-      <Section label={isTemplate ? "Default tags" : "Tags"}>
+      <Section label="Tags">
         {allTags.length === 0 ? (
           <ThemedText variant="subhead">No tags</ThemedText>
         ) : (
@@ -434,38 +386,34 @@ const ItemFormFields = ({
           <ItemValueDisclosure
             valueText={draft.valueText}
             valueCurrency={draft.valueCurrency}
-            onChangeValueText={(valueText) => patchDraft({ valueText })}
-            onChangeValueCurrency={(valueCurrency) =>
-              patchDraft({ valueCurrency })
-            }
+            onChangeValueText={(valueText) => patch({ valueText })}
+            onChangeValueCurrency={(valueCurrency) => patch({ valueCurrency })}
             system={currencySystem}
             isOpen={expanded === "value"}
             onToggle={() => toggle("value")}
           />
-          {!isTemplate ? (
-            <Disclosure
-              label="Acquisition"
-              summary={acquisitionSummary(acquisition)}
-              highlighted={acquisition.kind !== "none"}
-              isOpen={expanded === "acquisition"}
-              onToggle={() => toggle("acquisition")}
-              testID="item-acquisition-row"
-            >
-              <ItemAcquisitionSection
-                state={acquisition}
-                onChange={setAcquisition}
-                itemValue={{
-                  text: draft.valueText,
-                  currency: draft.valueCurrency,
-                }}
-                purse={purse}
-                system={currencySystem}
-              />
-            </Disclosure>
-          ) : null}
+          <Disclosure
+            label="Acquisition"
+            summary={acquisitionSummary(acquisition)}
+            highlighted={acquisition.kind !== "none"}
+            isOpen={expanded === "acquisition"}
+            onToggle={() => toggle("acquisition")}
+            testID="item-acquisition-row"
+          >
+            <ItemAcquisitionSection
+              state={acquisition}
+              onChange={setAcquisition}
+              itemValue={{
+                text: draft.valueText,
+                currency: draft.valueCurrency,
+              }}
+              purse={purse}
+              system={currencySystem}
+            />
+          </Disclosure>
           <RarityDisclosure
             value={draft.rarity}
-            onChange={(rarity) => patchDraft({ rarity })}
+            onChange={(rarity) => patch({ rarity })}
             isOpen={expanded === "rarity"}
             onToggle={() => toggle("rarity")}
             rowTestID="item-rarity-row"
@@ -474,7 +422,7 @@ const ItemFormFields = ({
         </DisclosureCard>
       </Section>
 
-      {!isTemplate && templates.isReady && templateStatus !== "synced" ? (
+      {templates.isReady && templateStatus !== "synced" ? (
         <Section label="Library">
           <DisclosureCard>
             <SwitchRow
@@ -493,7 +441,152 @@ const ItemFormFields = ({
         </Section>
       ) : null}
 
-      {isTemplate && initialTemplate !== null ? (
+      <InlineError message={action.error} />
+    </PageScroll>
+  );
+};
+
+const TemplateFormBody = ({
+  characterId,
+  initialTemplate,
+  initialName,
+  currencySystem,
+}: DraftBodyProps) => {
+  const db = useDatabase();
+  const allTags = useCharacterTags(characterId);
+  const defaultTagIds =
+    initialTemplate === null
+      ? []
+      : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
+  // Templates are shared by every character, so editing one keeps its own
+  // price and coin even when the active character has no such coin.
+  const templateCurrency = initialTemplate?.value_currency ?? null;
+
+  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
+    useItemDraft({
+      initialDraft: {
+        name: initialTemplate?.name ?? initialName,
+        description: initialTemplate?.description ?? "",
+        rarity: initialTemplate?.rarity ?? "Common",
+        weightText: String(initialTemplate?.weight ?? 1),
+        valueText:
+          initialTemplate?.value == null || templateCurrency === null
+            ? ""
+            : String(initialTemplate.value),
+        valueCurrency: templateCurrency ?? currencySystem.primaryDenomination,
+      } satisfies ItemDraftText,
+      allTags,
+      defaultTagIds,
+    });
+
+  const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const action = useAsyncAction({ keepBusyOnSuccess: true });
+
+  const handleDeleteTemplate = () => {
+    if (initialTemplate === null) {
+      return;
+    }
+    Keyboard.dismiss();
+    void action.run(async () => {
+      await deleteItemTemplate(db, initialTemplate.template_id);
+      goBackOr("/ItemLibrary");
+    }, "Failed to delete template.");
+  };
+
+  const submit = () => {
+    if (parsed.name.length === 0) {
+      return;
+    }
+    Keyboard.dismiss();
+    void action.run(async () => {
+      await saveItemTemplate(
+        db,
+        {
+          name: parsed.name,
+          description: parsed.description,
+          weight: parsed.weight,
+          rarity: parsed.rarity,
+          value: parsed.value,
+          value_currency: parsed.value_currency,
+          default_tags: selectedTags.map((tag) => tag.name),
+        },
+        {
+          templateId: initialTemplate?.template_id,
+          availableTagNames: allTags.map((tag) => tag.name),
+        },
+      );
+      goBackOr("/ItemLibrary");
+    }, "Failed to save template.");
+  };
+
+  const toggle = (section: Exclude<ExpandedSection, null>) =>
+    setExpanded((prev) => (prev === section ? null : section));
+
+  return (
+    <PageScroll
+      footer={
+        <Button
+          title={initialTemplate !== null ? "Save" : "Create"}
+          onPress={submit}
+          loading={action.submitting}
+          disabled={action.submitting || parsed.name.length === 0}
+          testID="save-template-button"
+          fullWidth
+        />
+      }
+    >
+      <NameDescriptionFields
+        testIdPrefix="item"
+        name={draft.name}
+        description={draft.description}
+        onChangeName={(name) => patch({ name })}
+        onChangeDescription={(description) => patch({ description })}
+      />
+
+      <ItemQuantityWeightRow
+        quantityText="1"
+        onChangeQuantityText={() => undefined}
+        weightText={draft.weightText}
+        onChangeWeightText={(weightText) => patch({ weightText })}
+        showQuantity={false}
+        showWeight
+      />
+
+      <Section label="Default tags">
+        {allTags.length === 0 ? (
+          <ThemedText variant="subhead">No tags</ThemedText>
+        ) : (
+          <TagPicker
+            tags={allTags}
+            selectedTagIds={selectedTagIds}
+            onToggle={toggleTag}
+          />
+        )}
+      </Section>
+
+      <Section label="Optional details">
+        <DisclosureCard divided>
+          <ItemValueDisclosure
+            valueText={draft.valueText}
+            valueCurrency={draft.valueCurrency}
+            onChangeValueText={(valueText) => patch({ valueText })}
+            onChangeValueCurrency={(valueCurrency) => patch({ valueCurrency })}
+            system={currencySystem}
+            isOpen={expanded === "value"}
+            onToggle={() => toggle("value")}
+          />
+          <RarityDisclosure
+            value={draft.rarity}
+            onChange={(rarity) => patch({ rarity })}
+            isOpen={expanded === "rarity"}
+            onToggle={() => toggle("rarity")}
+            rowTestID="item-rarity-row"
+            testIdPrefix="item-rarity"
+          />
+        </DisclosureCard>
+      </Section>
+
+      {initialTemplate !== null ? (
         <Button
           title="Delete template"
           variant="destructiveOutline"
