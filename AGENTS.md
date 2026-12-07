@@ -33,6 +33,23 @@ Run `npm run check` before declaring any task done.
 - Write functional labels and neutral placeholders only — product copy, taglines, and empty-state prose are owner-written.
 - Comments are for non-obvious constraints only (platform bugs, required call order, sanctioned off-grid tokens).
 
+## Naming & IP hygiene
+
+Use unbranded, generic terminology in everything that ships or is committed:
+code identifiers, theme/preset names, UI copy, docs, seed data, Maestro flows,
+and screenshots.
+
+- Do not use third-party product names, trademarks, or proper nouns owned by
+  another game or publisher. Describe compatibility generically.
+- Keep demo and fixture data generic; do not ship names taken from licensed
+  content.
+- If externally licensed content is used intentionally, include the required
+  attribution/NOTICE; otherwise use generic data.
+- Generic mechanics and everyday words are fine — don't rename them
+  unnecessarily.
+- When renaming, update every surface in the same change: presets, sample data,
+  Maestro assertions, docs, and `docs/ui-reference/` screenshots.
+
 ## Verification
 
 1. `npm run check` — lint, typecheck, design-token, and unused-code checks.

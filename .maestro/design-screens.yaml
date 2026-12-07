@@ -107,7 +107,7 @@ name: Capture visual evidence across the core journey
 
 - tapOn:
     id: storage-name-input
-- inputText: "Bag of Holding"
+- inputText: "Extra-dimensional Satchel"
 - pressKey: Enter
 - pressKey: Enter
 - tapOn:
@@ -117,7 +117,7 @@ name: Capture visual evidence across the core journey
     id: create-storage-button
 
 - extendedWaitUntil:
-    visible: ".*Bag of Holding.*"
+    visible: ".*Extra-dimensional Satchel.*"
     timeout: 30000
 
 - tapOn:
@@ -126,17 +126,17 @@ name: Capture visual evidence across the core journey
     visible:
       id: item-name-input
     timeout: 30000
-- tapOn: "Bag of Holding"
+- tapOn: "Extra-dimensional Satchel"
 - takeScreenshot: 09-create-item-form
 
 - tapOn:
     id: item-name-input
-- inputText: "Rope of Climbing"
+- inputText: "Climbing Rope"
 - tapOn:
     id: create-item-button
 
 - extendedWaitUntil:
-    visible: "Rope of Climbing"
+    visible: "Climbing Rope"
     timeout: 30000
 
 # QA Hero's default container is id 5, so the new container is id 6.
@@ -205,11 +205,11 @@ name: Capture visual evidence across the core journey
 - tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
-    visible: "Mind Flayer · System"
+    visible: "Amethyst · System"
     timeout: 30000
 - tapOn:
     id: theme-mode-dark
-- assertVisible: "Mind Flayer · Dark"
+- assertVisible: "Amethyst · Dark"
 - takeScreenshot: 12-theme-dark
 
 - tapOn:

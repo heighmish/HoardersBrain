@@ -204,7 +204,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           />
           <SwitchRow
             label="Fixed weight"
-            description="Ignores contents (e.g. Bag of Holding)"
+            description="Ignores contents (e.g. extra-dimensional bag)"
             value={draft.is_fixed_weight}
             onValueChange={(is_fixed_weight) => patch({ is_fixed_weight })}
             testID="fixed-weight-toggle"

@@ -1,4 +1,4 @@
-/** 5e coin set seeded for every character (unit_value = copper pieces per coin). */
+/** Default coin set seeded for every character (unit_value = copper pieces per coin). */
 export const DEFAULT_CURRENCY_DEFINITIONS = [
   {
     name: "Platinum",

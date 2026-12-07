@@ -11,8 +11,8 @@ type ThemePreset = {
 
 export const themePresets = [
   {
-    id: "mind-flayer",
-    name: "Mind Flayer",
+    id: "amethyst",
+    name: "Amethyst",
     light: {
       background: "#F6F5FB",
       surface: "#FFFFFF",

@@ -1,8 +1,8 @@
 # HoardersBrain — Product Roadmap
 
-Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and friends).
+Inventory & encumbrance tracker for tabletop RPGs (d20 fantasy systems and friends).
 
-**North star:** sensible defaults out of the box, deep customization underneath. A player creates a character and gets a working 5e-style inventory with no setup. We build and polish the core tabletop loop first (inventory, currency & services, ledger, sorting, templates), then layer deep homebrew customization (custom currencies, rarities, attributes, encumbrance bands, campaigns) underneath once the core experience is rock-solid.
+**North star:** sensible defaults out of the box, deep customization underneath. A player creates a character and gets a working d20-style inventory with no setup. We build and polish the core tabletop loop first (inventory, currency & services, ledger, sorting, templates), then layer deep homebrew customization (custom currencies, rarities, attributes, encumbrance bands, campaigns) underneath once the core experience is rock-solid.
 
 ## Current state (Dec 2026)
 
@@ -34,12 +34,12 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 Pulled forward so every screen builds on real tokens instead of the Expo starter palette. Themes are data, with curated presets plus a persisted System/Light/Dark override.
 
 - [x] Semantic token layer (background, surface, text, accent, feedback, border) + ThemeProvider honoring `userInterfaceStyle: "automatic"`, with a persisted System/Light/Dark override
-- [x] Presets as data: mind-flayer-purple default plus well-known palettes (Tokyo Night, Catppuccin Mocha/Latte, Nord, Gruvbox), light and dark variants
+- [x] Presets as data: Amethyst (purple) default plus well-known palettes (Tokyo Night, Catppuccin Mocha/Latte, Nord, Gruvbox), light and dark variants
 - [ ] Custom palettes: deferred (Nov 2026) — data layer and ThemeContext API stay in as the baseline; editor UI dropped until presets and dark mode mature
 - [x] Theme settings screen: mode switch, preset picker
 - [x] Visual pass over all existing screens (type scale, cards, buttons + press states, inputs, badges, Dynamic Type, WCAG AA contrast)
 - [x] Migrate every screen and component off raw `Colours` literals; rarity colors split out of the theme
-- [x] Brand concept woven through the visual identity: "a brain in a treasure chest" — mind-flayer hoarding loot; purple-forward accent mood
+- [x] Brand concept woven through the visual identity: "a brain in a treasure chest" — a mind hoarding loot; purple-forward accent mood
 - [x] `TOKENS.md` theming guide
 
 ## Phase 1 — CRUD completeness *(M)* — Done
@@ -62,7 +62,7 @@ Core tabletop inventory ergonomics, hierarchical tags replacing `item_type`, ite
 - [x] Inline collapsible container cards with `ContainerMenuSheet` (`...`) for Edit and Delete (with type-name confirmation)
 - [x] Unified `ItemDetail` with inline editing, move/split stack, quick use (`Use 1`), and collapsible Remove section (Sell / Drop / Transfer / instant Delete)
 - [x] Redesigned item and storage creation forms with disclosure sections and sensible defaults
-- [x] Hierarchical tags (`tags` + `item_tags`: character or global scope, one-level nesting, `is_usable` flag), seeded with 5e-flavored defaults (`Consumable → Potion/Scroll/Ammunition/Food & Drink`, `Weapon`, `Armor`, `Magic`, `Tool`, `Treasure`, `Misc`) and managed in Settings → Tags
+- [x] Hierarchical tags (`tags` + `item_tags`: character or global scope, one-level nesting, `is_usable` flag), seeded with fantasy-flavored defaults (`Consumable → Potion/Scroll/Ammunition/Food & Drink`, `Weapon`, `Armor`, `Magic`, `Tool`, `Treasure`, `Misc`) and managed in Settings → Tags
 - [x] Quick use (`-1` button on inventory rows + `Use 1` in `ItemDetail`) decrementing quantity and writing ledger entries
 - [x] Item `value` + `value_currency`, Buy flow in `CreateItemForm` (with purse deduction & change preview), Sell flow in `ItemDetail` (50%/100% quick picks + purse credit), plus Looted / Found / Drop notes
 - [x] Virtualized inventory list, floating search pill (searches name, description, rarity, and parent/child tags), `Usable` & tag filter chips, display column/row toggles (`InventoryDisplaySheet`), and side-by-side Currency & Encumbrance summary tiles
@@ -118,7 +118,7 @@ Intentionally sequenced after the core tabletop loop is proven and polished. Cus
 Currencies become data instead of hardcoded columns (`pp/gp/sp/cp`).
 
 - [x] Schema: currency **definitions** (name, abbreviation, integer unit value, primary flag) and **balances**
-- [x] Migration: seed each existing character with the 5e set (pp/gp/sp/cp, base-10 chain), carry over balances from the old columns, drop the old columns
+- [x] Migration: seed each existing character with the default set (pp/gp/sp/cp, base-10 chain), carry over balances from the old columns, drop the old columns
 - [x] New characters get the default set seeded
 - [x] Currency management UI (Settings → Currencies): add custom (e.g. electrum at 1 ep = 5 sp), rename, revalue, remove defaults, choose the primary coin
 - [x] Wire Currency tile, Spend/Receive/Edit sheet, item values, and Buy/Sell flows to N currency definitions
@@ -128,25 +128,25 @@ Currencies become data instead of hardcoded columns (`pp/gp/sp/cp`).
 
 ### Phase 7 — Data-driven rarities *(M)*
 
-- [ ] Schema: rarity definitions (name, color, sort order) seeded with 5e defaults (Common, Uncommon, Rare, Very Rare, Legendary)
+- [ ] Schema: rarity definitions (name, color, sort order) seeded with default tiers (Common, Uncommon, Rare, Very Rare, Legendary)
 - [ ] Drop `items_rarity_valid` / `storage_rarity_valid` CHECK constraints once rarities live in a table
 - [ ] Rarity management UI: add, rename, recolor, remove, reorder
 - [ ] Badges and rarity pickers read from data instead of the hardcoded `Rarity` union + `src/constants/rarity.ts`
 
 ### Phase 8 — Custom attributes *(M)*
 
-User-defined attributes on items. Attunement is the canonical case — a 5e-flavored boolean attribute, not a hardcoded feature.
+User-defined attributes on items. Attunement is the canonical case — a fantasy-flavored boolean attribute, not a hardcoded feature.
 
 - [ ] Schema: attribute definitions (name, value type: text / number / boolean) + values on items (`properties` JSON or join table)
 - [ ] Assign and edit attributes in the item form and `ItemDetail`
 - [ ] Filter by attribute ("show everything requiring attunement")
-- [ ] Ship an "Attunement" boolean in the default definitions so 5e users get it for free
+- [ ] Ship an "Attunement" boolean in the default definitions so d20 users get it for free
 
 ### Phase 9 — Configurable encumbrance *(M)*
 
 - [ ] Bands as data: N thresholds with labels and colors (current fixed warning ≥ max, error ≥ 1.5× max becomes the default)
-- [ ] Optional stat field on character (e.g. Strength) so bands can calculate from it (5e: max = STR × 15)
-- [ ] Per-container capacity limits with over-limit warning (e.g. Bag of Holding = 500 lb)
+- [ ] Optional stat field on character (e.g. Strength) so bands can calculate from it (d20: max = STR × 15)
+- [ ] Per-container capacity limits with over-limit warning (e.g. extra-dimensional satchel = 500 lb)
 - [ ] Band editor UI; Carrying/Encumbrance tile renders bands from data
 
 ### Phase 10 — Campaigns & Creation Presets *(L)*
@@ -157,7 +157,7 @@ Characters either own their definitions or inherit a campaign's. Balances and in
 - [ ] Characters can join/leave a campaign; "Create campaign from this character's settings"
 - [ ] Character switcher groups characters by campaign
 - [ ] Inheritance policy: definitions owned by character XOR campaign (no partial overrides to start)
-- [ ] "Start from" picker at character creation: 5e default / blank (PF2e later via pack), seeding editable definitions
+- [ ] "Start from" picker at character creation: default / blank (second d20 pack later), seeding editable definitions
 
 ---
 
@@ -172,12 +172,12 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 - **Item abilities & inline dice formatting** *(re-evaluate before Phase 5 Item Library so templates can adopt it if kept)*:
   - *Description vs. abilities:* consider separating flavor/appearance (e.g. *"Swirling buckler with an insignia of a snake"*) from mechanical rules/abilities (e.g. *"Add 1d6 on reflex saves"*). Needs a reality check on whether two fields is too heavy when many players leave both blank and just remember.
   - *Inline auto-formatting (visual-only first):* parse dice notation (`1d6`, `2d4+2`, etc.) from plain text into subtle die-icon styling at render time. Non-interactive initially — hooking up tap-to-roll later is straightforward if we want in-game rolling. Note: rendering formatted tokens would mean revisiting `ItemDetail`'s always-editable `TextInput`.
-  - *Containers:* open question on whether containers would also carry abilities/effects and where that would appear, since specific cases like Bag of Holding are already partially covered by `is_fixed_weight` and planned capacity limits.
+  - *Containers:* open question on whether containers would also carry abilities/effects and where that would appear, since specific cases like extra-dimensional containers are already partially covered by `is_fixed_weight` and planned capacity limits.
 
 ## Icebox
 
 - **5.1 SRD item catalog** — ship the 5.1 SRD (CC-BY-4.0, needs only attribution) as preloaded templates in the Item Library.
-- **Pathfinder 2e pack** — bulk instead of pounds, item levels, PF2e rarity semantics (common/uncommon/rare/unique), same base-10 coin chain; ships as a creation preset.
+- **Second d20 system pack** — bulk instead of pounds, item levels, alternate rarity semantics (common/uncommon/rare/unique), same base-10 coin chain; ships as a creation preset.
 - **Multiplayer campaign sync + party view** — needs a proper backend (API + auth); party view shows all characters in a campaign with combined carry capacity for dividing loot.
 - **Export/import** — JSON backup of a character or campaign; sharing between devices.
 - **Magic item charge tracking** (may end up covered by custom attributes), gems/art quick-add with value, dice roller (could later hook into inline formatted dice tokens), weight unit preference (lbs/kg).
@@ -197,7 +197,7 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 - **Currency model** (Dec 2026) — 1–6 coins per character, always sorted largest to smallest (no manual reorder). Every coin is a whole multiple of the smallest; values are entered as "1 X = N Y" (or flipped for a new smallest coin) and rescale unit values plus ledger history invisibly when needed. One primary coin: totals display in it, new prices default to it, and it can't be deleted. Existing item prices keep the coin they were entered in. Deleting a coin converts its balance greedily (unconvertible remainder logged) and its item prices to the primary. All coins are exchangeable; coin weight and system presets come later.
 - **Committed UI reference snapshots** (Dec 2026) — `npm run screenshots` captures `.maestro/design-screens.yaml` and compresses 1x WebP snapshots into `docs/ui-reference/` so agents and reviews have up-to-date visual context without booting a simulator first.
 
-- **Core tabletop loop before deep customization** (Nov 2026) — ship services/currency transactions, Ledger, sorting, and item library first on the 5e foundation; push data-driven currencies/rarities, custom attributes, configurable encumbrance, and campaigns toward the end so the core app is great before taking on heavy customization complexity.
+- **Core tabletop loop before deep customization** (Nov 2026) — ship services/currency transactions, Ledger, sorting, and item library first on the d20 foundation; push data-driven currencies/rarities, custom attributes, configurable encumbrance, and campaigns toward the end so the core app is great before taking on heavy customization complexity.
 - **Services & resolved coin transactions** (Nov 2026) — reuse the Buy/Sell purse-preview pattern for immediately resolved non-item transactions (inn, tavern, services, quest rewards) so they deduct/credit the purse and log to the ledger without creating dummy items.
 - **Tags replace item types** (Nov 2026) — hierarchical tags (`tags` + `item_tags` with `parent_tag_id` and `is_usable`) replace the legacy `item_type` column (YAGNI). Tag creation and editing stay centralized in Settings → Tags rather than inline in item forms.
 - **Equipped state dropped** (Nov 2026) — YAGNI as a first-class item field; players who want it can tag items (or use custom attributes later).
@@ -211,7 +211,7 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 - **Container deletion** (Nov 2026, revised) — soft deletion only: rows are flagged with `deleted_at`, never removed; every container is deletable including the carrying one; items stay attached to a soft-deleted container. Item transfer targets the carrying-role container (`carrying = true`), creating one only as a fallback.
 - **Checkbox semantics** (Nov 2026) — ROADMAP checkboxes record implementation, not UX quality.
 - **Weight tracking** (Nov 2026) — per-character `weight_tracking` boolean column (default on).
-- **Design direction** (Nov 2026) — polished native iOS base; themes are data (mind-flayer-purple default + curated palettes). Brand concept (not an asset task): an open fantasy chest holding a brain amid scattered loot.
+- **Design direction** (Nov 2026) — polished native iOS base; themes are data (Amethyst purple default + curated palettes). Brand concept (not an asset task): an open fantasy chest holding a brain amid scattered loot.
 - **Testing architecture** (Nov 2026, revised) — owner decision: agents do not write tests and the jest unit suite was removed entirely. Verification is `npm run check` plus on-device checks on the owner's Android dev build; Maestro E2E remains a coordinator-run merge gate against a stable Release build.
 - **Currency UX priority** (Nov 2026) — currency is a first-class surface: balances readable at a glance, spend/gain flows fast to reach; encumbrance stays optional-tier via the weight-tracking toggle.
 - **Custom palettes deferred** (Nov 2026) — editor UI dropped to keep the theme screen simple; presets + mode switching are the focus for now.

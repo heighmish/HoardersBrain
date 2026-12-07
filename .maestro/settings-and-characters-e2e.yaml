@@ -30,7 +30,7 @@ name: Theme, character settings, rename, switch, and delete end to end
 - tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
-    visible: "Mind Flayer · System"
+    visible: "Amethyst · System"
     timeout: 30000
 - tapOn:
     id: theme-preset-tokyo-night

@@ -2,7 +2,7 @@
 
 Every screen draws from one visual source of truth: the theme tokens exposed by
 `useTheme()`. Read this before building a new screen. The brand is "a brain in a
-treasure chest" — a mind flayer hoarding loot, purple-forward. Beyond the
+treasure chest" — a mind hoarding loot, purple-forward. Beyond the
 tokens, this guide carries the design rules: copy, footguns, layout regression
 checks, and verification.
 
@@ -37,7 +37,7 @@ theme.shadows      // { card: "0 1px 2px rgba(0,0,0,0.05)", raised: "0 4px 12px 
 theme.motion       // { fast: 150, base: 250, slow: 400 } — feedback, elements, surfaces
 theme.mode         // "system" | "light" | "dark"  — the user's preference
 theme.resolvedMode // "light" | "dark" — what is actually rendered
-theme.presetId     // "mind-flayer" | "tokyo-night" | "catppuccin" | "nord" | "gruvbox" | "custom:<id>"
+theme.presetId     // "amethyst" | "tokyo-night" | "catppuccin" | "nord" | "gruvbox" | "custom:<id>"
 theme.presetName   // display name of the active preset
 theme.customPalettes
 theme.selectPreset(presetId)
@@ -66,9 +66,9 @@ theme.colors.error            // feedback tone (≥ 1.5× max encumbrance, ≥ 4
 ```
 
 Presets ship as **data** in `src/constants/themePresets.ts` (each defines `light`
-and `dark` variants; sources are official palettes: Mind Flayer, Tokyo
-Night, Catppuccin Mocha/Latte, Nord, Gruvbox). Custom palettes use the same
-semantic shape (editor UI deferred; see `ROADMAP.md`).
+and `dark` variants; sources are open palettes: Dracula — shipped as Amethyst —
+plus Tokyo Night, Catppuccin Mocha/Latte, Nord, and Gruvbox). Custom palettes
+use the same semantic shape (editor UI deferred; see `ROADMAP.md`).
 
 ## Type scale
 
@@ -88,7 +88,7 @@ labels (Button, NumericInput):
 ```tsx
 import ThemedText from "@/components/Basic/ThemedText";
 
-<ThemedText variant="title">Bag of Holding</ThemedText>
+<ThemedText variant="title">Extra-dimensional Satchel</ThemedText>
 <ThemedText variant="body" style={{ color: theme.colors.accentSecondary }}>
   Every great hoard begins with a mind.
 </ThemedText>
