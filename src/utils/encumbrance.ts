@@ -1,15 +1,15 @@
 import { formatDecimal } from "@/utils/numbers";
 
-export type EncumbranceTone = "success" | "warning" | "error";
+type EncumbranceTone = "success" | "warning" | "error";
 
 // Spoken status words keep encumbrance meaning out of color alone.
-export const ENCUMBRANCE_STATUS_LABEL: Record<EncumbranceTone, string> = {
+const ENCUMBRANCE_STATUS_LABEL: Record<EncumbranceTone, string> = {
   success: "Normal",
   warning: "Encumbered",
   error: "Overloaded",
 };
 
-export const determineEncumbranceTone = (
+const determineEncumbranceTone = (
   carrying: number,
   maxEncumbrance: number,
 ): EncumbranceTone => {
@@ -37,12 +37,12 @@ const rawEncumbranceRatio = (
   return Math.max(0, carrying) / maxEncumbrance;
 };
 
-export const calculateEncumbrancePercent = (
+const calculateEncumbrancePercent = (
   carrying: number,
   maxEncumbrance: number,
 ): number => Math.round(rawEncumbranceRatio(carrying, maxEncumbrance) * 100);
 
-export const calculateEncumbranceFillRatio = (
+const calculateEncumbranceFillRatio = (
   carrying: number,
   maxEncumbrance: number,
 ): number => Math.min(1, rawEncumbranceRatio(carrying, maxEncumbrance));
@@ -60,7 +60,7 @@ interface EncumbranceContainerLike {
   is_fixed_weight: boolean;
 }
 
-export const sumCarriedWeight = (
+const sumCarriedWeight = (
   items: readonly EncumbranceItemLike[],
   containers: readonly EncumbranceContainerLike[],
 ): number => {

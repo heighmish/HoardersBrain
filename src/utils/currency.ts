@@ -338,7 +338,7 @@ export const creditPurse = (
 };
 
 /** Outcome of previewing a spend or receive against the current purse. */
-export type PursePreview =
+type PursePreview =
   | { status: "empty" }
   | { status: "changed"; nextPurse: CoinPurse }
   | {

@@ -32,7 +32,7 @@ export const usePersistedState = <T>(
       return parse(JSON.parse(raw));
     } catch (error) {
       if (messages?.loadErrorMessage !== undefined) {
-        console.warn(messages.loadErrorMessage, error);
+        console.error(messages.loadErrorMessage, error);
       }
       return defaults;
     }

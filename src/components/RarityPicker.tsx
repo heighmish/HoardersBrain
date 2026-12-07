@@ -65,5 +65,3 @@ export const RarityDisclosure = ({
     />
   </Disclosure>
 );
-
-export default RarityPicker;

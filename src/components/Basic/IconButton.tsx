@@ -19,7 +19,7 @@ interface IconButtonProps {
  * Accessible icon-only control with a minimum touch target. Callers own the
  * icon color and any layout extras through `style`.
  */
-export const IconButton = ({
+const IconButton = ({
   accessibilityLabel,
   onPress,
   testID,

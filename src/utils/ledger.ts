@@ -61,7 +61,7 @@ interface LedgerDayGroup<T> {
 
 const UNKNOWN_DAY_KEY = "unknown";
 
-export const groupLedgerEntriesByDay = <T extends { timestamp: string | null }>(
+const groupLedgerEntriesByDay = <T extends { timestamp: string | null }>(
   entries: readonly T[],
   now?: Date,
 ): LedgerDayGroup<T>[] => {

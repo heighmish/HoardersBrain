@@ -26,7 +26,7 @@ export const Section = ({ label, gap = "xs", children }: SectionProps) => (
   </View>
 );
 
-export const CardDivider = () => {
+const CardDivider = () => {
   const theme = useTheme();
 
   return (
@@ -37,7 +37,10 @@ export const CardDivider = () => {
 interface DisclosureCardProps {
   children: ReactNode;
   background?: "surface" | "background";
-  /** Inserts a hairline divider between adjacent children. */
+  /**
+   * Inserts a hairline divider between adjacent children. Children must render
+   * unconditionally (hoist `null` checks to the parent) to avoid dangling dividers.
+   */
   divided?: boolean;
 }
 

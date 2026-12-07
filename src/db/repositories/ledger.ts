@@ -23,7 +23,7 @@ export const insertLedgerEntryInTx = (
   tx.insert(ledgerTable).values(entry).run();
 };
 
-export type ItemLedgerEntry = {
+type ItemLedgerEntry = {
   event_type: LedgerEventType;
   quantity_delta?: number | null;
   value_delta?: number | null;

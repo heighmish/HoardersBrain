@@ -10,7 +10,6 @@ import {
   useInventoryDisplay,
 } from "@/stores/InventoryDisplayContext";
 import { router } from "expo-router";
-import React from "react";
 
 const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
   column.prefKey === null
@@ -33,6 +32,7 @@ const InventoryDisplaySheet = () => {
     subtitle?: string,
   ) => (
     <SwitchRow
+      key={key}
       label={label}
       description={subtitle}
       value={prefs[key]}
@@ -55,11 +55,9 @@ const InventoryDisplaySheet = () => {
 
       <Section label="Columns" gap="xs">
         <DisclosureCard background="background" divided>
-          {COLUMN_TOGGLES.map((column) => (
-            <React.Fragment key={column.key}>
-              {toggleRow(column.prefKey, column.label)}
-            </React.Fragment>
-          ))}
+          {COLUMN_TOGGLES.map((column) =>
+            toggleRow(column.prefKey, column.label),
+          )}
         </DisclosureCard>
       </Section>
 

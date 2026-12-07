@@ -75,6 +75,17 @@ const createInitialState = (
 const clampToMax = (text: string, max: number) =>
   Number.parseInt(text, 10) > max ? String(max) : text;
 
+const applyPatch = <T extends object>(
+  current: T,
+  patch: NoInfer<Partial<T>>,
+): T | null => {
+  const keys = Object.keys(patch) as (keyof T)[];
+  if (keys.every((key) => current[key] === patch[key])) {
+    return null;
+  }
+  return { ...current, ...patch };
+};
+
 const prefillSellDraft = (
   sell: SellDraft,
   draftValue: number | null,
@@ -157,12 +168,18 @@ const removeReducer = (
         sell: { ...state.sell, qtyText: action.value, amountText: nextAmount },
       };
     }
-    case "PATCH_SELL":
-      return { ...state, sell: { ...state.sell, ...action.patch } };
-    case "PATCH_DROP":
-      return { ...state, drop: { ...state.drop, ...action.patch } };
+    case "PATCH_SELL": {
+      const next = applyPatch(state.sell, action.patch);
+      return next === null ? state : { ...state, sell: next };
+    }
+    case "PATCH_DROP": {
+      const next = applyPatch(state.drop, action.patch);
+      return next === null ? state : { ...state, drop: next };
+    }
     case "SET_TRANSFER_TARGET":
-      return { ...state, transferTargetId: action.characterId };
+      return state.transferTargetId === action.characterId
+        ? state
+        : { ...state, transferTargetId: action.characterId };
     case "RESET_SELL":
       return {
         ...state,
