@@ -61,11 +61,12 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
     router.dismiss();
   };
 
+  const nameMatches =
+    step.kind === "confirmingDelete" &&
+    step.confirmText.trim() === container.name.trim();
+
   const deleteContainer = () => {
-    if (
-      step.kind !== "confirmingDelete" ||
-      step.confirmText.trim() !== container.name.trim()
-    ) {
+    if (!nameMatches) {
       return;
     }
 
@@ -76,8 +77,7 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
   };
 
   if (step.kind === "confirmingDelete") {
-    const canDelete =
-      !submitting && step.confirmText.trim() === container.name.trim();
+    const canDelete = !submitting && nameMatches;
 
     return (
       <SheetContainer title="Delete container?" onClose={closeSheet}>

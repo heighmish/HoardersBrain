@@ -1,10 +1,6 @@
 import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
-import {
-  CardDivider,
-  DisclosureCard,
-  SectionLabel,
-} from "@/components/Basic/DisclosureSection";
+import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import EmptyState from "@/components/Basic/EmptyState";
 import FormFooter from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
@@ -23,16 +19,24 @@ import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { filterItemTemplates } from "@/utils/itemTemplates";
+import { resolveContainerId } from "@/utils/containers";
+import {
+  filterItemTemplates,
+  findItemTemplateByName,
+} from "@/utils/itemTemplates";
 import { dismissToInventory, openItemForm } from "@/utils/navigation";
 import { parsePositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { formatCount } from "@/utils/text";
 import { router, useLocalSearchParams } from "expo-router";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
 const MAX_STAGED_QUANTITY = 999;
+const MAX_STAGED_QUANTITY_DIGITS = String(MAX_STAGED_QUANTITY).length;
+
+/** Digits already in the staging map, defaulting to 0 for blank entries. */
+const parseStagedQty = (raw: string): number => Number.parseInt(raw, 10) || 0;
 
 const AddFromLibrary = () => {
   const character = useSelectedCharacter();
@@ -72,16 +76,7 @@ const AddFromLibraryBody = ({
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const action = useAsyncAction({ keepBusyOnSuccess: true });
 
-  const containerId =
-    selectedContainerId !== null &&
-    containerList.some(
-      (container) => container.storage_location_id === selectedContainerId,
-    )
-      ? selectedContainerId
-      : ((
-          containerList.find((container) => container.carrying) ??
-          containerList[0]
-        )?.storage_location_id ?? null);
+  const containerId = resolveContainerId(containerList, selectedContainerId);
   const busy = action.submitting;
 
   const stagedEntries: StagedTemplateAdd[] = Object.entries(quantities).flatMap(
@@ -98,12 +93,14 @@ const AddFromLibraryBody = ({
   const setQtyText = (templateId: number, raw: string) =>
     setQuantities((prev) => ({
       ...prev,
-      [templateId]: raw.replace(/[^0-9]/g, "").slice(0, 3),
+      [templateId]: raw
+        .replace(/[^0-9]/g, "")
+        .slice(0, MAX_STAGED_QUANTITY_DIGITS),
     }));
 
   const stepQty = (templateId: number, delta: number) => {
     setQuantities((prev) => {
-      const current = Number.parseInt(prev[templateId] ?? "0", 10) || 0;
+      const current = parseStagedQty(prev[templateId] ?? "0");
       const next = Math.min(Math.max(current + delta, 0), MAX_STAGED_QUANTITY);
       if (next === 0) {
         const rest = { ...prev };
@@ -115,10 +112,8 @@ const AddFromLibraryBody = ({
   };
 
   const trimmedQuery = query.trim();
-  const hasExactMatch = templates.data.some(
-    (template) =>
-      template.name.trim().toLowerCase() === trimmedQuery.toLowerCase(),
-  );
+  const hasExactMatch =
+    findItemTemplateByName(templates.data, trimmedQuery) !== undefined;
   const showCreateRow = trimmedQuery.length > 0 && !hasExactMatch;
   const filteredTemplates = filterItemTemplates(templates.data, query);
 
@@ -180,15 +175,14 @@ const AddFromLibraryBody = ({
             />
 
             {containerList.length > 0 ? (
-              <View style={{ gap: theme.spacing.xs }}>
-                <SectionLabel label="Container" />
+              <Section label="Container">
                 <ContainerPicker
                   containers={containerList}
                   selectedId={containerId}
                   onSelect={setSelectedContainerId}
                   testIdPrefix="library-container-chip"
                 />
-              </View>
+              </Section>
             ) : null}
 
             {templates.data.length === 0 ? (
@@ -206,47 +200,45 @@ const AddFromLibraryBody = ({
                   />
                 ) : null}
                 {filteredTemplates.length > 0 ? (
-                  <DisclosureCard>
-                    {filteredTemplates.map((template, index) => {
+                  <DisclosureCard divided>
+                    {filteredTemplates.map((template) => {
                       const rawValue = quantities[template.template_id] ?? "0";
-                      const qty = Number.parseInt(rawValue, 10) || 0;
+                      const qty = parseStagedQty(rawValue);
                       return (
-                        <Fragment key={template.template_id}>
-                          {index > 0 ? <CardDivider /> : null}
-                          <LibraryTemplateRow
-                            template={template}
-                            showWeight={weightTracking}
-                            testID={`library-pick-template-${template.template_id}`}
-                            onPress={() => openTemplate(template)}
-                            trailing={
-                              <NumericInput
-                                compact
-                                active={qty > 0}
-                                decrementDisabled={busy || qty === 0}
-                                editable={!busy && containerId !== null}
-                                selectTextOnFocus
-                                keyboardType="number-pad"
-                                value={rawValue}
-                                accessibilityLabel={`${template.name} quantity`}
-                                testID={`library-qty-input-${template.template_id}`}
-                                decrementTestID={`library-qty-dec-${template.template_id}`}
-                                incrementTestID={`library-qty-inc-${template.template_id}`}
-                                decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
-                                incrementAccessibilityLabel={`Increase ${template.name} quantity`}
-                                onChangeText={(text) =>
-                                  setQtyText(template.template_id, text)
-                                }
-                                onBlur={() => stepQty(template.template_id, 0)}
-                                buttonDecrement={() =>
-                                  stepQty(template.template_id, -1)
-                                }
-                                buttonIncrement={() =>
-                                  stepQty(template.template_id, 1)
-                                }
-                              />
-                            }
-                          />
-                        </Fragment>
+                        <LibraryTemplateRow
+                          key={template.template_id}
+                          template={template}
+                          showWeight={weightTracking}
+                          testID={`library-pick-template-${template.template_id}`}
+                          onPress={() => openTemplate(template)}
+                          trailing={
+                            <NumericInput
+                              compact
+                              active={qty > 0}
+                              decrementDisabled={busy || qty === 0}
+                              editable={!busy && containerId !== null}
+                              selectTextOnFocus
+                              keyboardType="number-pad"
+                              value={rawValue}
+                              accessibilityLabel={`${template.name} quantity`}
+                              testID={`library-qty-input-${template.template_id}`}
+                              decrementTestID={`library-qty-dec-${template.template_id}`}
+                              incrementTestID={`library-qty-inc-${template.template_id}`}
+                              decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
+                              incrementAccessibilityLabel={`Increase ${template.name} quantity`}
+                              onChangeText={(text) =>
+                                setQtyText(template.template_id, text)
+                              }
+                              onBlur={() => stepQty(template.template_id, 0)}
+                              buttonDecrement={() =>
+                                stepQty(template.template_id, -1)
+                              }
+                              buttonIncrement={() =>
+                                stepQty(template.template_id, 1)
+                              }
+                            />
+                          }
+                        />
                       );
                     })}
                   </DisclosureCard>

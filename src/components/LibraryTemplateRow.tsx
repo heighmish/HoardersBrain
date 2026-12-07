@@ -4,6 +4,7 @@ import { layout, radius, spacing } from "@/constants/theme";
 import type { ItemTemplate } from "@/db/schema";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
+import { AntDesign } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -14,6 +15,8 @@ interface LibraryTemplateRowProps {
   template: ItemTemplate;
   onPress: () => void;
   showWeight?: boolean;
+  /** Trailing navigation chevron for rows that push a detail screen. */
+  showChevron?: boolean;
   trailing?: ReactNode;
   testID?: string;
 }
@@ -22,6 +25,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   template,
   onPress,
   showWeight = true,
+  showChevron = false,
   trailing,
   testID,
 }) => {
@@ -82,6 +86,15 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
             </ThemedText>
           ) : null}
         </View>
+        {showChevron ? (
+          <AntDesign
+            name="right"
+            size={layout.icon.xs}
+            color={theme.colors.textMuted}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          />
+        ) : null}
       </Pressable>
       {trailing != null ? (
         <View style={styles.trailing}>{trailing}</View>
