@@ -1,6 +1,5 @@
 import { INVENTORY_DISPLAY_PREFS } from "@/constants/CacheKeys";
 import { usePersistedState } from "@/stores/usePersistedState";
-import Storage from "expo-sqlite/kv-store";
 import React, { createContext, useCallback, useContext, useMemo } from "react";
 
 export interface InventoryDisplayPrefs {
@@ -36,35 +35,19 @@ interface InventoryDisplayContextValue {
 const InventoryDisplayContext =
   createContext<InventoryDisplayContextValue | null>(null);
 
-const parseStoredPrefs = (raw: string): Partial<InventoryDisplayPrefs> => {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) {
-      return {};
-    }
-    const record = parsed as Record<string, unknown>;
-    const result: Partial<InventoryDisplayPrefs> = {};
-    for (const key of PREF_KEYS) {
-      if (typeof record[key] === "boolean") {
-        result[key] = record[key];
-      }
-    }
-    return result;
-  } catch {
-    return {};
+/** Merges any well-formed stored fields over the defaults. */
+const parseStoredPrefs = (raw: unknown): InventoryDisplayPrefs => {
+  if (typeof raw !== "object" || raw === null) {
+    return DEFAULT_INVENTORY_DISPLAY_PREFS;
   }
-};
-
-const loadStoredPrefs = (): InventoryDisplayPrefs => {
-  try {
-    const raw = Storage.getItemSync(INVENTORY_DISPLAY_PREFS);
-    if (raw !== null) {
-      return { ...DEFAULT_INVENTORY_DISPLAY_PREFS, ...parseStoredPrefs(raw) };
+  const record = raw as Record<string, unknown>;
+  const result = { ...DEFAULT_INVENTORY_DISPLAY_PREFS };
+  for (const key of PREF_KEYS) {
+    if (typeof record[key] === "boolean") {
+      result[key] = record[key];
     }
-  } catch (error) {
-    console.error("[InventoryDisplayContext]: Error loading display prefs", error);
   }
-  return DEFAULT_INVENTORY_DISPLAY_PREFS;
+  return result;
 };
 
 export const InventoryDisplayProvider: React.FC<{
@@ -72,8 +55,14 @@ export const InventoryDisplayProvider: React.FC<{
 }> = ({ children }) => {
   const [prefs, setPrefs] = usePersistedState<InventoryDisplayPrefs>(
     INVENTORY_DISPLAY_PREFS,
-    loadStoredPrefs,
-    "[InventoryDisplayContext]: Error persisting display prefs",
+    parseStoredPrefs,
+    DEFAULT_INVENTORY_DISPLAY_PREFS,
+    {
+      loadErrorMessage:
+        "[InventoryDisplayContext]: Error loading display prefs",
+      persistErrorMessage:
+        "[InventoryDisplayContext]: Error persisting display prefs",
+    },
   );
 
   const setPref = useCallback(

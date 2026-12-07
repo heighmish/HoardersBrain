@@ -3,6 +3,8 @@ import {
   useDatabaseChangeSubscription,
 } from "@/db/DatabaseProvider";
 import type { AppDatabase, DatabaseTableName } from "@/db/DatabaseProvider";
+import { toQueryState } from "@/hooks/queryState";
+import type { QueryState } from "@/hooks/queryState";
 import type { DependencyList } from "react";
 import { useEffect, useReducer, useRef } from "react";
 import { toError } from "@/utils/errors";
@@ -26,6 +28,14 @@ interface WatchedQueryOptions<T> {
   resetOnDepsChange?: boolean;
   /** Keeps the last loaded data when a refresh fails. */
   onErrorKeepData?: boolean;
+}
+
+interface WatchedRowOptions<T> {
+  /** Tables whose changes re-run `queryFn`. */
+  tables: readonly DatabaseTableName[];
+  id: number;
+  queryFn: (db: AppDatabase) => Promise<T | undefined>;
+  idOf: (row: T) => number;
 }
 
 type WatchedQueryState<T> = WatchedQueryResult<T>;
@@ -250,4 +260,27 @@ export const useWatchedQuery = <T>({
   );
 
   return state;
+};
+
+/**
+ * Single-row live query: `useWatchedQuery` plus the loading/missing/error
+ * mapping shared by the id-scoped entity hooks.
+ *
+ * While `id` changes, a stale row from the previous id lingers in the query
+ * data; `toQueryState` reports `loading` until the new row arrives.
+ */
+export const useWatchedRow = <T>({
+  tables,
+  id,
+  queryFn,
+  idOf,
+}: WatchedRowOptions<T>): QueryState<T> => {
+  const query = useWatchedQuery<T | undefined>({
+    tables,
+    queryFn,
+    initialData: undefined,
+    deps: [id],
+  });
+
+  return toQueryState<T>(query, (row) => idOf(row) === id);
 };

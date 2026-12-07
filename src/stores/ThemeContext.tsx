@@ -25,7 +25,6 @@ import {
   findThemePreset,
 } from "@/constants/themePresets";
 import { usePersistedState } from "@/stores/usePersistedState";
-import Storage from "expo-sqlite/kv-store";
 import {
   ReactNode,
   createContext,
@@ -86,12 +85,11 @@ const isPaletteSemantics = (value: unknown): value is PaletteSemantics => {
   );
 };
 
-const parseStoredSettings = (stored: string): PersistedThemeSettings => {
-  const parsed: unknown = JSON.parse(stored);
-  if (typeof parsed !== "object" || parsed === null) {
+const parseStoredSettings = (raw: unknown): PersistedThemeSettings => {
+  if (typeof raw !== "object" || raw === null) {
     throw new Error("Stored theme settings are not an object");
   }
-  const candidate = parsed as Record<string, unknown>;
+  const candidate = raw as Record<string, unknown>;
   const customPalettes = Array.isArray(candidate.customPalettes)
     ? candidate.customPalettes.filter(
         (palette): palette is CustomPalette =>
@@ -133,18 +131,6 @@ const resolvePalette = (
   return { name: preset.name, colors: preset[resolvedMode] };
 };
 
-const loadStoredSettings = (): PersistedThemeSettings => {
-  try {
-    const stored = Storage.getItemSync(THEME_SETTINGS);
-    if (stored !== null) {
-      return parseStoredSettings(stored);
-    }
-  } catch (error) {
-    console.error("[ThemeContext]: Error loading theme settings", error);
-  }
-  return DEFAULT_THEME_SETTINGS;
-};
-
 interface ThemeProviderProps {
   children: ReactNode;
 }
@@ -152,8 +138,12 @@ interface ThemeProviderProps {
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const [settings, setSettings] = usePersistedState<PersistedThemeSettings>(
     THEME_SETTINGS,
-    loadStoredSettings,
-    "[ThemeContext]: Error persisting theme settings",
+    parseStoredSettings,
+    DEFAULT_THEME_SETTINGS,
+    {
+      loadErrorMessage: "[ThemeContext]: Error loading theme settings",
+      persistErrorMessage: "[ThemeContext]: Error persisting theme settings",
+    },
   );
   const systemColorScheme = useColorScheme();
 

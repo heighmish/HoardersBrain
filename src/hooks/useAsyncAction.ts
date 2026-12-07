@@ -4,12 +4,22 @@ type AsyncActionOptions = {
   keepBusyOnSuccess?: boolean;
 };
 
-export type AsyncActionOutcome = "exit" | void;
+type AsyncActionOutcome = "exit" | void;
 
-export type AsyncActionState<K extends string = string> =
+type AsyncActionState<K extends string = string> =
   | { status: "idle"; error: string | null }
   | { status: "running"; kind: K | undefined }
   | { status: "exiting"; kind: K | undefined };
+
+type FallbackMessage = string | ((error: unknown) => string);
+
+const resolveFallbackMessage = (
+  fallbackMessage: FallbackMessage,
+  error: unknown,
+): string =>
+  typeof fallbackMessage === "function"
+    ? fallbackMessage(error)
+    : fallbackMessage;
 
 // `lockRef` blocks same-frame double-taps before React commits the state change.
 export const useAsyncAction = <K extends string = string>(
@@ -24,7 +34,7 @@ export const useAsyncAction = <K extends string = string>(
 
   const run = (
     action: () => Promise<AsyncActionOutcome>,
-    fallbackMessage = "Action failed.",
+    fallbackMessage: FallbackMessage = "Action failed.",
     kind?: K,
   ): Promise<boolean> => {
     if (lockRef.current) {
@@ -48,7 +58,10 @@ export const useAsyncAction = <K extends string = string>(
     const onError = (err: unknown) => {
       console.error(err);
       lockRef.current = false;
-      setState({ status: "idle", error: fallbackMessage });
+      setState({
+        status: "idle",
+        error: resolveFallbackMessage(fallbackMessage, err),
+      });
       return false;
     };
 
@@ -62,7 +75,6 @@ export const useAsyncAction = <K extends string = string>(
   };
 
   return {
-    state,
     submitting: state.status !== "idle",
     isExiting: state.status === "exiting",
     error: state.status === "idle" ? state.error : null,

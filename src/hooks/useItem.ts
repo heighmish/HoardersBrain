@@ -1,13 +1,13 @@
 import type { Item } from "@/db/schema";
 import { itemsTable } from "@/db/schema";
-import { toQueryState } from "@/hooks/queryState";
 import type { QueryState } from "@/hooks/queryState";
-import { useWatchedQuery } from "@/hooks/useWatchedQuery";
+import { useWatchedRow } from "@/hooks/useWatchedQuery";
 import { and, eq, isNull } from "drizzle-orm";
 
-export const useItem = (itemId: number): QueryState<Item> => {
-  const query = useWatchedQuery<Item | undefined>({
+export const useItem = (itemId: number): QueryState<Item> =>
+  useWatchedRow<Item>({
     tables: ["items"],
+    id: itemId,
     queryFn: (db) =>
       db.query.itemsTable.findFirst({
         where: and(
@@ -15,9 +15,5 @@ export const useItem = (itemId: number): QueryState<Item> => {
           isNull(itemsTable.deleted_at),
         ),
       }),
-    initialData: undefined,
-    deps: [itemId],
+    idOf: (row) => row.item_id,
   });
-
-  return toQueryState<Item>(query, (row) => row.item_id === itemId);
-};
