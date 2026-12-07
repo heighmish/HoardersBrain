@@ -176,7 +176,7 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 
 ## Icebox
 
-- **5.1 SRD item catalog** — ship the 5.1 SRD (CC-BY-4.0, needs only attribution) as preloaded templates in the Item Library.
+- **Open-licensed rules catalog** — ship an openly licensed item catalog, with its required attribution/NOTICE, as preloaded templates in the Item Library.
 - **Second d20 system pack** — bulk instead of pounds, item levels, alternate rarity semantics (common/uncommon/rare/unique), same base-10 coin chain; ships as a creation preset.
 - **Multiplayer campaign sync + party view** — needs a proper backend (API + auth); party view shows all characters in a campaign with combined carry capacity for dividing loot.
 - **Export/import** — JSON backup of a character or campaign; sharing between devices.

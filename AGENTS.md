@@ -35,9 +35,9 @@ Run `npm run check` before declaring any task done.
 
 ## Naming & IP hygiene
 
-Use unbranded, generic terminology in everything that ships or is committed:
-code identifiers, theme/preset names, UI copy, docs, seed data, Maestro flows,
-and screenshots.
+Use unbranded, generic terminology for game content in everything that ships or
+is committed: code identifiers, theme/preset names, UI copy, docs, seed data,
+Maestro flows, and screenshots.
 
 - Do not use third-party product names, trademarks, or proper nouns owned by
   another game or publisher. Describe compatibility generically.
@@ -49,6 +49,8 @@ and screenshots.
   unnecessarily.
 - When renaming, update every surface in the same change: presets, sample data,
   Maestro assertions, docs, and `docs/ui-reference/` screenshots.
+- This rule covers game content only; unrelated third-party references are out
+  of scope.
 
 ## Verification
 

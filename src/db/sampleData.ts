@@ -67,7 +67,7 @@ const CONTAINER_NAME_BY_KEY: Record<SampleContainerKey, string> = {
 const SAMPLE_CONTAINERS: readonly SampleContainerSpec[] = [
   { key: "equipped", name: DEFAULT_CONTAINER_NAME, description: null, weight: 0, isFixedWeight: false, carrying: true, rarity: "Common" },
   { key: "pouch", name: SAMPLE_POUCH_NAME, description: null, weight: 1, isFixedWeight: false, carrying: true, rarity: "Common" },
-  { key: "bag", name: SAMPLE_BAG_NAME, description: "Extradimensional space", weight: 15, isFixedWeight: true, carrying: true, rarity: "Uncommon" },
+  { key: "bag", name: SAMPLE_BAG_NAME, description: "Extra-dimensional space", weight: 15, isFixedWeight: true, carrying: true, rarity: "Uncommon" },
   { key: "chest", name: SAMPLE_CHEST_NAME, description: "Left at camp", weight: 25, isFixedWeight: false, carrying: false, rarity: "Common" },
 ];
 
@@ -110,7 +110,7 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
   bag: [
     ["Rations (1 day)", 2, 7, ["Food & Drink"], [5, "sp"]],
     ["Waterskin", 5, 2, ["Food & Drink"], [2, "sp"]],
-    ["Climbing Rope", 3, 1, ["Magic", "Tool"], 200, { rarity: "Uncommon" }],
+    ["Grasping Rope", 3, 1, ["Magic", "Tool"], 200, { rarity: "Uncommon" }],
     ["Torch", 1, 8, ["Consumable", "Tool"], [1, "cp"]],
     ["Greater Healing Draught", 0.5, 2, ["Potion", "Magic"], 150, { rarity: "Rare" }],
     ["Feather Step Scroll", 0.1, 1, ["Scroll", "Magic"], 60, { rarity: "Uncommon" }],
@@ -436,7 +436,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         // Six days ago — outfitting for the expedition.
         containerCreated(6, 9, SAMPLE_BAG_NAME),
         bought(6, 9.5, "Breastplate", 1, 40000, "gp", "Guild armorer"),
-        bought(6, 10, "Climbing Rope", 1, 20000, "gp", "Paid by party fund", false),
+        bought(6, 10, "Grasping Rope", 1, 20000, "gp", "Paid by party fund", false),
         bought(6, 10.5, "Rations (1 day)", 10, 500, "gp", "Market stalls"),
         spent(6, 11, 200, "gp", "Inn rooms and stabling"),
 
