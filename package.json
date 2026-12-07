@@ -47,7 +47,7 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "lint:design": "bash scripts/lint-design-tokens.sh",
-    "lint:unused": "knip --include files",
+    "lint:unused": "knip --include files,exports,types,duplicates",
     "screenshots": "bash scripts/capture-ui-screenshots.sh",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "check": "npm run lint && npm run typecheck && npm run lint:design && npm run lint:unused",
