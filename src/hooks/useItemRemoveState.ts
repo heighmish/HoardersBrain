@@ -5,7 +5,7 @@ import { type Dispatch, useEffect, useReducer } from "react";
 
 export type RemoveKind = "sell" | "drop" | "transfer" | "delete";
 
-export interface SellDraft {
+interface SellDraft {
   qtyText: string;
   amountText: string;
   currency: CoinDenomination;
@@ -13,19 +13,19 @@ export interface SellDraft {
   note: string;
 }
 
-export interface DropDraft {
+interface DropDraft {
   qtyText: string;
   note: string;
 }
 
-export interface ItemRemoveState {
+interface ItemRemoveState {
   mode: RemoveKind;
   sell: SellDraft;
   drop: DropDraft;
   transferTargetId: number | null;
 }
 
-export type ItemRemoveAction =
+type ItemRemoveAction =
   | {
       type: "OPEN_PREFILL";
       effectiveMode: RemoveKind;
@@ -46,13 +46,8 @@ export type ItemRemoveAction =
       unitValue: number | null;
       maxQuantity: number;
     }
-  | { type: "SET_SELL_AMOUNT"; value: string }
-  | { type: "SET_SELL_CURRENCY"; value: CoinDenomination }
-  | { type: "SET_ADD_TO_PURSE"; value: boolean }
-  | { type: "SET_SELL_NOTE"; value: string }
-  | { type: "APPLY_QUICK_PRICE"; amount: string; currency: CoinDenomination }
-  | { type: "SET_DROP_QTY"; value: string }
-  | { type: "SET_DROP_NOTE"; value: string }
+  | { type: "PATCH_SELL"; patch: Partial<Omit<SellDraft, "qtyText">> }
+  | { type: "PATCH_DROP"; patch: Partial<DropDraft> }
   | { type: "SET_TRANSFER_TARGET"; characterId: number }
   | { type: "RESET_SELL" }
   | { type: "RESET_DROP" }
@@ -162,27 +157,10 @@ const removeReducer = (
         sell: { ...state.sell, qtyText: action.value, amountText: nextAmount },
       };
     }
-    case "SET_SELL_AMOUNT":
-      return { ...state, sell: { ...state.sell, amountText: action.value } };
-    case "SET_SELL_CURRENCY":
-      return { ...state, sell: { ...state.sell, currency: action.value } };
-    case "SET_ADD_TO_PURSE":
-      return { ...state, sell: { ...state.sell, addToPurse: action.value } };
-    case "SET_SELL_NOTE":
-      return { ...state, sell: { ...state.sell, note: action.value } };
-    case "APPLY_QUICK_PRICE":
-      return {
-        ...state,
-        sell: {
-          ...state.sell,
-          amountText: action.amount,
-          currency: action.currency,
-        },
-      };
-    case "SET_DROP_QTY":
-      return { ...state, drop: { ...state.drop, qtyText: action.value } };
-    case "SET_DROP_NOTE":
-      return { ...state, drop: { ...state.drop, note: action.value } };
+    case "PATCH_SELL":
+      return { ...state, sell: { ...state.sell, ...action.patch } };
+    case "PATCH_DROP":
+      return { ...state, drop: { ...state.drop, ...action.patch } };
     case "SET_TRANSFER_TARGET":
       return { ...state, transferTargetId: action.characterId };
     case "RESET_SELL":
@@ -212,8 +190,6 @@ const removeReducer = (
         drop: { ...state.drop, qtyText: dropQtyText },
       };
     }
-    default:
-      return state;
   }
 };
 

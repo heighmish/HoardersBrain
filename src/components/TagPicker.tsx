@@ -1,5 +1,6 @@
 import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { Tag } from "@/db/schema";
+import { selectVisibleTags } from "@/utils/itemDraft";
 import { testIDSlug } from "@/utils/text";
 
 interface TagPickerProps {
@@ -14,8 +15,9 @@ interface TagPickerProps {
  */
 const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
   const activeTagIds = new Set(tags.map((tag) => tag.tag_id));
-  const visibleSelectedTagIds = selectedTagIds.filter((id) =>
-    activeTagIds.has(id),
+  const { ids: visibleSelectedTagIds } = selectVisibleTags(
+    tags,
+    selectedTagIds,
   );
 
   const childrenByParent = new Map<number, Tag[]>();

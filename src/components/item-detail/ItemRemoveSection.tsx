@@ -1,19 +1,23 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup, ChipRadioGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import {
-  DisclosureBody,
+  Disclosure,
   DisclosureCard,
-  DisclosureRow,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
-import NumericInput from "@/components/Basic/NumericInput";
+import { BoundedIntStepper } from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
 import { spacing } from "@/constants/theme";
 import type { Character, Item } from "@/db/schema";
-import { type RemoveKind, useItemRemoveState } from "@/hooks/useItemRemoveState";
+import type { ItemRemoval } from "@/db/repositories";
+import type { ActionKind } from "@/hooks/useItemDetailState";
+import {
+  type RemoveKind,
+  useItemRemoveState,
+} from "@/hooks/useItemRemoveState";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   CoinDenomination,
@@ -24,28 +28,13 @@ import {
   formatCoinAmount,
   formatPurseSummary,
 } from "@/utils/currency";
-import type { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import {
   formatDecimal,
   parseClampedPositiveInt,
   parseNonNegative,
-  stepIntText,
   toNonNegative,
 } from "@/utils/numbers";
 import { Keyboard, StyleSheet, View } from "react-native";
-
-export interface SellInput {
-  quantity: PositiveInt;
-  amount: NonNegativeNumber;
-  denomination: CoinDenomination;
-  addToPurse: boolean;
-  note?: string;
-}
-
-export interface DropInput {
-  quantity: PositiveInt;
-  note?: string;
-}
 
 interface StackQuantityPickerProps {
   value: string;
@@ -53,6 +42,7 @@ interface StackQuantityPickerProps {
   selectedQty: number;
   onChange: (text: string) => void;
   testIdPrefix: "sell" | "drop";
+  label: string;
 }
 
 const StackQuantityPicker = ({
@@ -61,21 +51,16 @@ const StackQuantityPicker = ({
   selectedQty,
   onChange,
   testIdPrefix,
+  label,
 }: StackQuantityPickerProps) => {
   return (
     <View style={styles.stack}>
-      <NumericInput
-        keyboardType="number-pad"
-        label={testIdPrefix === "sell" ? "Sell quantity" : "Drop quantity"}
+      <BoundedIntStepper
+        label={label}
         value={value}
+        max={maxQuantity}
+        onChange={onChange}
         testID={`${testIdPrefix}-quantity-input`}
-        onChangeText={onChange}
-        buttonDecrement={() =>
-          onChange(stepIntText(value, -1, { min: 1, max: maxQuantity }))
-        }
-        buttonIncrement={() =>
-          onChange(stepIntText(value, 1, { min: 1, max: maxQuantity }))
-        }
       />
       <ChipGroup>
         <BadgeChip
@@ -100,18 +85,15 @@ interface ItemRemoveSectionProps {
   draftValue: number | null;
   draftValueCurrency: CoinDenomination;
   otherCharacters: Character[];
-  purse: CoinPurse | null;
+  purse: CoinPurse;
   system: CurrencySystem;
   isOpen: boolean;
   onToggleOpen: () => void;
   busy: boolean;
-  removeLoading: boolean;
-  transferLoading: boolean;
-  deleteLoading: boolean;
-  onSell: (input: SellInput, onPartialSuccess: () => void) => void;
-  onDrop: (input: DropInput, onPartialSuccess: () => void) => void;
-  onTransfer: (targetCharacterId: number) => void;
-  onDelete: () => void;
+  isLoading: (kind: ActionKind) => boolean;
+  onRemove: (removal: ItemRemoval) => Promise<boolean>;
+  onTransfer: (targetCharacterId: number) => Promise<boolean>;
+  onDelete: () => Promise<boolean>;
 }
 
 /** Remove-item disclosure: card, row and the sell/drop/transfer/delete flows. */
@@ -125,11 +107,8 @@ const ItemRemoveSection = ({
   isOpen,
   onToggleOpen,
   busy,
-  removeLoading,
-  transferLoading,
-  deleteLoading,
-  onSell,
-  onDrop,
+  isLoading,
+  onRemove,
   onTransfer,
   onDelete,
 }: ItemRemoveSectionProps) => {
@@ -188,13 +167,23 @@ const ItemRemoveSection = ({
     ? `${removeKind.charAt(0).toUpperCase()}${removeKind.slice(1)}`
     : "Sell, drop…";
 
-  const removeKindOptions: readonly { kind: RemoveKind; label: string }[] = [
-    { kind: "sell", label: "Sell" },
-    { kind: "drop", label: "Drop" },
+  const removeKindOptions: {
+    value: RemoveKind;
+    label: string;
+    color?: string;
+    textColor?: string;
+  }[] = [
+    { value: "sell", label: "Sell" },
+    { value: "drop", label: "Drop" },
     ...(hasOtherCharacters
-      ? [{ kind: "transfer" as const, label: "Transfer" }]
+      ? [{ value: "transfer" as const, label: "Transfer" }]
       : []),
-    { kind: "delete", label: "Delete" },
+    {
+      value: "delete",
+      label: "Delete",
+      color: theme.colors.error,
+      textColor: theme.colors.accentText,
+    },
   ];
 
   const handleToggleOpen = () => {
@@ -224,25 +213,32 @@ const ItemRemoveSection = ({
   const handleSell = () => {
     Keyboard.dismiss();
     const note = state.sell.note.trim();
-    onSell(
-      {
-        quantity: sellQty,
-        amount: parsedSellAmount,
-        denomination: state.sell.currency,
-        addToPurse: state.sell.addToPurse,
-        note: note.length > 0 ? note : undefined,
-      },
-      () => dispatch({ type: "RESET_SELL" }),
-    );
+    void onRemove({
+      kind: "sold",
+      quantity: sellQty,
+      amount: parsedSellAmount,
+      denomination: state.sell.currency,
+      addToPurse: state.sell.addToPurse,
+      note: note.length > 0 ? note : undefined,
+    }).then((removed) => {
+      if (removed) {
+        dispatch({ type: "RESET_SELL" });
+      }
+    });
   };
 
   const handleDrop = () => {
     Keyboard.dismiss();
     const note = state.drop.note.trim();
-    onDrop(
-      { quantity: dropQty, note: note.length > 0 ? note : undefined },
-      () => dispatch({ type: "RESET_DROP" }),
-    );
+    void onRemove({
+      kind: "dropped",
+      quantity: dropQty,
+      note: note.length > 0 ? note : undefined,
+    }).then((removed) => {
+      if (removed) {
+        dispatch({ type: "RESET_DROP" });
+      }
+    });
   };
 
   const handleTransfer = () => {
@@ -250,223 +246,208 @@ const ItemRemoveSection = ({
       return;
     }
     Keyboard.dismiss();
-    onTransfer(validTransferTargetId);
+    void onTransfer(validTransferTargetId);
   };
 
   const handleDelete = () => {
     Keyboard.dismiss();
-    onDelete();
+    void onDelete();
   };
 
   return (
     <DisclosureCard>
-      <DisclosureRow
+      <Disclosure
         label="Remove item"
         summary={removeSummary}
         highlighted={isOpen}
         isOpen={isOpen}
-        onPress={handleToggleOpen}
+        onToggle={handleToggleOpen}
         testID="item-remove-row"
-      />
-      {isOpen ? (
-        <DisclosureBody>
-          <ChipGroup>
-            {removeKindOptions.map(({ kind, label }) => (
-              <BadgeChip
-                key={kind}
-                label={label}
-                onPress={() => handleSelectKind(kind)}
-                selected={removeKind === kind}
-                color={kind === "delete" ? theme.colors.error : undefined}
-                filled={kind === "delete" ? removeKind === kind : undefined}
-                testID={`item-remove-${kind}`}
-              />
-            ))}
-          </ChipGroup>
+      >
+        <ChipRadioGroup
+          options={removeKindOptions}
+          value={removeKind}
+          onChange={handleSelectKind}
+          testIdPrefix="item-remove"
+        />
 
-          {removeKind === "sell" ? (
-            <View style={styles.stack}>
-              {item.quantity > 1 ? (
-                <StackQuantityPicker
-                  value={state.sell.qtyText}
-                  maxQuantity={item.quantity}
-                  selectedQty={sellQty}
-                  onChange={(value) =>
-                    dispatch({
-                      type: "SET_SELL_QTY",
-                      value,
-                      unitValue: draftValue,
-                      maxQuantity: item.quantity,
-                    })
-                  }
-                  testIdPrefix="sell"
-                />
-              ) : null}
-              <CoinInput
-                amountText={state.sell.amountText}
-                onChangeAmountText={(value) =>
-                  dispatch({ type: "SET_SELL_AMOUNT", value })
+        {removeKind === "sell" ? (
+          <View style={styles.stack}>
+            {item.quantity > 1 ? (
+              <StackQuantityPicker
+                value={state.sell.qtyText}
+                maxQuantity={item.quantity}
+                selectedQty={sellQty}
+                onChange={(value) =>
+                  dispatch({
+                    type: "SET_SELL_QTY",
+                    value,
+                    unitValue: draftValue,
+                    maxQuantity: item.quantity,
+                  })
                 }
-                currency={state.sell.currency}
-                onChangeCurrency={(value) =>
-                  dispatch({ type: "SET_SELL_CURRENCY", value })
-                }
-                system={system}
-                placeholder="Sale price"
                 testIdPrefix="sell"
+                label="Sell quantity"
               />
-              {quickAmounts.length > 0 ? (
-                <ChipGroup>
-                  {quickAmounts.map((option) => (
-                    <BadgeChip
-                      key={`sell-quick-${option.label}`}
-                      label={option.label}
-                      onPress={() =>
-                        dispatch({
-                          type: "APPLY_QUICK_PRICE",
-                          amount: option.amount,
-                          currency: option.currency,
-                        })
-                      }
-                      selected={
-                        state.sell.amountText.trim() === option.amount &&
-                        state.sell.currency === option.currency
-                      }
-                    />
-                  ))}
-                </ChipGroup>
-              ) : null}
-              {purse !== null ? (
-                <ThemedText variant="caption" tabularNums>
-                  Purse: {formatPurseSummary(system, purse)}
-                </ThemedText>
-              ) : null}
-              {sellBase > 0 ? (
-                <SwitchRow
-                  label="Add to purse"
-                  description="Turn off if coins go to party loot"
-                  value={state.sell.addToPurse}
-                  onValueChange={(value) =>
-                    dispatch({ type: "SET_ADD_TO_PURSE", value })
-                  }
-                  flush
-                  testID="sell-add-purse-toggle"
-                />
-              ) : null}
-              {state.sell.addToPurse && purse !== null ? (
-                <PursePreview
-                  purse={purse}
-                  direction="receive"
-                  amountText={state.sell.amountText}
-                  currency={state.sell.currency}
-                  system={system}
-                  label="After sale"
-                />
-              ) : null}
-              <Input
-                placeholder="Buyer / note (optional)"
-                value={state.sell.note}
-                onChangeText={(text) =>
-                  dispatch({ type: "SET_SELL_NOTE", value: text })
-                }
-                testID="sell-note-input"
-              />
-              <Button
-                title={sellButtonTitle}
-                testID="confirm-sell-button"
-                onPress={handleSell}
-                loading={removeLoading}
-                disabled={busy}
-                fullWidth
-              />
-            </View>
-          ) : null}
-
-          {removeKind === "drop" ? (
-            <View style={styles.stack}>
-              {item.quantity > 1 ? (
-                <StackQuantityPicker
-                  value={state.drop.qtyText}
-                  maxQuantity={item.quantity}
-                  selectedQty={dropQty}
-                  onChange={(text) =>
-                    dispatch({ type: "SET_DROP_QTY", value: text })
-                  }
-                  testIdPrefix="drop"
-                />
-              ) : null}
-              <Input
-                placeholder="Note (optional)"
-                value={state.drop.note}
-                onChangeText={(text) =>
-                  dispatch({ type: "SET_DROP_NOTE", value: text })
-                }
-                testID="drop-note-input"
-              />
-              <Button
-                title={dropButtonTitle}
-                testID="confirm-drop-button"
-                onPress={handleDrop}
-                loading={removeLoading}
-                disabled={busy}
-                fullWidth
-              />
-            </View>
-          ) : null}
-
-          {removeKind === "transfer" && hasOtherCharacters ? (
-            <View style={styles.stack}>
+            ) : null}
+            <CoinInput
+              amountText={state.sell.amountText}
+              onChangeAmountText={(amountText) =>
+                dispatch({ type: "PATCH_SELL", patch: { amountText } })
+              }
+              currency={state.sell.currency}
+              onChangeCurrency={(currency) =>
+                dispatch({ type: "PATCH_SELL", patch: { currency } })
+              }
+              system={system}
+              placeholder="Sale price"
+              testIdPrefix="sell"
+            />
+            {quickAmounts.length > 0 ? (
               <ChipGroup>
-                {otherCharacters.map((character) => (
+                {quickAmounts.map((option) => (
                   <BadgeChip
-                    key={`transfer-target-${character.character_id}`}
-                    label={character.name}
+                    key={`sell-quick-${option.label}`}
+                    label={option.label}
                     onPress={() =>
                       dispatch({
-                        type: "SET_TRANSFER_TARGET",
-                        characterId: character.character_id,
+                        type: "PATCH_SELL",
+                        patch: {
+                          amountText: option.amount,
+                          currency: option.currency,
+                        },
                       })
                     }
                     selected={
-                      character.character_id === effectiveTransferTargetId
+                      state.sell.amountText.trim() === option.amount &&
+                      state.sell.currency === option.currency
                     }
-                    testID={`transfer-target-${character.character_id}`}
                   />
                 ))}
               </ChipGroup>
-              <Button
-                title={
-                  selectedTransferTarget !== null
-                    ? `Transfer to ${selectedTransferTarget.name}`
-                    : "Transfer"
+            ) : null}
+            <ThemedText variant="caption" tabularNums>
+              Purse: {formatPurseSummary(system, purse)}
+            </ThemedText>
+            {sellBase > 0 ? (
+              <SwitchRow
+                label="Add to purse"
+                description="Turn off if coins go to party loot"
+                value={state.sell.addToPurse}
+                onValueChange={(addToPurse) =>
+                  dispatch({ type: "PATCH_SELL", patch: { addToPurse } })
                 }
-                testID="confirm-transfer-button"
-                onPress={handleTransfer}
-                loading={transferLoading}
-                disabled={busy || validTransferTargetId === null}
-                fullWidth
+                flush
+                testID="sell-add-purse-toggle"
               />
-            </View>
-          ) : null}
+            ) : null}
+            {state.sell.addToPurse ? (
+              <PursePreview
+                purse={purse}
+                direction="receive"
+                amountText={state.sell.amountText}
+                currency={state.sell.currency}
+                system={system}
+                label="After sale"
+              />
+            ) : null}
+            <Input
+              placeholder="Buyer / note (optional)"
+              value={state.sell.note}
+              onChangeText={(note) =>
+                dispatch({ type: "PATCH_SELL", patch: { note } })
+              }
+              testID="sell-note-input"
+            />
+            <Button
+              title={sellButtonTitle}
+              testID="confirm-sell-button"
+              onPress={handleSell}
+              loading={isLoading("remove")}
+              disabled={busy}
+              fullWidth
+            />
+          </View>
+        ) : null}
 
-          {removeKind === "delete" ? (
-            <View style={styles.stack}>
-              <ThemedText variant="caption">
-                Removes this item without changing your purse.
-              </ThemedText>
-              <Button
-                title="Delete item"
-                testID="delete-item-button"
-                variant="destructiveOutline"
-                onPress={handleDelete}
-                loading={deleteLoading}
-                disabled={busy}
-                fullWidth
+        {removeKind === "drop" ? (
+          <View style={styles.stack}>
+            {item.quantity > 1 ? (
+              <StackQuantityPicker
+                value={state.drop.qtyText}
+                maxQuantity={item.quantity}
+                selectedQty={dropQty}
+                onChange={(qtyText) =>
+                  dispatch({ type: "PATCH_DROP", patch: { qtyText } })
+                }
+                testIdPrefix="drop"
+                label="Drop quantity"
               />
-            </View>
-          ) : null}
-        </DisclosureBody>
-      ) : null}
+            ) : null}
+            <Input
+              placeholder="Note (optional)"
+              value={state.drop.note}
+              onChangeText={(note) =>
+                dispatch({ type: "PATCH_DROP", patch: { note } })
+              }
+              testID="drop-note-input"
+            />
+            <Button
+              title={dropButtonTitle}
+              testID="confirm-drop-button"
+              onPress={handleDrop}
+              loading={isLoading("remove")}
+              disabled={busy}
+              fullWidth
+            />
+          </View>
+        ) : null}
+
+        {removeKind === "transfer" && hasOtherCharacters ? (
+          <View style={styles.stack}>
+            <ChipRadioGroup
+              options={otherCharacters.map((character) => ({
+                value: character.character_id,
+                label: character.name,
+              }))}
+              value={effectiveTransferTargetId}
+              onChange={(characterId) =>
+                dispatch({ type: "SET_TRANSFER_TARGET", characterId })
+              }
+              testIdPrefix="transfer-target"
+            />
+            <Button
+              title={
+                selectedTransferTarget !== null
+                  ? `Transfer to ${selectedTransferTarget.name}`
+                  : "Transfer"
+              }
+              testID="confirm-transfer-button"
+              onPress={handleTransfer}
+              loading={isLoading("transfer")}
+              disabled={busy || validTransferTargetId === null}
+              fullWidth
+            />
+          </View>
+        ) : null}
+
+        {removeKind === "delete" ? (
+          <View style={styles.stack}>
+            <ThemedText variant="caption">
+              Removes this item without changing your purse.
+            </ThemedText>
+            <Button
+              title="Delete item"
+              testID="delete-item-button"
+              variant="destructiveOutline"
+              onPress={handleDelete}
+              loading={isLoading("delete")}
+              disabled={busy}
+              fullWidth
+            />
+          </View>
+        ) : null}
+      </Disclosure>
     </DisclosureCard>
   );
 };

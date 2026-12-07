@@ -1,4 +1,5 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
+import { Disclosure } from "@/components/Basic/DisclosureSection";
 import { Rarity, RarityArray } from "@/constants/databaseTypes";
 import { getRarityToken } from "@/constants/rarity";
 import { useTheme } from "@/stores/ThemeContext";
@@ -17,23 +18,52 @@ const RarityPicker: React.FC<RarityPickerProps> = ({
   const theme = useTheme();
 
   return (
-    <ChipGroup>
-      {RarityArray.map((rarity) => {
+    <ChipRadioGroup
+      options={RarityArray.map((rarity) => {
         const token = getRarityToken(rarity, theme.resolvedMode);
-        return (
-          <BadgeChip
-            key={`${testIdPrefix}-${rarity}`}
-            label={rarity}
-            onPress={() => onChange(rarity)}
-            selected={value === rarity}
-            color={token.color}
-            textColor={token.textColor}
-            testID={`${testIdPrefix}-${rarity}`}
-          />
-        );
+        return {
+          value: rarity,
+          label: rarity,
+          color: token.color,
+          textColor: token.textColor,
+        };
       })}
-    </ChipGroup>
+      value={value}
+      onChange={onChange}
+      testIdPrefix={testIdPrefix}
+    />
   );
 };
+
+interface RarityDisclosureProps extends RarityPickerProps {
+  isOpen: boolean;
+  onToggle: () => void;
+  rowTestID: string;
+}
+
+/** Rarity disclosure row plus its picker body. */
+export const RarityDisclosure = ({
+  value,
+  onChange,
+  isOpen,
+  onToggle,
+  rowTestID,
+  testIdPrefix,
+}: RarityDisclosureProps) => (
+  <Disclosure
+    label="Rarity"
+    summary={value}
+    highlighted={value !== "Common"}
+    isOpen={isOpen}
+    onToggle={onToggle}
+    testID={rowTestID}
+  >
+    <RarityPicker
+      value={value}
+      onChange={onChange}
+      testIdPrefix={testIdPrefix}
+    />
+  </Disclosure>
+);
 
 export default RarityPicker;
