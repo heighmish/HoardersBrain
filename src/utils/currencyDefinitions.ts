@@ -4,6 +4,7 @@
  * a transaction; nothing here touches the database.
  */
 
+import { CoinPurse } from "@/utils/currency";
 import { formatDecimal, gcd } from "@/utils/numbers";
 
 export const MAX_CURRENCIES = 6;
@@ -86,72 +87,6 @@ const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
 
 const normalizeAbbreviation = (abbreviation: string): string =>
   abbreviation.trim().toLowerCase();
-
-/** Form copy for a write-plan validation error. */
-export const currencyValidationMessage = (
-  error: CurrencyValidationError,
-): string => {
-  switch (error.code) {
-    case "name_required":
-      return "Name is required";
-    case "abbreviation_invalid":
-      return "Use 1–3 characters";
-    case "abbreviation_taken":
-      return "Abbreviation already used";
-    case "count_invalid":
-      return "Enter a whole number";
-    case "reference_missing":
-      return "Pick a coin";
-    case "too_many":
-      return "Up to 6 currencies";
-    case "duplicate_value":
-      return "Another coin has this value";
-    case "not_whole_multiple":
-      return `Every coin must be a whole number of ${error.smallestAbbreviation}`;
-    case "ratio_too_large":
-      return "Value out of range";
-    default:
-      return "Failed to save currency.";
-  }
-};
-
-/** Confirmation copy for a planned deletion, one line per consequence. */
-export const currencyDeletionMessage = (
-  definition: DefinitionRow,
-  plan: CurrencyDeletionPlan,
-  definitions: readonly DefinitionRow[],
-  balance: number,
-  affectedItems: number,
-): string => {
-  const lines: string[] = [];
-  const converted = [...plan.convertedPurse].flatMap(([currencyId, amount]) => {
-    const coin = definitions.find(
-      (candidate) => candidate.currency_id === currencyId,
-    );
-    return coin === undefined ? [] : [`+${amount} ${coin.abbreviation}`];
-  });
-
-  if (balance > 0 && converted.length > 0) {
-    lines.push(
-      `${balance} ${definition.abbreviation} converts to ${converted.join(", ")}.`,
-    );
-  }
-  if (plan.lostCoins > 0) {
-    lines.push(
-      `${Math.floor(plan.lostCoins)} ${definition.abbreviation} can't be converted and will be lost.`,
-    );
-  }
-  if (affectedItems > 0) {
-    const primary = definitions.find((candidate) => candidate.is_primary);
-    if (primary !== undefined) {
-      lines.push(
-        `${affectedItems} item price${affectedItems === 1 ? "" : "s"} change to ${primary.abbreviation}.`,
-      );
-    }
-  }
-
-  return lines.join("\n");
-};
 
 interface PricedItemLike {
   value: number | null;
@@ -379,7 +314,7 @@ export const describeCoinRate = (
 
 export const planCurrencyDeletion = (
   definitions: readonly DefinitionRow[],
-  balances: ReadonlyMap<number, number>,
+  purse: CoinPurse,
   currencyId: number,
 ):
   | { ok: true; plan: CurrencyDeletionPlan }
@@ -413,7 +348,7 @@ export const planCurrencyDeletion = (
     };
   }
 
-  let remainingUnits = (balances.get(currencyId) ?? 0) * target.unit_value;
+  let remainingUnits = (purse[target.abbreviation] ?? 0) * target.unit_value;
   const convertedPurse = new Map<number, number>();
   const nextBalances = new Map<number, number>();
 
@@ -425,7 +360,7 @@ export const planCurrencyDeletion = (
     convertedPurse.set(coin.currency_id, added);
     nextBalances.set(
       coin.currency_id,
-      (balances.get(coin.currency_id) ?? 0) + added,
+      (purse[coin.abbreviation] ?? 0) + added,
     );
     remainingUnits -= added * coin.unit_value;
   }

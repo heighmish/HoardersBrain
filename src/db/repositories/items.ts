@@ -1,7 +1,6 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { Item, itemsTable } from "@/db/schema";
 import { findOrCreateCarryingStorageInTx } from "./containers";
-import { loadWalletInTx, movePurseInTx } from "./currencies";
 import { saveItemTemplateInTx } from "./itemTemplates";
 import {
   formatItemQty,
@@ -10,6 +9,7 @@ import {
   ledgerValueDelta,
   tryCoalesceItemUseInTx,
 } from "./ledger";
+import { loadWalletInTx, movePurseInTx } from "./purse";
 import {
   loadActiveTagsInTx,
   loadItemTagIdsInTx,

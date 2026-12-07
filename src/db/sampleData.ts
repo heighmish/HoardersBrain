@@ -6,12 +6,9 @@ import {
   insertContainerInTx,
   insertDefaultContainerInTx,
 } from "@/db/repositories/containers";
-import {
-  loadWalletInTx,
-  seedDefaultCurrenciesInTx,
-  writePurseInTx,
-} from "@/db/repositories/currencies";
+import { seedDefaultCurrenciesInTx } from "@/db/repositories/currencies";
 import { formatNoteSuffix } from "@/db/repositories/ledger";
+import { loadWalletInTx, writePurseInTx } from "@/db/repositories/purse";
 import {
   clearEnsuredTagsCache,
   seedDefaultTagsInTx,

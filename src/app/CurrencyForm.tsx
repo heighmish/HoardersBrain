@@ -26,10 +26,10 @@ import { useTheme } from "@/stores/ThemeContext";
 import type { CoinPurse } from "@/utils/currency";
 import {
   CURRENCY_LOAD_ERROR,
+  type CurrencyDeletionPlan,
   type CurrencyFormInput,
+  type CurrencyValidationError,
   countItemsPricedIn,
-  currencyDeletionMessage,
-  currencyValidationMessage,
   describePrimaryRate,
   MAX_ABBREVIATION_LENGTH,
   planCurrencyDeletion,
@@ -39,8 +39,79 @@ import { parsePositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
 import { AntDesign } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Alert, Keyboard, StyleSheet, View } from "react-native";
+
+type DeletionCopyRow = Pick<
+  CurrencyDefinition,
+  "currency_id" | "abbreviation" | "is_primary"
+>;
+
+/** Form copy for a write-plan validation error. */
+const currencyValidationMessage = (
+  error: CurrencyValidationError,
+): string => {
+  switch (error.code) {
+    case "name_required":
+      return "Name is required";
+    case "abbreviation_invalid":
+      return "Use 1–3 characters";
+    case "abbreviation_taken":
+      return "Abbreviation already used";
+    case "count_invalid":
+      return "Enter a whole number";
+    case "reference_missing":
+      return "Pick a coin";
+    case "too_many":
+      return "Up to 6 currencies";
+    case "duplicate_value":
+      return "Another coin has this value";
+    case "not_whole_multiple":
+      return `Every coin must be a whole number of ${error.smallestAbbreviation}`;
+    case "ratio_too_large":
+      return "Value out of range";
+    default:
+      return "Failed to save currency.";
+  }
+};
+
+/** Confirmation copy for a planned deletion, one line per consequence. */
+const currencyDeletionMessage = (
+  definition: DeletionCopyRow,
+  plan: CurrencyDeletionPlan,
+  definitions: readonly DeletionCopyRow[],
+  balance: number,
+  affectedItems: number,
+): string => {
+  const lines: string[] = [];
+  const converted = [...plan.convertedPurse].flatMap(([currencyId, amount]) => {
+    const coin = definitions.find(
+      (candidate) => candidate.currency_id === currencyId,
+    );
+    return coin === undefined ? [] : [`+${amount} ${coin.abbreviation}`];
+  });
+
+  if (balance > 0 && converted.length > 0) {
+    lines.push(
+      `${balance} ${definition.abbreviation} converts to ${converted.join(", ")}.`,
+    );
+  }
+  if (plan.lostCoins > 0) {
+    lines.push(
+      `${Math.floor(plan.lostCoins)} ${definition.abbreviation} can't be converted and will be lost.`,
+    );
+  }
+  if (affectedItems > 0) {
+    const primary = definitions.find((candidate) => candidate.is_primary);
+    if (primary !== undefined) {
+      lines.push(
+        `${affectedItems} item price${affectedItems === 1 ? "" : "s"} change to ${primary.abbreviation}.`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+};
 
 const FixedValue = ({ value }: { value: string }) => {
   const theme = useTheme();
@@ -122,7 +193,6 @@ const CurrencyForm = ({
   const db = useDatabase();
   const items = useCharacterItems(characterId);
   const [state, dispatch] = useCurrencyFormState({ definitions, editing });
-  const [planError, setPlanError] = useState<string | null>(null);
   const action = useAsyncAction<"save" | "delete">({
     keepBusyOnSuccess: true,
   });
@@ -130,7 +200,6 @@ const CurrencyForm = ({
   const countRef = useRef<InputRef>(null);
 
   const update = (next: CurrencyFormAction) => {
-    setPlanError(null);
     action.clearError();
     dispatch(next);
   };
@@ -182,15 +251,12 @@ const CurrencyForm = ({
   const abbreviationLabel =
     state.abbreviation.trim().length > 0 ? state.abbreviation.trim() : "?";
 
-  const saveFailure = (error: unknown): string =>
-    error instanceof CurrencyValidationErrorException
-      ? currencyValidationMessage(error.error)
-      : "Failed to save currency.";
-
-  const deleteFailure = (error: unknown): string =>
-    error instanceof CurrencyValidationErrorException
-      ? currencyValidationMessage(error.error)
-      : "Failed to delete currency.";
+  const currencyError =
+    (fallback: string) =>
+    (err: unknown): string =>
+      err instanceof CurrencyValidationErrorException
+        ? currencyValidationMessage(err.error)
+        : fallback;
 
   const save = () => {
     if (!planResult.ok || action.submitting) {
@@ -198,8 +264,6 @@ const CurrencyForm = ({
     }
 
     Keyboard.dismiss();
-    setPlanError(null);
-    action.clearError();
     void action.run(
       async () => {
         if (editing === null) {
@@ -209,7 +273,7 @@ const CurrencyForm = ({
         }
         router.back();
       },
-      saveFailure,
+      currencyError("Failed to save currency."),
       "save",
     );
   };
@@ -219,14 +283,12 @@ const CurrencyForm = ({
       return;
     }
 
-    setPlanError(null);
-    action.clearError();
     void action.run(
       async () => {
         await deleteCurrency(db, characterId, editing.currency_id);
         router.back();
       },
-      deleteFailure,
+      currencyError("Failed to delete currency."),
       "delete",
     );
   };
@@ -241,21 +303,13 @@ const CurrencyForm = ({
       return;
     }
 
-    setPlanError(null);
-    action.clearError();
-    const balances = new Map(
-      definitions.map((definition) => [
-        definition.currency_id,
-        purse[definition.abbreviation] ?? 0,
-      ]),
-    );
     const deletion = planCurrencyDeletion(
       definitions,
-      balances,
+      purse,
       editing.currency_id,
     );
     if (!deletion.ok) {
-      setPlanError(currencyValidationMessage(deletion.error));
+      action.fail(currencyValidationMessage(deletion.error));
       return;
     }
 
@@ -390,7 +444,7 @@ const CurrencyForm = ({
         <ThemedText variant="caption">{ratePreview}</ThemedText>
       ) : null}
 
-      <InlineError message={action.error ?? planError ?? validationMessage} />
+      <InlineError message={action.error ?? validationMessage} />
 
       {editing !== null && !editing.is_primary ? (
         <Button

@@ -74,6 +74,15 @@ export const useAsyncAction = <K extends string = string>(
     );
   };
 
+  // Surfaces a message from outside the action (e.g. a failed pre-check)
+  // without touching a run that is already under way.
+  const fail = (message: string) => {
+    if (lockRef.current) {
+      return;
+    }
+    setState({ status: "idle", error: message });
+  };
+
   return {
     submitting: state.status !== "idle",
     isExiting: state.status === "exiting",
@@ -81,5 +90,6 @@ export const useAsyncAction = <K extends string = string>(
     isLoading: (kind: K) => state.status !== "idle" && state.kind === kind,
     run,
     clearError,
+    fail,
   };
 };
