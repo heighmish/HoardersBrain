@@ -7,7 +7,7 @@ import { spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
 import type { PositiveInt } from "@/utils/numbers";
 import { parsePositiveInt } from "@/utils/numbers";
-import { useEffect, useReducer } from "react";
+import { useReducer } from "react";
 import { View } from "react-native";
 
 type ContainerActionState =
@@ -18,8 +18,7 @@ type ContainerAction =
   | { type: "ENTER_ALL" }
   | { type: "ENTER_SPLIT" }
   | { type: "SET_AMOUNT"; text: string }
-  | { type: "SET_DESTINATION"; destinationId: number }
-  | { type: "SYNC_QUANTITY"; quantity: number };
+  | { type: "SET_DESTINATION"; destinationId: number };
 
 const maxSplitFor = (quantity: number) => (quantity > 1 ? quantity - 1 : 1);
 
@@ -42,19 +41,6 @@ const containerReducer = (
       return state.mode === "split"
         ? { ...state, destinationId: action.destinationId }
         : state;
-    case "SYNC_QUANTITY": {
-      // Keep the field in range when the live stack shrinks under it.
-      if (action.quantity <= 1) {
-        return { mode: "all" };
-      }
-      if (state.mode !== "split") {
-        return state;
-      }
-      const maxSplit = maxSplitFor(action.quantity);
-      return Number.parseInt(state.amountText, 10) > maxSplit
-        ? { ...state, amountText: String(maxSplit) }
-        : state;
-    }
   }
 };
 
@@ -77,10 +63,6 @@ const ItemContainerSection = ({
   onSplit,
 }: ItemContainerSectionProps) => {
   const [state, dispatch] = useReducer(containerReducer, { mode: "all" });
-
-  useEffect(() => {
-    dispatch({ type: "SYNC_QUANTITY", quantity: item.quantity });
-  }, [item.quantity]);
 
   const otherContainers = containers.filter(
     (container) => container.storage_location_id !== item.storage_location_id,

@@ -13,10 +13,6 @@ import PursePreview from "@/components/PursePreview";
 import { spacing } from "@/constants/theme";
 import type { Character, Item } from "@/db/schema";
 import type { ItemRemoval } from "@/db/repositories";
-import {
-  type RemoveKind,
-  useItemRemoveState,
-} from "@/hooks/useItemRemoveState";
 import { useTheme } from "@/stores/ThemeContext";
 import {
   CoinDenomination,
@@ -33,7 +29,20 @@ import {
   parseNonNegative,
   toNonNegative,
 } from "@/utils/numbers";
+import { useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
+
+type RemoveKind = "sell" | "drop" | "transfer" | "delete";
+
+type RemoveActionKind = "remove" | "transfer" | "delete";
+
+/**
+ * Keep a stack quantity field in range on read: a live stack shrink (use,
+ * partial remove) never leaves a stale out-of-range value on screen, while a
+ * blank field stays blank so the stepper does not invent a quantity.
+ */
+const clampQtyTextToMax = (text: string, max: number): string =>
+  Number.parseInt(text, 10) > max ? String(Math.max(1, max)) : text;
 
 interface StackQuantityPickerProps {
   value: string;
@@ -79,6 +88,334 @@ const StackQuantityPicker = ({
   );
 };
 
+interface SellPanelProps {
+  item: Item;
+  draftValue: number | null;
+  draftValueCurrency: CoinDenomination;
+  purse: CoinPurse;
+  system: CurrencySystem;
+  busy: boolean;
+  isLoading: (kind: RemoveActionKind) => boolean;
+  onRemove: (removal: ItemRemoval) => Promise<boolean>;
+}
+
+/**
+ * Sell flow. Mounted only while the disclosure is open on the sell tab, so its
+ * draft (quantity, price, note) seeds itself on mount and resets on unmount.
+ */
+const SellPanel = ({
+  item,
+  draftValue,
+  draftValueCurrency,
+  purse,
+  system,
+  busy,
+  isLoading,
+  onRemove,
+}: SellPanelProps) => {
+  const prefillValue = draftValue !== null && draftValue > 0 ? draftValue : null;
+  const [qtyText, setQtyText] = useState("1");
+  const [amountText, setAmountText] = useState(() =>
+    prefillValue !== null ? formatDecimal(prefillValue) : "",
+  );
+  const [currency, setCurrency] = useState<CoinDenomination>(() =>
+    prefillValue !== null
+      ? draftValueCurrency
+      : (item.value_currency ?? system.primaryDenomination),
+  );
+  const [addToPurse, setAddToPurse] = useState(true);
+  const [note, setNote] = useState("");
+
+  const effectiveQtyText = clampQtyTextToMax(qtyText, item.quantity);
+  const sellQty = parseClampedPositiveInt(effectiveQtyText, item.quantity);
+  const parsedSellAmount = parseNonNegative(amountText);
+  const sellBase = amountToBase(system, parsedSellAmount, currency);
+  const quickAmounts =
+    prefillValue !== null
+      ? (
+          [
+            ["50%", 0.5],
+            ["100%", 1],
+          ] as const
+        ).map(([percent, ratio]) => {
+          const amount = prefillValue * sellQty * ratio;
+          return {
+            amount: formatDecimal(amount),
+            currency: draftValueCurrency,
+            label: `${percent} (${formatCoinAmount(toNonNegative(amount), draftValueCurrency)})`,
+          };
+        })
+      : [];
+  const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
+  const sellButtonTitle =
+    sellBase > 0
+      ? `Sell ${sellTarget} for ${formatBaseInDenomination(
+          system,
+          sellBase,
+          currency,
+        )}`
+      : `Sell ${sellTarget}`;
+
+  const handleQtyChange = (value: string) => {
+    const nextQty = parseClampedPositiveInt(value, item.quantity);
+    const trimmedAmount = amountText.trim();
+    let nextAmount = amountText;
+    if (prefillValue !== null) {
+      // Keep quick-picked (100% or 50%) prices in step with quantity without
+      // overwriting a custom price the user typed themselves.
+      for (const ratio of [1, 0.5] as const) {
+        if (trimmedAmount === formatDecimal(prefillValue * sellQty * ratio)) {
+          nextAmount = formatDecimal(prefillValue * nextQty * ratio);
+          break;
+        }
+      }
+    }
+    setQtyText(value);
+    setAmountText(nextAmount);
+  };
+
+  const handleSell = () => {
+    Keyboard.dismiss();
+    const trimmedNote = note.trim();
+    void onRemove({
+      kind: "sold",
+      quantity: sellQty,
+      amount: parsedSellAmount,
+      denomination: currency,
+      addToPurse,
+      note: trimmedNote.length > 0 ? trimmedNote : undefined,
+    });
+  };
+
+  return (
+    <View style={styles.stack}>
+      {item.quantity > 1 ? (
+        <StackQuantityPicker
+          value={effectiveQtyText}
+          maxQuantity={item.quantity}
+          selectedQty={sellQty}
+          onChange={handleQtyChange}
+          testIdPrefix="sell"
+          label="Sell quantity"
+        />
+      ) : null}
+      <CoinInput
+        amountText={amountText}
+        onChangeAmountText={setAmountText}
+        currency={currency}
+        onChangeCurrency={setCurrency}
+        system={system}
+        placeholder="Sale price"
+        testIdPrefix="sell"
+      />
+      {quickAmounts.length > 0 ? (
+        <ChipGroup>
+          {quickAmounts.map((option) => (
+            <BadgeChip
+              key={`sell-quick-${option.label}`}
+              label={option.label}
+              onPress={() => {
+                setAmountText(option.amount);
+                setCurrency(option.currency);
+              }}
+              selected={
+                amountText.trim() === option.amount &&
+                currency === option.currency
+              }
+            />
+          ))}
+        </ChipGroup>
+      ) : null}
+      <ThemedText variant="caption" tabularNums>
+        Purse: {formatPurseSummary(system, purse)}
+      </ThemedText>
+      {sellBase > 0 ? (
+        <SwitchRow
+          label="Add to purse"
+          description="Turn off if coins go to party loot"
+          value={addToPurse}
+          onValueChange={setAddToPurse}
+          flush
+          testID="sell-add-purse-toggle"
+        />
+      ) : null}
+      {addToPurse ? (
+        <PursePreview
+          purse={purse}
+          direction="receive"
+          amountText={amountText}
+          currency={currency}
+          system={system}
+          label="After sale"
+        />
+      ) : null}
+      <Input
+        placeholder="Buyer / note (optional)"
+        value={note}
+        onChangeText={setNote}
+        testID="sell-note-input"
+      />
+      <Button
+        title={sellButtonTitle}
+        testID="confirm-sell-button"
+        onPress={handleSell}
+        loading={isLoading("remove")}
+        disabled={busy}
+        fullWidth
+      />
+    </View>
+  );
+};
+
+interface DropPanelProps {
+  item: Item;
+  busy: boolean;
+  isLoading: (kind: RemoveActionKind) => boolean;
+  onRemove: (removal: ItemRemoval) => Promise<boolean>;
+}
+
+/** Drop flow. Mounted only while the disclosure is open on the drop tab. */
+const DropPanel = ({ item, busy, isLoading, onRemove }: DropPanelProps) => {
+  const [qtyText, setQtyText] = useState("1");
+  const [note, setNote] = useState("");
+
+  const effectiveQtyText = clampQtyTextToMax(qtyText, item.quantity);
+  const dropQty = parseClampedPositiveInt(effectiveQtyText, item.quantity);
+  const dropButtonTitle = item.quantity > 1 ? `Drop ${dropQty}` : "Drop item";
+
+  const handleDrop = () => {
+    Keyboard.dismiss();
+    const trimmedNote = note.trim();
+    void onRemove({
+      kind: "dropped",
+      quantity: dropQty,
+      note: trimmedNote.length > 0 ? trimmedNote : undefined,
+    });
+  };
+
+  return (
+    <View style={styles.stack}>
+      {item.quantity > 1 ? (
+        <StackQuantityPicker
+          value={effectiveQtyText}
+          maxQuantity={item.quantity}
+          selectedQty={dropQty}
+          onChange={setQtyText}
+          testIdPrefix="drop"
+          label="Drop quantity"
+        />
+      ) : null}
+      <Input
+        placeholder="Note (optional)"
+        value={note}
+        onChangeText={setNote}
+        testID="drop-note-input"
+      />
+      <Button
+        title={dropButtonTitle}
+        testID="confirm-drop-button"
+        onPress={handleDrop}
+        loading={isLoading("remove")}
+        disabled={busy}
+        fullWidth
+      />
+    </View>
+  );
+};
+
+interface TransferPanelProps {
+  otherCharacters: Character[];
+  busy: boolean;
+  isLoading: (kind: RemoveActionKind) => boolean;
+  onTransfer: (targetCharacterId: number) => Promise<boolean>;
+}
+
+/** Transfer flow. Mounted only while the disclosure is open on transfer. */
+const TransferPanel = ({
+  otherCharacters,
+  busy,
+  isLoading,
+  onTransfer,
+}: TransferPanelProps) => {
+  const [selectedTargetId, setSelectedTargetId] = useState<number | null>(
+    () => otherCharacters[0]?.character_id ?? null,
+  );
+
+  // Resolve on read: a deleted character falls back to the first remaining one.
+  const selectedTransferTarget =
+    otherCharacters.find(
+      (character) => character.character_id === selectedTargetId,
+    ) ??
+    otherCharacters[0] ??
+    null;
+  const validTransferTargetId = selectedTransferTarget?.character_id ?? null;
+
+  const handleTransfer = () => {
+    if (validTransferTargetId === null) {
+      return;
+    }
+    Keyboard.dismiss();
+    void onTransfer(validTransferTargetId);
+  };
+
+  return (
+    <View style={styles.stack}>
+      <ChipRadioGroup
+        options={otherCharacters.map((character) => ({
+          value: character.character_id,
+          label: character.name,
+        }))}
+        value={validTransferTargetId}
+        onChange={setSelectedTargetId}
+        testIdPrefix="transfer-target"
+      />
+      <Button
+        title={
+          selectedTransferTarget !== null
+            ? `Transfer to ${selectedTransferTarget.name}`
+            : "Transfer"
+        }
+        testID="confirm-transfer-button"
+        onPress={handleTransfer}
+        loading={isLoading("transfer")}
+        disabled={busy || validTransferTargetId === null}
+        fullWidth
+      />
+    </View>
+  );
+};
+
+interface DeletePanelProps {
+  busy: boolean;
+  isLoading: (kind: RemoveActionKind) => boolean;
+  onDelete: () => Promise<boolean>;
+}
+
+/** Delete flow. Mounted only while the disclosure is open on the delete tab. */
+const DeletePanel = ({ busy, isLoading, onDelete }: DeletePanelProps) => {
+  const handleDelete = () => {
+    Keyboard.dismiss();
+    void onDelete();
+  };
+
+  return (
+    <View style={styles.stack}>
+      <ThemedText variant="caption">
+        Removes this item without changing your purse.
+      </ThemedText>
+      <Button
+        title="Delete item"
+        testID="delete-item-button"
+        variant="destructiveOutline"
+        onPress={handleDelete}
+        loading={isLoading("delete")}
+        disabled={busy}
+        fullWidth
+      />
+    </View>
+  );
+};
+
 interface ItemRemoveSectionProps {
   item: Item;
   draftValue: number | null;
@@ -89,7 +426,7 @@ interface ItemRemoveSectionProps {
   isOpen: boolean;
   onToggleOpen: () => void;
   busy: boolean;
-  isLoading: (kind: "remove" | "transfer" | "delete") => boolean;
+  isLoading: (kind: RemoveActionKind) => boolean;
   onRemove: (removal: ItemRemoval) => Promise<boolean>;
   onTransfer: (targetCharacterId: number) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
@@ -112,58 +449,14 @@ const ItemRemoveSection = ({
   onDelete,
 }: ItemRemoveSectionProps) => {
   const theme = useTheme();
-  const [state, dispatch] = useItemRemoveState(
-    item,
-    system.primaryDenomination,
-  );
+  const [mode, setMode] = useState<RemoveKind>("sell");
 
   const hasOtherCharacters = otherCharacters.length > 0;
-  const removeKind: RemoveKind =
-    state.mode === "transfer" && !hasOtherCharacters ? "sell" : state.mode;
+  const activeMode: RemoveKind =
+    mode === "transfer" && !hasOtherCharacters ? "sell" : mode;
 
-  const sellQty = parseClampedPositiveInt(state.sell.qtyText, item.quantity);
-  const parsedSellAmount = parseNonNegative(state.sell.amountText);
-  const sellBase = amountToBase(system, parsedSellAmount, state.sell.currency);
-  const quickAmounts =
-    draftValue !== null && draftValue > 0
-      ? (
-          [
-            ["50%", 0.5],
-            ["100%", 1],
-          ] as const
-        ).map(([percent, ratio]) => {
-          const amount = draftValue * sellQty * ratio;
-          return {
-            amount: formatDecimal(amount),
-            currency: draftValueCurrency,
-            label: `${percent} (${formatCoinAmount(toNonNegative(amount), draftValueCurrency)})`,
-          };
-        })
-      : [];
-  const dropQty = parseClampedPositiveInt(state.drop.qtyText, item.quantity);
-
-  const soleOtherCharacter =
-    otherCharacters.length === 1 ? otherCharacters[0] : undefined;
-  const effectiveTransferTargetId =
-    state.transferTargetId ?? soleOtherCharacter?.character_id ?? null;
-  const selectedTransferTarget =
-    otherCharacters.find(
-      (character) => character.character_id === effectiveTransferTargetId,
-    ) ?? null;
-  const validTransferTargetId = selectedTransferTarget?.character_id ?? null;
-
-  const sellTarget = item.quantity > 1 ? String(sellQty) : "item";
-  const sellButtonTitle =
-    sellBase > 0
-      ? `Sell ${sellTarget} for ${formatBaseInDenomination(
-          system,
-          sellBase,
-          state.sell.currency,
-        )}`
-      : `Sell ${sellTarget}`;
-  const dropButtonTitle = item.quantity > 1 ? `Drop ${dropQty}` : "Drop item";
   const removeSummary = isOpen
-    ? `${removeKind.charAt(0).toUpperCase()}${removeKind.slice(1)}`
+    ? `${activeMode.charAt(0).toUpperCase()}${activeMode.slice(1)}`
     : "Sell, drop…";
 
   const removeKindOptions: {
@@ -185,72 +478,9 @@ const ItemRemoveSection = ({
     },
   ];
 
-  const handleToggleOpen = () => {
-    if (!isOpen) {
-      dispatch({
-        type: "OPEN_PREFILL",
-        effectiveMode: removeKind,
-        draftValue,
-        draftValueCurrency,
-        maxQuantity: item.quantity,
-      });
-    }
-    onToggleOpen();
-  };
-
   const handleSelectKind = (kind: RemoveKind) => {
     Keyboard.dismiss();
-    dispatch({
-      type: "SELECT_MODE",
-      mode: kind,
-      draftValue,
-      draftValueCurrency,
-      maxQuantity: item.quantity,
-    });
-  };
-
-  const handleSell = () => {
-    Keyboard.dismiss();
-    const note = state.sell.note.trim();
-    void onRemove({
-      kind: "sold",
-      quantity: sellQty,
-      amount: parsedSellAmount,
-      denomination: state.sell.currency,
-      addToPurse: state.sell.addToPurse,
-      note: note.length > 0 ? note : undefined,
-    }).then((removed) => {
-      if (removed) {
-        dispatch({ type: "RESET_SELL" });
-      }
-    });
-  };
-
-  const handleDrop = () => {
-    Keyboard.dismiss();
-    const note = state.drop.note.trim();
-    void onRemove({
-      kind: "dropped",
-      quantity: dropQty,
-      note: note.length > 0 ? note : undefined,
-    }).then((removed) => {
-      if (removed) {
-        dispatch({ type: "RESET_DROP" });
-      }
-    });
-  };
-
-  const handleTransfer = () => {
-    if (validTransferTargetId === null) {
-      return;
-    }
-    Keyboard.dismiss();
-    void onTransfer(validTransferTargetId);
-  };
-
-  const handleDelete = () => {
-    Keyboard.dismiss();
-    void onDelete();
+    setMode(kind);
   };
 
   return (
@@ -260,191 +490,51 @@ const ItemRemoveSection = ({
         summary={removeSummary}
         highlighted={isOpen}
         isOpen={isOpen}
-        onToggle={handleToggleOpen}
+        onToggle={onToggleOpen}
         testID="item-remove-row"
       >
         <ChipRadioGroup
           options={removeKindOptions}
-          value={removeKind}
+          value={activeMode}
           onChange={handleSelectKind}
           testIdPrefix="item-remove"
         />
 
-        {removeKind === "sell" ? (
-          <View style={styles.stack}>
-            {item.quantity > 1 ? (
-              <StackQuantityPicker
-                value={state.sell.qtyText}
-                maxQuantity={item.quantity}
-                selectedQty={sellQty}
-                onChange={(value) =>
-                  dispatch({
-                    type: "SET_SELL_QTY",
-                    value,
-                    unitValue: draftValue,
-                    maxQuantity: item.quantity,
-                  })
-                }
-                testIdPrefix="sell"
-                label="Sell quantity"
-              />
-            ) : null}
-            <CoinInput
-              amountText={state.sell.amountText}
-              onChangeAmountText={(amountText) =>
-                dispatch({ type: "PATCH_SELL", patch: { amountText } })
-              }
-              currency={state.sell.currency}
-              onChangeCurrency={(currency) =>
-                dispatch({ type: "PATCH_SELL", patch: { currency } })
-              }
-              system={system}
-              placeholder="Sale price"
-              testIdPrefix="sell"
-            />
-            {quickAmounts.length > 0 ? (
-              <ChipGroup>
-                {quickAmounts.map((option) => (
-                  <BadgeChip
-                    key={`sell-quick-${option.label}`}
-                    label={option.label}
-                    onPress={() =>
-                      dispatch({
-                        type: "PATCH_SELL",
-                        patch: {
-                          amountText: option.amount,
-                          currency: option.currency,
-                        },
-                      })
-                    }
-                    selected={
-                      state.sell.amountText.trim() === option.amount &&
-                      state.sell.currency === option.currency
-                    }
-                  />
-                ))}
-              </ChipGroup>
-            ) : null}
-            <ThemedText variant="caption" tabularNums>
-              Purse: {formatPurseSummary(system, purse)}
-            </ThemedText>
-            {sellBase > 0 ? (
-              <SwitchRow
-                label="Add to purse"
-                description="Turn off if coins go to party loot"
-                value={state.sell.addToPurse}
-                onValueChange={(addToPurse) =>
-                  dispatch({ type: "PATCH_SELL", patch: { addToPurse } })
-                }
-                flush
-                testID="sell-add-purse-toggle"
-              />
-            ) : null}
-            {state.sell.addToPurse ? (
-              <PursePreview
-                purse={purse}
-                direction="receive"
-                amountText={state.sell.amountText}
-                currency={state.sell.currency}
-                system={system}
-                label="After sale"
-              />
-            ) : null}
-            <Input
-              placeholder="Buyer / note (optional)"
-              value={state.sell.note}
-              onChangeText={(note) =>
-                dispatch({ type: "PATCH_SELL", patch: { note } })
-              }
-              testID="sell-note-input"
-            />
-            <Button
-              title={sellButtonTitle}
-              testID="confirm-sell-button"
-              onPress={handleSell}
-              loading={isLoading("remove")}
-              disabled={busy}
-              fullWidth
-            />
-          </View>
+        {/* Only the active tab's panel is mounted, so its draft resets on
+            collapse or a tab switch without effects or reset actions. */}
+        {activeMode === "sell" ? (
+          <SellPanel
+            item={item}
+            draftValue={draftValue}
+            draftValueCurrency={draftValueCurrency}
+            purse={purse}
+            system={system}
+            busy={busy}
+            isLoading={isLoading}
+            onRemove={onRemove}
+          />
         ) : null}
 
-        {removeKind === "drop" ? (
-          <View style={styles.stack}>
-            {item.quantity > 1 ? (
-              <StackQuantityPicker
-                value={state.drop.qtyText}
-                maxQuantity={item.quantity}
-                selectedQty={dropQty}
-                onChange={(qtyText) =>
-                  dispatch({ type: "PATCH_DROP", patch: { qtyText } })
-                }
-                testIdPrefix="drop"
-                label="Drop quantity"
-              />
-            ) : null}
-            <Input
-              placeholder="Note (optional)"
-              value={state.drop.note}
-              onChangeText={(note) =>
-                dispatch({ type: "PATCH_DROP", patch: { note } })
-              }
-              testID="drop-note-input"
-            />
-            <Button
-              title={dropButtonTitle}
-              testID="confirm-drop-button"
-              onPress={handleDrop}
-              loading={isLoading("remove")}
-              disabled={busy}
-              fullWidth
-            />
-          </View>
+        {activeMode === "drop" ? (
+          <DropPanel
+            item={item}
+            busy={busy}
+            isLoading={isLoading}
+            onRemove={onRemove}
+          />
         ) : null}
 
-        {removeKind === "transfer" && hasOtherCharacters ? (
-          <View style={styles.stack}>
-            <ChipRadioGroup
-              options={otherCharacters.map((character) => ({
-                value: character.character_id,
-                label: character.name,
-              }))}
-              value={effectiveTransferTargetId}
-              onChange={(characterId) =>
-                dispatch({ type: "SET_TRANSFER_TARGET", characterId })
-              }
-              testIdPrefix="transfer-target"
-            />
-            <Button
-              title={
-                selectedTransferTarget !== null
-                  ? `Transfer to ${selectedTransferTarget.name}`
-                  : "Transfer"
-              }
-              testID="confirm-transfer-button"
-              onPress={handleTransfer}
-              loading={isLoading("transfer")}
-              disabled={busy || validTransferTargetId === null}
-              fullWidth
-            />
-          </View>
+        {activeMode === "transfer" ? (
+          <TransferPanel
+            otherCharacters={otherCharacters}
+            busy={busy}
+            isLoading={isLoading}
+            onTransfer={onTransfer}
+          />
         ) : null}
 
-        {removeKind === "delete" ? (
-          <View style={styles.stack}>
-            <ThemedText variant="caption">
-              Removes this item without changing your purse.
-            </ThemedText>
-            <Button
-              title="Delete item"
-              testID="delete-item-button"
-              variant="destructiveOutline"
-              onPress={handleDelete}
-              loading={isLoading("delete")}
-              disabled={busy}
-              fullWidth
-            />
-          </View>
+        {activeMode === "delete" ? (
+          <DeletePanel busy={busy} isLoading={isLoading} onDelete={onDelete} />
         ) : null}
       </Disclosure>
     </DisclosureCard>
