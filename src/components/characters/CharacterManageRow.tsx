@@ -1,9 +1,5 @@
 import Button from "@/components/Basic/Button";
-import {
-  CardDivider,
-  DisclosureBody,
-  DisclosureRow,
-} from "@/components/Basic/DisclosureSection";
+import { Disclosure } from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { spacing } from "@/constants/theme";
@@ -16,14 +12,21 @@ type RowMode =
   | { kind: "renaming"; nameDraft: string }
   | { kind: "deleting"; confirmText: string };
 
+/** A rename may only be submitted with a non-empty name that has changed. */
+export const canRenameCharacter = (
+  draft: string,
+  currentName: string,
+): boolean => {
+  const trimmed = draft.trim();
+  return trimmed.length > 0 && trimmed !== currentName.trim();
+};
+
 interface CharacterManageRowProps {
   character: Character;
-  index: number;
   isSelected: boolean;
   isExpanded: boolean;
   busy: boolean;
   actionError: string | null;
-  actionSubmitting: boolean;
   onToggle: () => void;
   onSelect: () => void;
   onClearError: () => void;
@@ -33,7 +36,7 @@ interface CharacterManageRowProps {
 
 type CharacterManageBodyProps = Omit<
   CharacterManageRowProps,
-  "index" | "isExpanded" | "onToggle"
+  "isExpanded" | "onToggle"
 >;
 
 /**
@@ -42,7 +45,7 @@ type CharacterManageBodyProps = Omit<
  * hand.
  */
 const CharacterManageBody = (props: CharacterManageBodyProps) => {
-  const { character, isSelected, busy, actionError, actionSubmitting } = props;
+  const { character, isSelected, busy, actionError } = props;
   const { onSelect, onClearError, onRename, onDelete } = props;
   const [mode, setMode] = useState<RowMode>({ kind: "idle" });
 
@@ -52,11 +55,10 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
   };
 
   const submitRename = (nameDraft: string) => {
-    const trimmed = nameDraft.trim();
-    if (busy || trimmed.length === 0 || trimmed === character.name.trim()) {
+    if (busy || !canRenameCharacter(nameDraft, character.name)) {
       return;
     }
-    onRename(trimmed, () => transitionTo({ kind: "idle" }));
+    onRename(nameDraft.trim(), () => transitionTo({ kind: "idle" }));
   };
 
   if (mode.kind === "renaming") {
@@ -77,11 +79,9 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
             title="Save"
             testID="character-rename-save"
             onPress={() => submitRename(mode.nameDraft)}
-            loading={actionSubmitting}
+            loading={busy}
             disabled={
-              busy ||
-              mode.nameDraft.trim().length === 0 ||
-              mode.nameDraft.trim() === character.name.trim()
+              busy || !canRenameCharacter(mode.nameDraft, character.name)
             }
           />
           <Button
@@ -127,7 +127,7 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
           variant="destructive"
           fullWidth
           testID="character-delete-confirm"
-          loading={actionSubmitting}
+          loading={busy}
           disabled={!canDelete}
           onPress={onDelete}
         />
@@ -178,27 +178,21 @@ const CharacterManageBody = (props: CharacterManageBodyProps) => {
 };
 
 const CharacterManageRow = ({
-  index,
   isExpanded,
   onToggle,
   ...bodyProps
 }: CharacterManageRowProps) => (
-  <View>
-    {index > 0 ? <CardDivider /> : null}
-    <DisclosureRow
-      label={bodyProps.character.name}
-      summary={bodyProps.isSelected ? "Active" : ""}
-      highlighted={bodyProps.isSelected}
-      isOpen={isExpanded}
-      onPress={onToggle}
-      testID={`manage-character-row-${bodyProps.character.character_id}`}
-    />
-    {isExpanded ? (
-      <DisclosureBody gap="sm">
-        <CharacterManageBody {...bodyProps} />
-      </DisclosureBody>
-    ) : null}
-  </View>
+  <Disclosure
+    label={bodyProps.character.name}
+    summary={bodyProps.isSelected ? "Active" : ""}
+    highlighted={bodyProps.isSelected}
+    isOpen={isExpanded}
+    onToggle={onToggle}
+    testID={`manage-character-row-${bodyProps.character.character_id}`}
+    bodyGap="sm"
+  >
+    <CharacterManageBody {...bodyProps} />
+  </Disclosure>
 );
 
 export default CharacterManageRow;

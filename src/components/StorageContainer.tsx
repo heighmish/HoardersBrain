@@ -1,3 +1,4 @@
+import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -7,6 +8,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { openAddItemFlow } from "@/utils/navigation";
+import { formatCount } from "@/utils/text";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -53,6 +55,31 @@ const EmptyContainerRow: React.FC<EmptyContainerRowProps> = ({
   );
 };
 
+/** Surface card shell shared by the container header and the flat "All items" header. */
+const HeaderCard: React.FC<{
+  standalone: boolean;
+  testID: string;
+  children: React.ReactNode;
+}> = ({ standalone, testID, children }) => {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.colors.surface },
+        standalone && [
+          styles.cardStandalone,
+          { boxShadow: theme.shadows.card },
+        ],
+      ]}
+      testID={testID}
+    >
+      {children}
+    </View>
+  );
+};
+
 export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
@@ -91,7 +118,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   if (prefs.showValue && valueLabel !== null) {
     metaParts.push(valueLabel);
   }
-  metaParts.push(itemCount === 1 ? "1 item" : `${itemCount} items`);
+  metaParts.push(formatCount(itemCount, "item"));
 
   const isStandaloneCard = isCollapsed || itemCount === 0;
 
@@ -114,16 +141,8 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   };
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.colors.surface },
-        isStandaloneCard && [
-          styles.cardStandalone,
-          { boxShadow: theme.shadows.card },
-        ],
-        isStandaloneCard ? null : styles.cardJoined,
-      ]}
+    <HeaderCard
+      standalone={isStandaloneCard}
       testID={`container-card-${storage.storage_location_id}`}
     >
       <View
@@ -145,7 +164,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
         >
           <AntDesign
             name={isCollapsed ? "right" : "down"}
-            size={12}
+            size={layout.icon.xs}
             color={theme.colors.textMuted}
           />
           <View style={styles.headerText}>
@@ -157,8 +176,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             </ThemedText>
           </View>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
+        <IconButton
           accessibilityLabel={`${storage.name} options`}
           onPress={() => {
             router.push({
@@ -168,18 +186,18 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
               },
             });
           }}
-          style={({ pressed }) => [
-            styles.optionsButton,
-            { opacity: pressed ? theme.opacity.pressed : 1 },
-          ]}
           testID={`container-menu-${storage.storage_location_id}`}
         >
-          <AntDesign name="ellipsis" size={20} color={theme.colors.textMuted} />
-        </Pressable>
+          <AntDesign
+            name="ellipsis"
+            size={layout.icon.md}
+            color={theme.colors.textMuted}
+          />
+        </IconButton>
       </View>
 
       {renderHeaderBody()}
-    </View>
+    </HeaderCard>
   );
 };
 
@@ -197,12 +215,11 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   sort,
   onToggleSort,
 }) => {
-  const theme = useTheme();
   const db = useDatabase();
   const { prefs } = useInventoryDisplay();
   const isStandaloneCard = itemCount === 0;
 
-  const countLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
+  const countLabel = formatCount(itemCount, "item");
   const metaParts: string[] = [];
   if (prefs.showValue && valueLabel !== null) {
     metaParts.push(valueLabel);
@@ -210,18 +227,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
   metaParts.push(countLabel);
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.colors.surface },
-        isStandaloneCard && [
-          styles.cardStandalone,
-          { boxShadow: theme.shadows.card },
-        ],
-        isStandaloneCard ? null : styles.cardJoined,
-      ]}
-      testID="all-items-card"
-    >
+    <HeaderCard standalone={isStandaloneCard} testID="all-items-card">
       <View style={styles.allItemsHeaderText}>
         <ThemedText variant="headline" numberOfLines={1}>
           All items
@@ -241,7 +247,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
       ) : (
         <InventoryColumnHeaderRow sort={sort} onToggleSort={onToggleSort} />
       )}
-    </View>
+    </HeaderCard>
   );
 };
 
@@ -263,7 +269,7 @@ export const StorageContainerItemRow: React.FC<
       style={[
         styles.itemRowShell,
         { backgroundColor: theme.colors.surface },
-        isCardEnd ? styles.itemRowCardEnd : styles.itemRowCardJoined,
+        isCardEnd && styles.itemRowCardEnd,
       ]}
     >
       <ItemComponent
@@ -273,6 +279,33 @@ export const StorageContainerItemRow: React.FC<
         containerName={containerName}
       />
     </View>
+  );
+};
+
+/** Accent footer action shared by the show-more and show-fewer links. */
+const FooterLink: React.FC<{
+  label: string;
+  accessibilityLabel: string;
+  testID: string;
+  onPress: () => void;
+}> = ({ label, accessibilityLabel, testID, onPress }) => {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.footerButton,
+        { opacity: pressed ? theme.opacity.pressed : 1 },
+      ]}
+      testID={testID}
+    >
+      <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 };
 
@@ -299,46 +332,20 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
     >
       <View style={styles.footerActions}>
         {nextPageCount > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              nextPageCount === 1
-                ? "Show 1 more item"
-                : `Show ${nextPageCount} more items`
-            }
-            onPress={onShowMore}
-            style={({ pressed }) => [
-              styles.footerButton,
-              { opacity: pressed ? theme.opacity.pressed : 1 },
-            ]}
+          <FooterLink
+            label={`Show ${nextPageCount} more`}
+            accessibilityLabel={`Show ${formatCount(nextPageCount, "more item", "more items")}`}
             testID={`container-expand-${storageId}`}
-          >
-            <ThemedText
-              variant="subhead"
-              style={{ color: theme.colors.accent }}
-            >
-              {`Show ${nextPageCount} more`}
-            </ThemedText>
-          </Pressable>
+            onPress={onShowMore}
+          />
         ) : null}
         {canCollapse ? (
-          <Pressable
-            accessibilityRole="button"
+          <FooterLink
+            label="Show fewer"
             accessibilityLabel="Show fewer items"
-            onPress={onShowFewer}
-            style={({ pressed }) => [
-              styles.footerButton,
-              { opacity: pressed ? theme.opacity.pressed : 1 },
-            ]}
             testID={`container-show-fewer-${storageId}`}
-          >
-            <ThemedText
-              variant="subhead"
-              style={{ color: theme.colors.accent }}
-            >
-              Show fewer
-            </ThemedText>
-          </Pressable>
+            onPress={onShowFewer}
+          />
         ) : null}
       </View>
     </View>
@@ -359,12 +366,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     marginBottom: spacing.sm,
   },
-  cardJoined: {
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    paddingBottom: 0,
-    marginBottom: 0,
-  },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -380,12 +381,6 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: spacing.xs,
-  },
-  optionsButton: {
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: "center",
-    justifyContent: "center",
   },
   emptyRow: {
     flexDirection: "row",
@@ -409,12 +404,6 @@ const styles = StyleSheet.create({
   itemRowShell: {
     paddingHorizontal: spacing.md,
     borderCurve: "continuous",
-  },
-  itemRowCardJoined: {
-    paddingBottom: 0,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    marginBottom: 0,
   },
   itemRowCardEnd: {
     paddingBottom: spacing.md,

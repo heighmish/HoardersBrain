@@ -3,11 +3,11 @@ import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { InventoryGridRow } from "@/components/inventory/InventoryGrid";
 import {
   INVENTORY_COLUMNS,
-  INVENTORY_COLUMN_BY_KEY,
+  INVENTORY_COLUMNS_BY_KEY,
   InventoryMetricColumnKey,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
-import { getRarityColor } from "@/constants/rarity";
+import { getRarityToken } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { consumeOneFromItem } from "@/db/repositories";
@@ -83,7 +83,7 @@ const ItemComponent: React.FC<ItemProps> = ({
   const { prefs } = useInventoryDisplay();
   const { shouldStack } = useLayout();
   const inlineMetrics = !shouldStack;
-  const useAction = useAsyncAction();
+  const quickUse = useAsyncAction();
 
   const hasRarityAccent = prefs.showRarity && item.rarity !== "Common";
   const isUsable = prefs.showQuickUse && tags.some((tag) => tag.is_usable);
@@ -114,7 +114,7 @@ const ItemComponent: React.FC<ItemProps> = ({
 
   const visibleColumns = inlineMetrics
     ? INVENTORY_COLUMNS.filter((column) => isColumnVisible(column, prefs))
-    : [INVENTORY_COLUMN_BY_KEY.name];
+    : [INVENTORY_COLUMNS_BY_KEY.name];
 
   const openDetail = () => {
     router.push({
@@ -239,10 +239,10 @@ const ItemComponent: React.FC<ItemProps> = ({
               <RowActionPill
                 label="-1"
                 accessibilityLabel={`Use one ${item.name}`}
-                disabled={useAction.submitting}
+                disabled={quickUse.submitting}
                 tabularNums
                 onPress={() => {
-                  void useAction.run(async () => {
+                  void quickUse.run(async () => {
                     await consumeOneFromItem(db, item.item_id);
                     AccessibilityInfo.announceForAccessibility(
                       `Used one ${item.name}`,
@@ -270,7 +270,10 @@ const ItemComponent: React.FC<ItemProps> = ({
         <View
           style={[
             styles.rarityBar,
-            { backgroundColor: getRarityColor(item.rarity, theme.resolvedMode) },
+            {
+              backgroundColor: getRarityToken(item.rarity, theme.resolvedMode)
+                .color,
+            },
           ]}
         />
       ) : null}
@@ -288,7 +291,7 @@ const ItemComponent: React.FC<ItemProps> = ({
           {grid}
         </Pressable>
       )}
-      <InlineError message={useAction.error} style={styles.errorText} />
+      <InlineError message={quickUse.error} style={styles.errorText} />
     </View>
   );
 };

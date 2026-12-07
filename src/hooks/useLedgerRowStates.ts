@@ -3,6 +3,7 @@ import { Ledger, itemsTable, storageLocationsTable } from "@/db/schema";
 import { useTableChanges } from "@/hooks/useWatchedQuery";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { useEffect, useReducer, useRef } from "react";
+import { toError } from "@/utils/errors";
 
 // Stay well under SQLite's default bind-parameter limit (999 before 3.32).
 const CHUNK_SIZE = 500;
@@ -66,9 +67,6 @@ const ledgerRowStatesReducer = (
     }
   }
 };
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 const toSortedUniqueKey = (ids: readonly number[]): string =>
   [...new Set(ids)].sort((a, b) => a - b).join(",");

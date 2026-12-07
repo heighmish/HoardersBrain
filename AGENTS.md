@@ -11,7 +11,7 @@ Expo SDK APIs change every release. Before using an Expo or React Native API, ch
 ```bash
 npx expo install <package>              # install SDK-compatible packages
 npx expo start                          # Metro dev server (interactive dev only)
-npm run check                           # oxlint + tsc --noEmit + design-token guardrail + knip (unused files)
+npm run check                           # oxlint + tsc --noEmit + design-token guardrail + knip (unused files/exports/types/duplicates)
 npx expo run:ios --configuration Release # Release build for Maestro merge gates
 ```
 
@@ -22,8 +22,9 @@ Run `npm run check` before declaring any task done.
 - **Routing**: Expo Router under `src/app/` (`_layout.tsx` navigators, screen files). Non-route code lives in `src/` outside `src/app/`, imported via `@/*`.
 - **Layered boundaries**: Screens own navigation, local UI state, and layout. Writes go through `src/db/repositories/`, reusable live-query subscriptions live in `src/hooks/` (don't inline `useWatchedQuery` or `useTableChanges` in screens/components), and pure domain logic (encumbrance, currency, weight formatting, filtering) lives in `src/utils/`.
 - **Live-query hygiene**: Never call Drizzle's `useLiveQuery` or `expo-sqlite`'s `addDatabaseChangeListener` directly. Use `useWatchedQuery` or `useTableChanges` from `src/hooks/useWatchedQuery.ts`, which share the single `requestAnimationFrame`-coalesced change bus in `src/db/DatabaseProvider.tsx`. List every table a query reads (including joined or subqueried tables) in `tables`, update `DatabaseTableName` in `DatabaseProvider.tsx` when adding a schema table, and pass stable `deps` (memoize derived objects passed as deps).
-- **React Compiler & state hygiene**: Use `useReducer` when local UI state has multi-field transitions (returning unchanged references on no-op transitions), and key character-scoped content on `character.id` so state never leaks across character switches. Never prefix non-hook helpers or repository functions with `use*` (React Compiler treats them as hooks and skips compiling callers). Keep `useDeferredValue`-driven derivations (like `useInventoryView`) decoupled from urgent UI state such as raw search input or focus.
-- **Local-first SQLite**: Drizzle on `expo-sqlite` — multi-step writes run inside synchronous `db.transaction` callbacks, and active queries filter out soft-deleted rows (`deleted_at`).
+- **Reuse & extraction discipline**: Check `src/components/Basic/`, `src/hooks/`, `src/utils/`, and `src/db/repositories/` and extend the canonical owner before writing a new primitive, hook, query, or helper. `TOKENS.md`'s *When to extract* bar (≥2 real callers across files, a nameable role, and an API smaller than its implementation) applies to `hooks/`, `utils/`, and `db/` too — never move single-caller screen helpers, UI alert copy, or `FlatList` view-models into `src/utils/` just to shrink a screen. When introducing or updating a shared primitive or helper, migrate every matching call site in the same branch so two patterns never coexist.
+- **React Compiler & state hygiene**: Prefer state scoped to a mounted component (panels that unmount per mode) over boolean mode flags (`isTemplate`) or reset/prop-sync `useEffect` actions; use `useReducer` for multi-field transitions within a single mounted mode (returning unchanged references on no-op transitions), and key character-scoped content on `character.id` so state never leaks across character switches. Never prefix non-hook helpers or repository functions with `use*` (React Compiler treats them as hooks and skips compiling callers). Keep `useDeferredValue`-driven derivations (like `useInventoryView`) decoupled from urgent UI state such as raw search input or focus.
+- **Local-first SQLite**: Drizzle on `expo-sqlite` — multi-step writes run inside synchronous `db.transaction` callbacks, active queries filter out soft-deleted rows (`deleted_at`), and repository modules stay aligned to a single cohesive domain responsibility (e.g., currency definitions vs runtime purse writes).
 - **Encumbrance**: Carried weight includes only `carrying = true` containers; fixed-weight containers exclude their contents' weight.
 
 ## UI & copy
@@ -34,7 +35,7 @@ Run `npm run check` before declaring any task done.
 
 ## Verification
 
-1. `npm run check` — lint, typecheck, and design-token checks.
+1. `npm run check` — lint, typecheck, design-token, and unused-code checks.
 2. On-device verification against the development build. Local device notes (Android build, wireless ADB), if present: `~/.config/hoardersbrain/android-pixel.md` — never copy their contents into the repo.
 3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios`).
 
@@ -53,4 +54,4 @@ Keep visible labels and `testID`s stable across UI changes, or update affected `
 - Source-of-truth docs (`AGENTS.md`, `TOKENS.md`, `ROADMAP.md`, `README.md`) are updated only by the coordinator/owner.
 - Only one agent owns schema changes and `drizzle-kit generate` at a time.
 - Parallel agents work in separate worktrees; device and Maestro gate runs happen serially on the coordinator branch after merge.
-- Reports state what was run and its result (or `No UI change.` when nothing visible changed).
+- Reports state what was run and its result (or `No UI change.` when nothing visible changed), and refactor branches report net LOC per layer (`git diff --numstat`).

@@ -1,4 +1,4 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
 import Input from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
@@ -15,12 +15,13 @@ interface CoinInputProps {
   system: CurrencySystem;
   placeholder?: string;
   testIdPrefix: string;
-  /** `stacked` forces amount-over-denominations; `auto` follows text/width. */
-  layout?: "auto" | "stacked";
+  /**
+   * `inline` wraps chips beside the input in item forms; `sheet` stacks the
+   * input over full-width unit buttons for spend/receive sheets.
+   */
+  variant?: "inline" | "sheet";
   /** Input surface variant (`inset` for fields placed on surface-colored sheets). */
   inputVariant?: "default" | "inset";
-  /** Equal-width denomination row instead of hugging wrap chips. */
-  fullWidthUnits?: boolean;
 }
 
 const CoinInput: React.FC<CoinInputProps> = ({
@@ -31,22 +32,21 @@ const CoinInput: React.FC<CoinInputProps> = ({
   system,
   placeholder,
   testIdPrefix,
-  layout: layoutMode = "auto",
+  variant = "inline",
   inputVariant = "default",
-  fullWidthUnits = false,
 }) => {
   const theme = useTheme();
-  const stacked = layoutMode === "stacked";
+  const stacked = variant === "sheet";
   const denominations = system.definitions.map(
     (definition) => definition.abbreviation,
   );
 
   // A spend/receive sheet with one coin has nothing to choose; the draft
   // already holds that coin. Item value chips keep showing it.
-  const hideUnitRow = fullWidthUnits && denominations.length === 1;
+  const hideUnitRow = variant === "sheet" && denominations.length === 1;
 
-  const unitRow = fullWidthUnits ? (
-    <View style={[styles.fullWidthUnits, !stacked && styles.unitsInline]}>
+  const unitRow = stacked ? (
+    <View style={styles.fullWidthUnits}>
       {denominations.map((unit) => {
         const selected = currency === unit;
         return (
@@ -84,17 +84,12 @@ const CoinInput: React.FC<CoinInputProps> = ({
       })}
     </View>
   ) : (
-    <ChipGroup>
-      {denominations.map((unit) => (
-        <BadgeChip
-          key={`${testIdPrefix}-unit-${unit}`}
-          label={unit}
-          onPress={() => onChangeCurrency(unit)}
-          selected={currency === unit}
-          testID={`${testIdPrefix}-unit-${unit}`}
-        />
-      ))}
-    </ChipGroup>
+    <ChipRadioGroup
+      options={denominations.map((unit) => ({ value: unit, label: unit }))}
+      value={currency}
+      onChange={onChangeCurrency}
+      testIdPrefix={`${testIdPrefix}-unit`}
+    />
   );
 
   return (
@@ -137,10 +132,6 @@ const styles = StyleSheet.create({
   fullWidthUnits: {
     flexDirection: "row",
     gap: spacing.sm,
-  },
-  unitsInline: {
-    flexGrow: 1,
-    flexShrink: 1,
   },
   unitButton: {
     flex: 1,

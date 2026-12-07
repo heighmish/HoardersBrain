@@ -1,5 +1,6 @@
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
+import { stepIntText } from "@/utils/numbers";
 import {
   Pressable,
   StyleSheet,
@@ -69,8 +70,8 @@ const NumericInput: React.FC<NumericInputProps> = ({
         onPress={decrementDisabled ? undefined : buttonDecrement}
         style={({ pressed }) => [
           styles.numberButton,
+          { paddingVertical: compact ? 0 : spacing.xs },
           {
-            paddingVertical: compact ? 0 : spacing.xs,
             borderTopLeftRadius: cornerRadius,
             borderBottomLeftRadius: cornerRadius,
           },
@@ -123,8 +124,8 @@ const NumericInput: React.FC<NumericInputProps> = ({
         onPress={buttonIncrement}
         style={({ pressed }) => [
           styles.numberButton,
+          { paddingVertical: compact ? 0 : spacing.xs },
           {
-            paddingVertical: compact ? 0 : spacing.xs,
             borderTopRightRadius: cornerRadius,
             borderBottomRightRadius: cornerRadius,
           },
@@ -142,6 +143,39 @@ const NumericInput: React.FC<NumericInputProps> = ({
         </Text>
       </Pressable>
     </View>
+  );
+};
+
+interface BoundedIntStepperProps {
+  label: string;
+  value: string;
+  max: number;
+  onChange: (text: string) => void;
+  testID?: string;
+}
+
+/** Integer stepper clamped to [1, max] for stack and quantity fields. */
+export const BoundedIntStepper = ({
+  label,
+  value,
+  max,
+  onChange,
+  testID,
+}: BoundedIntStepperProps) => {
+  const parsed = Number.parseInt(value, 10);
+  const atMin = Number.isFinite(parsed) && parsed <= 1;
+
+  return (
+    <NumericInput
+      keyboardType="number-pad"
+      label={label}
+      value={value}
+      testID={testID}
+      onChangeText={onChange}
+      decrementDisabled={atMin}
+      buttonDecrement={() => onChange(stepIntText(value, -1, { min: 1, max }))}
+      buttonIncrement={() => onChange(stepIntText(value, 1, { min: 1, max }))}
+    />
   );
 };
 

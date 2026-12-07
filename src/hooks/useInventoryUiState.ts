@@ -78,7 +78,7 @@ const updateContainerScope = (
   [scope]: patch,
 });
 
-export const inventoryUiReducer = (
+const inventoryUiReducer = (
   state: InventoryUiState,
   action: InventoryUiAction,
 ): InventoryUiState => {

@@ -11,12 +11,12 @@ import type {
 import { toNonNegativeInt } from "@/utils/numbers";
 import { type Dispatch, useReducer } from "react";
 
-export interface CurrencySheetInitial {
+interface CurrencySheetInitial {
   purse: CoinPurse;
   system: CurrencySystem;
 }
 
-export interface CurrencySheetState {
+interface CurrencySheetState {
   mode: CurrencyMode;
   spend: CoinTxDraft;
   receive: CoinTxDraft;
@@ -24,7 +24,7 @@ export interface CurrencySheetState {
   editNote: string;
 }
 
-export type CurrencySheetAction =
+type CurrencySheetAction =
   | { type: "SET_MODE"; value: CurrencyMode }
   | {
       type: "SET_TRANSACTION";
@@ -66,7 +66,9 @@ const currencyReducer = (
 ): CurrencySheetState => {
   switch (action.type) {
     case "SET_MODE":
-      return { ...state, mode: action.value };
+      return state.mode === action.value
+        ? state
+        : { ...state, mode: action.value };
     case "SET_TRANSACTION": {
       const nextDraft = {
         ...state[action.direction],
@@ -87,8 +89,6 @@ const currencyReducer = (
       };
     case "SET_EDIT_NOTE":
       return { ...state, editNote: action.value };
-    default:
-      return state;
   }
 };
 

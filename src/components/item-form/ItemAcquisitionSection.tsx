@@ -1,13 +1,17 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
-import {
-  DisclosureBody,
-  SwitchRow,
-} from "@/components/Basic/DisclosureSection";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
+import { SwitchRow } from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
 import { spacing } from "@/constants/theme";
+import {
+  ACQUISITION_OPTIONS,
+  type AcquisitionChoice,
+  type AcquisitionState,
+  type BoughtAcquisition,
+  selectAcquisitionChoice,
+} from "@/utils/acquisition";
 import {
   amountToBase,
   CoinDenomination,
@@ -18,81 +22,19 @@ import {
 import { parseNonNegative } from "@/utils/numbers";
 import { View } from "react-native";
 
-export type AcquisitionChoice = "none" | "looted" | "found" | "bought";
-
-export type AcquisitionState =
-  | { kind: "none" }
-  | { kind: "looted"; note: string }
-  | { kind: "found"; note: string }
-  | {
-      kind: "bought";
-      paidAmountText: string;
-      paidCurrency: CoinDenomination;
-      shouldDeductFromPurse: boolean;
-      note: string;
-    };
-
-export type BoughtAcquisition = Extract<AcquisitionState, { kind: "bought" }>;
-
-export const ACQUISITION_OPTIONS: readonly {
-  id: AcquisitionChoice;
-  label: string;
-}[] = [
-  { id: "none", label: "None" },
-  { id: "looted", label: "Looted" },
-  { id: "found", label: "Found" },
-  { id: "bought", label: "Bought" },
-];
-
-export const selectAcquisitionChoice = (
-  prev: AcquisitionState,
-  choice: AcquisitionChoice,
-  itemValue: { text: string; currency: CoinDenomination },
-  primaryDenomination: CoinDenomination,
-): AcquisitionState => {
-  if (choice === prev.kind) {
-    return prev;
-  }
-  if (choice === "none") {
-    return { kind: "none" };
-  }
-  const note = prev.kind === "none" ? "" : prev.note;
-  if (choice === "looted" || choice === "found") {
-    return { kind: choice, note };
-  }
-  const trimmedValue = itemValue.text.trim();
-  const hasValue = trimmedValue.length > 0;
-  return {
-    kind: "bought",
-    paidAmountText: hasValue ? trimmedValue : "",
-    paidCurrency: hasValue ? itemValue.currency : primaryDenomination,
-    shouldDeductFromPurse: true,
-    note,
-  };
-};
-
-interface ItemAcquisitionSectionProps {
-  state: AcquisitionState;
-  purse: CoinPurse | null;
+interface BoughtAcquisitionFieldsProps {
+  state: BoughtAcquisition;
+  purse: CoinPurse;
   system: CurrencySystem;
-  onSelect: (choice: AcquisitionChoice) => void;
-  onChangeNote: (note: string) => void;
-  onPatchBought: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
+  onPatch: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
 }
 
 const BoughtAcquisitionFields = ({
   state,
   purse,
   system,
-  onChangeNote,
-  onPatchBought,
-}: {
-  state: BoughtAcquisition;
-  purse: CoinPurse | null;
-  system: CurrencySystem;
-  onChangeNote: (note: string) => void;
-  onPatchBought: (patch: Partial<Omit<BoughtAcquisition, "kind">>) => void;
-}) => {
+  onPatch,
+}: BoughtAcquisitionFieldsProps) => {
   const paidBase = amountToBase(
     system,
     parseNonNegative(state.paidAmountText),
@@ -103,33 +45,29 @@ const BoughtAcquisitionFields = ({
     <View style={{ gap: spacing.sm }}>
       <CoinInput
         amountText={state.paidAmountText}
-        onChangeAmountText={(paidAmountText) =>
-          onPatchBought({ paidAmountText })
-        }
+        onChangeAmountText={(paidAmountText) => onPatch({ paidAmountText })}
         currency={state.paidCurrency}
-        onChangeCurrency={(paidCurrency) => onPatchBought({ paidCurrency })}
+        onChangeCurrency={(paidCurrency) => onPatch({ paidCurrency })}
         system={system}
         placeholder="Amount paid"
         testIdPrefix="item-paid"
       />
-      {purse !== null ? (
-        <ThemedText variant="caption" tabularNums>
-          Purse: {formatPurseSummary(system, purse)}
-        </ThemedText>
-      ) : null}
+      <ThemedText variant="caption" tabularNums>
+        Purse: {formatPurseSummary(system, purse)}
+      </ThemedText>
       {paidBase > 0 ? (
         <SwitchRow
           label="Deduct from purse"
           description="Turn off if another party member paid"
           value={state.shouldDeductFromPurse}
           onValueChange={(shouldDeductFromPurse) =>
-            onPatchBought({ shouldDeductFromPurse })
+            onPatch({ shouldDeductFromPurse })
           }
           flush
           testID="item-deduct-purse-toggle"
         />
       ) : null}
-      {state.shouldDeductFromPurse && purse !== null ? (
+      {state.shouldDeductFromPurse ? (
         <PursePreview
           purse={purse}
           direction="spend"
@@ -137,63 +75,85 @@ const BoughtAcquisitionFields = ({
           currency={state.paidCurrency}
           system={system}
           label="After purchase"
-          onSkipPurse={() => onPatchBought({ shouldDeductFromPurse: false })}
+          onSkipPurse={() => onPatch({ shouldDeductFromPurse: false })}
           onUseAvailable={(paidAmountText, paidCurrency) =>
-            onPatchBought({ paidAmountText, paidCurrency })
+            onPatch({ paidAmountText, paidCurrency })
           }
         />
       ) : null}
-      <Input
-        placeholder="Note (optional)"
-        value={state.note}
-        onChangeText={onChangeNote}
-        testID="item-acquisition-note-input"
-      />
     </View>
   );
 };
 
+interface ItemAcquisitionSectionProps {
+  state: AcquisitionState;
+  onChange: (state: AcquisitionState) => void;
+  itemValue: { text: string; currency: CoinDenomination };
+  purse: CoinPurse;
+  system: CurrencySystem;
+}
+
 const ItemAcquisitionSection = ({
   state,
+  onChange,
+  itemValue,
   purse,
   system,
-  onSelect,
-  onChangeNote,
-  onPatchBought,
 }: ItemAcquisitionSectionProps) => {
+  const selectChoice = (choice: AcquisitionChoice) =>
+    onChange(
+      selectAcquisitionChoice(
+        state,
+        choice,
+        itemValue,
+        system.primaryDenomination,
+      ),
+    );
+
+  const changeNote = (note: string) => {
+    if (state.kind !== "none") {
+      onChange({ ...state, note });
+    }
+  };
+
+  const patchBought = (patch: Partial<Omit<BoughtAcquisition, "kind">>) => {
+    if (state.kind === "bought") {
+      onChange({ ...state, ...patch });
+    }
+  };
+
   return (
-    <DisclosureBody gap="sm">
-      <ChipGroup>
-        {ACQUISITION_OPTIONS.map((option) => (
-          <BadgeChip
-            key={`acquisition-${option.id}`}
-            label={option.label}
-            onPress={() => onSelect(option.id)}
-            selected={state.kind === option.id}
-            testID={`item-acquisition-${option.id}`}
-          />
-        ))}
-      </ChipGroup>
+    <>
+      <ChipRadioGroup
+        options={ACQUISITION_OPTIONS.map((option) => ({
+          value: option.id,
+          label: option.label,
+        }))}
+        value={state.kind}
+        onChange={selectChoice}
+        testIdPrefix="item-acquisition"
+      />
 
       {state.kind === "bought" ? (
         <BoughtAcquisitionFields
           state={state}
           purse={purse}
           system={system}
-          onChangeNote={onChangeNote}
-          onPatchBought={onPatchBought}
+          onPatch={patchBought}
         />
       ) : null}
 
-      {state.kind === "looted" || state.kind === "found" ? (
+      {state.kind !== "none" ? (
         <Input
-          placeholder="Source (optional)"
+          placeholder={
+            state.kind === "bought" ? "Note (optional)" : "Source (optional)"
+          }
           value={state.note}
-          onChangeText={onChangeNote}
+          onChangeText={changeNote}
           testID="item-acquisition-note-input"
         />
       ) : null}
-    </DisclosureBody>
+    </>
   );
 };
 

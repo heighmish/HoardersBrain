@@ -1,22 +1,17 @@
 import { AntDesign } from "@expo/vector-icons";
-import AppHeader from "@/components/Basic/AppHeader";
-import {
-  CardDivider,
-  DisclosureCard,
-  SectionLabel,
-} from "@/components/Basic/DisclosureSection";
+import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
-import { spacing } from "@/constants/theme";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
 
 const Settings = () => {
   const theme = useTheme();
   const { state } = useCharacterContext();
 
+  // Settings stays mounted under the stack after the last character is deleted.
   if (state.status !== "characterSelected") {
     return null;
   }
@@ -46,70 +41,46 @@ const Settings = () => {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Settings" />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.section}>
-          <SectionLabel label="Character customization" />
-          <DisclosureCard>
+    <Page title="Settings">
+      <PageScroll gap="lg">
+        <Section label="Character customization" gap="xs">
+          <DisclosureCard divided>
             {linkRow(
               "dashboard",
               "Encumbrance & weight",
               "settings-encumbrance-row",
               () => router.push("/CharacterSettings"),
             )}
-            <CardDivider />
             {linkRow("tag", "Tags", "settings-tags-row", () =>
               router.push("/TagSettings"),
             )}
-            <CardDivider />
             {linkRow("wallet", "Currencies", "settings-currencies-row", () =>
               router.push("/CurrencySettings"),
             )}
           </DisclosureCard>
-        </View>
+        </Section>
 
-        <View style={styles.section}>
-          <SectionLabel label="App customization" />
-          <DisclosureCard>
+        <Section label="App customization" gap="xs">
+          <DisclosureCard divided>
             {linkRow("skin", "Theme", "settings-theme-row", () =>
               router.push("/ThemeSettings"),
             )}
-            <CardDivider />
             {linkRow("book", "Item Library", "settings-item-library-row", () =>
               router.push("/ItemLibrary"),
             )}
           </DisclosureCard>
-        </View>
+        </Section>
 
-        <View style={styles.section}>
-          <SectionLabel label="Character management" />
-          <DisclosureCard>
+        <Section label="Character management" gap="xs">
+          <DisclosureCard divided>
             {linkRow("team", "Rename or delete", "manage-characters-row", () =>
               router.push("/ManageCharacters"),
             )}
           </DisclosureCard>
-        </View>
-      </ScrollView>
-    </View>
+        </Section>
+      </PageScroll>
+    </Page>
   );
 };
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  section: {
-    gap: spacing.xs,
-  },
-});
 
 export default Settings;

@@ -3,7 +3,7 @@ import ThemedText from "@/components/Basic/ThemedText";
 import OverlineLabel from "@/components/Basic/OverlineLabel";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
-import { ReactNode } from "react";
+import { Children, isValidElement, ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 export const SectionLabel = ({ label }: { label: string }) => (
@@ -12,7 +12,21 @@ export const SectionLabel = ({ label }: { label: string }) => (
   </OverlineLabel>
 );
 
-export const CardDivider = () => {
+interface SectionProps {
+  label: string;
+  gap?: "xs" | "sm";
+  children: ReactNode;
+}
+
+/** Labeled vertical group for a settings page. */
+export const Section = ({ label, gap = "xs", children }: SectionProps) => (
+  <View style={gap === "sm" ? styles.sectionSm : styles.sectionXs}>
+    <SectionLabel label={label} />
+    {children}
+  </View>
+);
+
+const CardDivider = () => {
   const theme = useTheme();
 
   return (
@@ -23,13 +37,31 @@ export const CardDivider = () => {
 interface DisclosureCardProps {
   children: ReactNode;
   background?: "surface" | "background";
+  /**
+   * Inserts a hairline divider between adjacent children. Children must render
+   * unconditionally (hoist `null` checks to the parent) to avoid dangling dividers.
+   */
+  divided?: boolean;
 }
 
 export const DisclosureCard = ({
   children,
   background = "surface",
+  divided = false,
 }: DisclosureCardProps) => {
   const theme = useTheme();
+  const content = divided
+    ? Children.toArray(children).flatMap((child, index) => {
+        if (index === 0) {
+          return [child];
+        }
+        const key =
+          isValidElement(child) && child.key != null
+            ? String(child.key)
+            : String(index);
+        return [<CardDivider key={`${key}-div`} />, child];
+      })
+    : children;
 
   return (
     <View
@@ -41,7 +73,7 @@ export const DisclosureCard = ({
         },
       ]}
     >
-      {children}
+      {content}
     </View>
   );
 };
@@ -55,10 +87,7 @@ interface DisclosureBodyProps {
  * Padded container for a card's expanded body: horizontal inset, bottom
  * padding, and an optional gap between children.
  */
-export const DisclosureBody = ({
-  children,
-  gap = "sm",
-}: DisclosureBodyProps) => (
+const DisclosureBody = ({ children, gap = "sm" }: DisclosureBodyProps) => (
   <View style={[styles.body, gap !== "none" && { gap: spacing[gap] }]}>
     {children}
   </View>
@@ -70,7 +99,6 @@ interface SwitchRowProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   testID?: string;
-  switchTestID?: string;
   /** Removes default row padding when nested inside a padded DisclosureBody. */
   flush?: boolean;
 }
@@ -85,7 +113,6 @@ export const SwitchRow = ({
   value,
   onValueChange,
   testID,
-  switchTestID,
   flush = false,
 }: SwitchRowProps) => {
   const theme = useTheme();
@@ -95,7 +122,7 @@ export const SwitchRow = ({
       onPress={() => onValueChange(!value)}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
-      testID={testID ?? switchTestID}
+      testID={testID}
       style={({ pressed }) => [
         styles.switchRow,
         flush ? styles.switchRowFlush : styles.switchRowPadded,
@@ -118,7 +145,6 @@ export const SwitchRow = ({
           false: theme.colors.borderControl,
           true: theme.colors.accent,
         }}
-        testID={testID !== undefined ? switchTestID : undefined}
       />
     </Pressable>
   );
@@ -133,7 +159,7 @@ interface DisclosureRowProps {
   testID?: string;
 }
 
-export const DisclosureRow = ({
+const DisclosureRow = ({
   label,
   summary,
   highlighted = false,
@@ -181,6 +207,41 @@ export const DisclosureRow = ({
   );
 };
 
+interface DisclosureProps {
+  label: string;
+  summary: string;
+  highlighted?: boolean;
+  isOpen: boolean;
+  onToggle: () => void;
+  testID?: string;
+  bodyGap?: "none" | "xs" | "sm" | "md";
+  children: ReactNode;
+}
+
+/** Collapsible row plus its expanded body. */
+export const Disclosure = ({
+  label,
+  summary,
+  highlighted,
+  isOpen,
+  onToggle,
+  testID,
+  bodyGap,
+  children,
+}: DisclosureProps) => (
+  <>
+    <DisclosureRow
+      label={label}
+      summary={summary}
+      highlighted={highlighted}
+      isOpen={isOpen}
+      onPress={onToggle}
+      testID={testID}
+    />
+    {isOpen ? <DisclosureBody gap={bodyGap}>{children}</DisclosureBody> : null}
+  </>
+);
+
 const styles = StyleSheet.create({
   divider: {
     height: layout.hairline,
@@ -213,6 +274,12 @@ const styles = StyleSheet.create({
   switchText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  sectionXs: {
+    gap: spacing.xs,
+  },
+  sectionSm: {
+    gap: spacing.sm,
   },
   disclosureRow: {
     flexDirection: "row",

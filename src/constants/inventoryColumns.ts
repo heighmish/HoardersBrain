@@ -3,8 +3,7 @@ import type { InventoryDisplayPrefs } from "@/stores/InventoryDisplayContext";
 
 export type InventoryColumnKey = "name" | "quantity" | "weight" | "value";
 export type InventoryMetricColumnKey = Exclude<InventoryColumnKey, "name">;
-export type InventoryColumnPrefKey =
-  "showQuantity" | "showWeight" | "showValue";
+type InventoryColumnPrefKey = "showQuantity" | "showWeight" | "showValue";
 
 /** Off-grid 11pt sort glyph; `layout.icon.xs` (12) would widen every metric header. */
 export const INVENTORY_SORT_ARROW_SIZE = 11;
@@ -62,14 +61,7 @@ const VALUE_COLUMN: InventoryColumnDef = {
   fallbackWidth: 68,
 };
 
-export const INVENTORY_COLUMNS: readonly InventoryColumnDef[] = [
-  NAME_COLUMN,
-  QUANTITY_COLUMN,
-  WEIGHT_COLUMN,
-  VALUE_COLUMN,
-];
-
-export const INVENTORY_COLUMN_BY_KEY: Record<
+export const INVENTORY_COLUMNS_BY_KEY: Record<
   InventoryColumnKey,
   InventoryColumnDef
 > = {
@@ -78,6 +70,13 @@ export const INVENTORY_COLUMN_BY_KEY: Record<
   weight: WEIGHT_COLUMN,
   value: VALUE_COLUMN,
 };
+
+export const INVENTORY_COLUMNS: readonly InventoryColumnDef[] = [
+  INVENTORY_COLUMNS_BY_KEY.name,
+  INVENTORY_COLUMNS_BY_KEY.quantity,
+  INVENTORY_COLUMNS_BY_KEY.weight,
+  INVENTORY_COLUMNS_BY_KEY.value,
+];
 
 export const isColumnVisible = (
   def: InventoryColumnDef,

@@ -1,12 +1,12 @@
+import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
-import { layout, spacing } from "@/constants/theme";
+import { spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -69,21 +69,13 @@ const SheetContainer: React.FC<SheetContainerProps> = ({
             ) : null}
           </View>
           {onClose !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.closeButton,
-                { opacity: pressed ? theme.opacity.pressed : 1 },
-              ]}
-            >
+            <IconButton accessibilityLabel="Close" onPress={onClose}>
               <AntDesign
                 name="close"
                 size={theme.layout.icon.md}
                 color={theme.colors.textMuted}
               />
-            </Pressable>
+            </IconButton>
           ) : null}
         </View>
       ) : null}
@@ -117,12 +109,6 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: spacing.xs,
-  },
-  closeButton: {
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });
 

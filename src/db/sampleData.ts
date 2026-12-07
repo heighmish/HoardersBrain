@@ -3,18 +3,16 @@ import { DEFAULT_CURRENCY_DEFINITIONS } from "@/constants/currencies";
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import {
   DEFAULT_CONTAINER_NAME,
+  insertContainerInTx,
   insertDefaultContainerInTx,
 } from "@/db/repositories/containers";
-import {
-  loadWalletInTx,
-  seedDefaultCurrenciesInTx,
-  writePurseInTx,
-} from "@/db/repositories/currencies";
+import { seedDefaultCurrenciesInTx } from "@/db/repositories/currencies";
 import { formatNoteSuffix } from "@/db/repositories/ledger";
+import { loadWalletInTx, writePurseInTx } from "@/db/repositories/purse";
 import {
   clearEnsuredTagsCache,
-  seedDefaultTagsInTransaction,
-  setItemTagsInTransaction,
+  seedDefaultTagsInTx,
+  setItemTagsInTx,
 } from "@/db/repositories/tags";
 import {
   charactersTable,
@@ -130,7 +128,7 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
   ],
 };
 
-export type SampleDataResult = {
+type SampleDataResult = {
   id: number;
   name: string;
   status: "created" | "reloaded";
@@ -229,20 +227,16 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
     const insertedContainers = SAMPLE_CONTAINERS.map((spec) =>
       spec.key === "equipped"
         ? insertDefaultContainerInTx(tx, characterId)
-        : tx
-            .insert(storageLocationsTable)
-            .values({
-              character_id: characterId,
-              name: spec.name,
-              description: spec.description,
-              weight: spec.weight,
-              is_fixed_weight: spec.isFixedWeight,
-              carrying: spec.carrying,
-              rarity: spec.rarity,
-              properties: null,
-            })
-            .returning()
-            .get(),
+        : insertContainerInTx(tx, {
+            character_id: characterId,
+            name: spec.name,
+            description: spec.description,
+            weight: spec.weight,
+            is_fixed_weight: spec.isFixedWeight,
+            carrying: spec.carrying,
+            rarity: spec.rarity,
+            properties: null,
+          }),
     );
 
     const containerId = (name: string): number => {
@@ -253,7 +247,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       return found.storage_location_id;
     };
 
-    const tagIdByName = seedDefaultTagsInTransaction(tx, characterId);
+    const tagIdByName = seedDefaultTagsInTx(tx, characterId);
     const itemRefs = new Map<string, { item_id: number; storage_location_id: number }>();
 
     for (const containerKey of SAMPLE_CONTAINER_KEYS) {
@@ -289,7 +283,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
           return id === undefined ? [] : [id];
         });
         if (tagIds.length > 0) {
-          setItemTagsInTransaction(tx, createdItem.item_id, tagIds);
+          setItemTagsInTx(tx, createdItem.item_id, tagIds);
         }
       }
     }

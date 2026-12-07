@@ -2,7 +2,7 @@ import { PaletteSemantics, ThemeColors } from "@/constants/theme";
 
 export type CustomPalette = { id: string; name: string } & PaletteSemantics;
 
-export type ThemePreset = {
+type ThemePreset = {
   id: string;
   name: string;
   light: ThemeColors;

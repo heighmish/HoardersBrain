@@ -7,6 +7,13 @@ export type RepositoryTransaction = Parameters<
   Parameters<AppDatabase["transaction"]>[0]
 >[0];
 
+/** Active (not soft-deleted) character with this id. */
+export const activeCharacterWhere = (characterId: number) =>
+  and(
+    eq(charactersTable.character_id, characterId),
+    isNull(charactersTable.deleted_at),
+  );
+
 export const findActiveCharacterInTx = (
   tx: RepositoryTransaction,
   characterId: number,
@@ -14,12 +21,7 @@ export const findActiveCharacterInTx = (
   tx
     .select()
     .from(charactersTable)
-    .where(
-      and(
-        eq(charactersTable.character_id, characterId),
-        isNull(charactersTable.deleted_at),
-      ),
-    )
+    .where(activeCharacterWhere(characterId))
     .get();
 
 export const requireActiveCharacterInTx = (
@@ -65,11 +67,4 @@ export const requireDestinationContainerInTx = (
     throw new Error("Destination container belongs to another character");
   }
   return container;
-};
-
-export const trimmedOrNull = (
-  value: string | null | undefined,
-): string | null => {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length > 0 ? trimmed : null;
 };

@@ -1,5 +1,6 @@
 import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import { Tag } from "@/db/schema";
+import { testIDSlug } from "@/utils/text";
 
 interface TagPickerProps {
   tags: readonly Tag[];
@@ -13,9 +14,7 @@ interface TagPickerProps {
  */
 const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
   const activeTagIds = new Set(tags.map((tag) => tag.tag_id));
-  const visibleSelectedTagIds = selectedTagIds.filter((id) =>
-    activeTagIds.has(id),
-  );
+  const selected = new Set(selectedTagIds);
 
   const childrenByParent = new Map<number, Tag[]>();
   for (const tag of tags) {
@@ -31,18 +30,18 @@ const TagPicker = ({ tags, selectedTagIds, onToggle }: TagPickerProps) => {
       {tags.map((tag) => {
         const children = childrenByParent.get(tag.tag_id) ?? [];
         const childSelected = children.some((child) =>
-          visibleSelectedTagIds.includes(child.tag_id),
+          selected.has(child.tag_id),
         );
-        const selected = visibleSelectedTagIds.includes(tag.tag_id);
+        const isSelected = selected.has(tag.tag_id);
 
         return (
           <BadgeChip
             key={`item-tag-${tag.tag_id}`}
             label={tag.name}
             onPress={() => onToggle(tag.tag_id)}
-            selected={selected || childSelected}
-            filled={selected}
-            testID={`item-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
+            selected={isSelected || childSelected}
+            filled={isSelected}
+            testID={`item-tag-${testIDSlug(tag.name)}`}
           />
         );
       })}

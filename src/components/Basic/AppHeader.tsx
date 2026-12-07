@@ -1,10 +1,11 @@
-import { layout, spacing } from "@/constants/theme";
+import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
+import { layout, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface AppHeaderProps {
@@ -28,23 +29,18 @@ const AppHeader = ({ title, rightAction }: AppHeaderProps) => {
       ]}
     >
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
+        <IconButton
           accessibilityLabel="Back"
           testID="back-button"
           hitSlop={6}
           onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.backButton,
-            { opacity: pressed ? theme.opacity.pressed : 1 },
-          ]}
         >
           <AntDesign
             name="arrow-left"
             size={theme.layout.icon.lg}
             color={theme.colors.accent}
           />
-        </Pressable>
+        </IconButton>
         <ThemedText
           variant="headline"
           numberOfLines={1}
@@ -73,12 +69,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-  },
-  backButton: {
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: "center",
-    justifyContent: "center",
   },
   title: {
     flex: 1,

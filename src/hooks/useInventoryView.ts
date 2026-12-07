@@ -4,7 +4,7 @@ import type {
   TagFilterChip,
 } from "@/components/inventory/types";
 import {
-  INVENTORY_COLUMN_BY_KEY,
+  INVENTORY_COLUMNS_BY_KEY,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
 import type { Item, Storage, Tag } from "@/db/schema";
@@ -23,11 +23,12 @@ import { itemMatchesFilter } from "@/utils/inventoryFilter";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type { InventorySortState } from "@/utils/inventorySort";
 import { sortInventoryItems } from "@/utils/inventorySort";
+import { testIDSlug } from "@/utils/text";
 
 const DEFAULT_VISIBLE_LIMIT = 5;
 const CONTAINER_PAGE_SIZE = 50;
 
-export interface InventoryViewInput {
+interface InventoryViewInput {
   prefs: InventoryDisplayPrefs;
   sort: InventorySortState | null;
   tagFilters: readonly TagFilterToken[];
@@ -40,7 +41,7 @@ export interface InventoryViewInput {
   currencySystem: CurrencySystem;
 }
 
-export interface InventoryViewModel {
+interface InventoryViewModel {
   rows: InventoryRow[];
   effectiveSort: InventorySortState | null;
   scope: InventoryViewScope;
@@ -217,7 +218,7 @@ const buildTagFilterChips = (allTags: readonly Tag[]): TagFilterChip[] => [
   ...allTags.map((tag) => ({
     key: `filter-tag-${tag.tag_id}`,
     label: tag.name,
-    testID: `filter-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`,
+    testID: `filter-tag-${testIDSlug(tag.name)}`,
     value: tag.tag_id,
   })),
 ];
@@ -259,7 +260,7 @@ export const useInventoryView = ({
   // Drop active sort when its column is hidden so rows never stay sorted by an
   // invisible criterion with no indicator.
   const effectiveSort: InventorySortState | null =
-    sort !== null && isColumnVisible(INVENTORY_COLUMN_BY_KEY[sort.key], prefs)
+    sort !== null && isColumnVisible(INVENTORY_COLUMNS_BY_KEY[sort.key], prefs)
       ? sort
       : null;
 

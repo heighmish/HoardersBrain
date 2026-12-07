@@ -23,7 +23,7 @@ const ThemedText: React.FC<ThemedTextProps> = ({
   );
 };
 
-export interface InlineErrorProps {
+interface InlineErrorProps {
   message: string | null | undefined;
   testID?: string;
   style?: StyleProp<TextStyle>;

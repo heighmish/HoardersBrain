@@ -1,3 +1,5 @@
+import type { WatchedQueryResult } from "@/hooks/useWatchedQuery";
+
 export type QueryState<T> =
   | { status: "loading" }
   | { status: "error"; error: Error }
@@ -10,20 +12,8 @@ export type LiveListResult<T> = {
   error: Error | undefined;
 };
 
-type LiveQueryLike<T> = {
-  data: T | undefined;
-  error?: Error;
-  updatedAt?: Date;
-};
-
-type LiveListQueryLike<T> = {
-  data: T[];
-  error?: Error;
-  updatedAt?: Date;
-};
-
 export const toLiveListResult = <T>(
-  query: LiveListQueryLike<T>,
+  query: WatchedQueryResult<T[]>,
 ): LiveListResult<T> => ({
   data: query.data,
   isReady: query.updatedAt !== undefined,
@@ -31,23 +21,17 @@ export const toLiveListResult = <T>(
 });
 
 /**
- * Maps a Drizzle live query result onto an explicit state machine.
+ * Maps a watched query result onto an explicit state machine.
  *
  * The `matchesId` guard covers the window where a live query still holds the
  * previous row while the id prop has already changed.
  */
 export const toQueryState = <T>(
-  query: LiveQueryLike<T>,
+  query: WatchedQueryResult<T | undefined>,
   matchesId: (row: T) => boolean,
 ): QueryState<T> => {
   if (query.error !== undefined) {
-    return {
-      status: "error",
-      error:
-        query.error instanceof Error
-          ? query.error
-          : new Error(String(query.error)),
-    };
+    return { status: "error", error: query.error };
   }
 
   if (query.updatedAt === undefined) {

@@ -4,12 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { View } from "react-native";
 
 interface EmptyStateProps {
-  message?: string;
+  message: string;
   showIcon?: boolean;
 }
 
 const EmptyState: React.FC<EmptyStateProps> = ({
-  message = "No matching items",
+  message,
   showIcon = true,
 }) => {
   const theme = useTheme();

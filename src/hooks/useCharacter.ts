@@ -1,26 +1,15 @@
+import { activeCharacterWhere } from "@/db/repositories/txHelpers";
 import type { Character } from "@/db/schema";
-import { charactersTable } from "@/db/schema";
-import { toQueryState } from "@/hooks/queryState";
 import type { QueryState } from "@/hooks/queryState";
-import { useWatchedQuery } from "@/hooks/useWatchedQuery";
-import { and, eq, isNull } from "drizzle-orm";
+import { useWatchedRow } from "@/hooks/useWatchedQuery";
 
-export const useCharacter = (characterId: number): QueryState<Character> => {
-  const query = useWatchedQuery<Character | undefined>({
+export const useCharacter = (characterId: number): QueryState<Character> =>
+  useWatchedRow<Character>({
     tables: ["characters"],
+    id: characterId,
     queryFn: (db) =>
       db.query.charactersTable.findFirst({
-        where: and(
-          eq(charactersTable.character_id, characterId),
-          isNull(charactersTable.deleted_at),
-        ),
+        where: activeCharacterWhere(characterId),
       }),
-    initialData: undefined,
-    deps: [characterId],
+    idOf: (row) => row.character_id,
   });
-
-  return toQueryState<Character>(
-    query,
-    (row) => row.character_id === characterId,
-  );
-};

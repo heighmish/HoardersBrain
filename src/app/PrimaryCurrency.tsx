@@ -1,22 +1,17 @@
-import AppHeader from "@/components/Basic/AppHeader";
-import {
-  CardDivider,
-  DisclosureCard,
-} from "@/components/Basic/DisclosureSection";
+import { DisclosureCard } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
-import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { setPrimaryCurrency } from "@/db/repositories";
 import type { CurrencyDefinition } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
+import { View } from "react-native";
 
 const PrimaryCurrency = () => {
-  const theme = useTheme();
   const db = useDatabase();
   const character = useSelectedCharacter();
   const currencies = useCharacterCurrencies(character.id);
@@ -33,61 +28,41 @@ const PrimaryCurrency = () => {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Primary coin" />
-      <ScrollView
-        key={character.id}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
+    <Page title="Primary coin">
+      <PageScroll key={character.id}>
         {currencies.error !== undefined ? (
-          <ThemedText variant="body">
-            Failed to load currency information
-          </ThemedText>
+          <ThemedText variant="body">{CURRENCY_LOAD_ERROR}</ThemedText>
         ) : currencies.isReady ? (
           <>
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel="Primary coin"
             >
-              <DisclosureCard>
-                {currencies.definitions.map((definition, index) => (
-                  <View key={definition.currency_id}>
-                    {index > 0 ? <CardDivider /> : null}
-                    <ListRow
-                      title={definition.name}
-                      titleAccessory={
-                        <ThemedText variant="caption">
-                          {definition.abbreviation}
-                        </ThemedText>
-                      }
-                      selected={definition.is_primary}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`${definition.name}, ${definition.abbreviation}`}
-                      onPress={() => select(definition)}
-                      testID={`primary-currency-option-${definition.abbreviation}`}
-                    />
-                  </View>
+              <DisclosureCard divided>
+                {currencies.definitions.map((definition) => (
+                  <ListRow
+                    key={definition.currency_id}
+                    title={definition.name}
+                    titleAccessory={
+                      <ThemedText variant="caption">
+                        {definition.abbreviation}
+                      </ThemedText>
+                    }
+                    selected={definition.is_primary}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${definition.name}, ${definition.abbreviation}`}
+                    onPress={() => select(definition)}
+                    testID={`primary-currency-option-${definition.abbreviation}`}
+                  />
                 ))}
               </DisclosureCard>
             </View>
             <InlineError message={action.error} />
           </>
         ) : null}
-      </ScrollView>
-    </View>
+      </PageScroll>
+    </Page>
   );
 };
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-});
 
 export default PrimaryCurrency;

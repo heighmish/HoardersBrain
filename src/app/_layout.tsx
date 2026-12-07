@@ -12,6 +12,15 @@ import {
 } from "@/stores/ThemeContext";
 import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
+import { radius } from "@/constants/theme";
+
+const formSheet = {
+  presentation: "formSheet",
+  headerShown: false,
+  sheetAllowedDetents: "fitToContents",
+  sheetGrabberVisible: true,
+  sheetCornerRadius: radius.lg,
+} as const;
 
 const RootNavigator = () => {
   const theme = useTheme();
@@ -42,55 +51,24 @@ const RootNavigator = () => {
           statusBarStyle: theme.resolvedMode === "dark" ? "light" : "dark",
         }}
       >
-        <Stack.Screen
-          name="index"
-          options={{
-            headerShown: false,
-          }}
-        />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="ContainerMenuSheet"
-          options={{
-            presentation: "formSheet",
-            headerShown: false,
-            sheetAllowedDetents: "fitToContents",
-            sheetGrabberVisible: true,
-            sheetCornerRadius: theme.radius.lg,
-          }}
-        />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="ContainerMenuSheet" options={formSheet} />
         <Stack.Screen
           name="ChangeCharacterSheet"
-          options={{
-            presentation: "formSheet",
-            headerShown: false,
-            sheetAllowedDetents: "fitToContents",
-            sheetGrabberVisible: true,
-            sheetExpandsWhenScrolledToEdge: true,
-            sheetCornerRadius: theme.radius.lg,
-          }}
+          options={{ ...formSheet, sheetExpandsWhenScrolledToEdge: true }}
         />
         <Stack.Screen
           name="UpdateCurrencySheet"
           options={{
-            presentation: "formSheet",
-            headerShown: false,
-            sheetAllowedDetents: "fitToContents",
-            sheetGrabberVisible: false,
+            ...formSheet,
             sheetExpandsWhenScrolledToEdge: true,
-            sheetCornerRadius: theme.radius.lg,
+            sheetGrabberVisible: false,
           }}
         />
         <Stack.Screen
           name="InventoryDisplaySheet"
-          options={{
-            presentation: "formSheet",
-            headerShown: false,
-            sheetAllowedDetents: "fitToContents",
-            sheetGrabberVisible: true,
-            sheetExpandsWhenScrolledToEdge: true,
-            sheetCornerRadius: theme.radius.lg,
-          }}
+          options={{ ...formSheet, sheetExpandsWhenScrolledToEdge: true }}
         />
       </Stack>
     </ThemeProvider>

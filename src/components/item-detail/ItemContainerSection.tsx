@@ -1,14 +1,13 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import { DisclosureBody } from "@/components/Basic/DisclosureSection";
-import NumericInput from "@/components/Basic/NumericInput";
+import { BoundedIntStepper } from "@/components/Basic/NumericInput";
 import ThemedText from "@/components/Basic/ThemedText";
 import ContainerPicker from "@/components/ContainerPicker";
 import { spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
 import type { PositiveInt } from "@/utils/numbers";
-import { parsePositiveInt, stepIntText } from "@/utils/numbers";
-import { useEffect, useReducer } from "react";
+import { parsePositiveInt } from "@/utils/numbers";
+import { useReducer } from "react";
 import { View } from "react-native";
 
 type ContainerActionState =
@@ -19,16 +18,9 @@ type ContainerAction =
   | { type: "ENTER_ALL" }
   | { type: "ENTER_SPLIT" }
   | { type: "SET_AMOUNT"; text: string }
-  | { type: "STEP_AMOUNT"; delta: number; maxSplit: number }
-  | { type: "SET_DESTINATION"; destinationId: number }
-  | { type: "CLEAR_DESTINATION"; destinationId: number }
-  | { type: "SYNC_QUANTITY"; quantity: number };
+  | { type: "SET_DESTINATION"; destinationId: number };
 
 const maxSplitFor = (quantity: number) => (quantity > 1 ? quantity - 1 : 1);
-
-const createInitialContainerState = (): ContainerActionState => ({
-  mode: "all",
-});
 
 const containerReducer = (
   state: ContainerActionState,
@@ -45,40 +37,10 @@ const containerReducer = (
       return state.mode === "split"
         ? { ...state, amountText: action.text }
         : state;
-    case "STEP_AMOUNT":
-      return state.mode === "split"
-        ? {
-            ...state,
-            amountText: stepIntText(state.amountText, action.delta, {
-              min: 1,
-              max: action.maxSplit,
-            }),
-          }
-        : state;
     case "SET_DESTINATION":
       return state.mode === "split"
         ? { ...state, destinationId: action.destinationId }
         : state;
-    case "CLEAR_DESTINATION":
-      return state.mode === "split" &&
-        state.destinationId === action.destinationId
-        ? { ...state, destinationId: null }
-        : state;
-    case "SYNC_QUANTITY": {
-      // Keep the field in range when the live stack shrinks under it.
-      if (action.quantity <= 1) {
-        return { mode: "all" };
-      }
-      if (state.mode !== "split") {
-        return state;
-      }
-      const maxSplit = maxSplitFor(action.quantity);
-      return Number.parseInt(state.amountText, 10) > maxSplit
-        ? { ...state, amountText: String(maxSplit) }
-        : state;
-    }
-    default:
-      return state;
   }
 };
 
@@ -88,11 +50,7 @@ interface ItemContainerSectionProps {
   busy: boolean;
   splitLoading: boolean;
   onMoveTo: (destinationId: number) => void;
-  onSplit: (
-    amount: PositiveInt,
-    destinationId: number,
-    onSuccess: () => void,
-  ) => void;
+  onSplit: (amount: PositiveInt, destinationId: number) => Promise<boolean>;
 }
 
 /** Expanded body of the Container disclosure row: move-all chips or split. */
@@ -104,37 +62,29 @@ const ItemContainerSection = ({
   onMoveTo,
   onSplit,
 }: ItemContainerSectionProps) => {
-  const [state, dispatch] = useReducer(
-    containerReducer,
-    undefined,
-    createInitialContainerState,
-  );
-
-  useEffect(() => {
-    dispatch({ type: "SYNC_QUANTITY", quantity: item.quantity });
-  }, [item.quantity]);
+  const [state, dispatch] = useReducer(containerReducer, { mode: "all" });
 
   const otherContainers = containers.filter(
     (container) => container.storage_location_id !== item.storage_location_id,
   );
-  const splitAmountText = state.mode === "split" ? state.amountText : "1";
+  const maxSplit = Math.max(1, item.quantity - 1);
+  const rawSplitAmountText = state.mode === "split" ? state.amountText : "1";
+  const splitAmountText =
+    Number.parseInt(rawSplitAmountText, 10) > maxSplit
+      ? String(maxSplit)
+      : rawSplitAmountText;
   const splitDestinationId =
     state.mode === "split" ? state.destinationId : null;
   const parsedSplitAmount = parsePositiveInt(splitAmountText);
   const splitAmountValid =
     parsedSplitAmount !== null && parsedSplitAmount <= item.quantity - 1;
   const splitMode =
-    state.mode === "split" &&
-    item.quantity > 1 &&
-    otherContainers.length > 0;
+    state.mode === "split" && item.quantity > 1 && otherContainers.length > 0;
   const validSplitDestinationId = otherContainers.some(
     (container) => container.storage_location_id === splitDestinationId,
   )
     ? splitDestinationId
     : null;
-
-  const adjustSplitAmount = (delta: number) =>
-    dispatch({ type: "STEP_AMOUNT", delta, maxSplit: item.quantity - 1 });
 
   const handleSplit = () => {
     if (
@@ -144,44 +94,36 @@ const ItemContainerSection = ({
     ) {
       return;
     }
-    onSplit(parsedSplitAmount, validSplitDestinationId, () =>
-      dispatch({ type: "ENTER_ALL" }),
-    );
-  };
-
-  const handleMoveTo = (destinationId: number) => {
-    dispatch({ type: "CLEAR_DESTINATION", destinationId });
-    onMoveTo(destinationId);
+    void onSplit(parsedSplitAmount, validSplitDestinationId).then((split) => {
+      if (split) {
+        dispatch({ type: "ENTER_ALL" });
+      }
+    });
   };
 
   return (
-    <DisclosureBody>
+    <>
       {item.quantity > 1 && otherContainers.length > 0 ? (
-        <ChipGroup>
-          <BadgeChip
-            label={`Move all (${item.quantity})`}
-            onPress={() => dispatch({ type: "ENTER_ALL" })}
-            selected={state.mode === "all"}
-            testID="move-mode-all"
-          />
-          <BadgeChip
-            label="Split stack"
-            onPress={() => dispatch({ type: "ENTER_SPLIT" })}
-            selected={state.mode === "split"}
-            testID="move-mode-split"
-          />
-        </ChipGroup>
+        <ChipRadioGroup
+          options={[
+            { value: "all", label: `Move all (${item.quantity})` },
+            { value: "split", label: "Split stack" },
+          ]}
+          value={state.mode}
+          onChange={(mode) =>
+            dispatch({ type: mode === "all" ? "ENTER_ALL" : "ENTER_SPLIT" })
+          }
+          testIdPrefix="move-mode"
+        />
       ) : null}
       {splitMode ? (
         <View style={{ gap: spacing.sm }}>
-          <NumericInput
-            keyboardType="number-pad"
+          <BoundedIntStepper
             label="Split quantity"
             value={splitAmountText}
+            max={maxSplitFor(item.quantity)}
+            onChange={(text) => dispatch({ type: "SET_AMOUNT", text })}
             testID="split-amount-input"
-            onChangeText={(text) => dispatch({ type: "SET_AMOUNT", text })}
-            buttonDecrement={() => adjustSplitAmount(-1)}
-            buttonIncrement={() => adjustSplitAmount(1)}
           />
           <ThemedText variant="caption">
             {`Choose 1 to ${item.quantity - 1}`}
@@ -210,11 +152,11 @@ const ItemContainerSection = ({
         <ContainerPicker
           containers={containers}
           selectedId={item.storage_location_id}
-          onSelect={handleMoveTo}
+          onSelect={onMoveTo}
           testIdPrefix="item-container"
         />
       )}
-    </DisclosureBody>
+    </>
   );
 };
 

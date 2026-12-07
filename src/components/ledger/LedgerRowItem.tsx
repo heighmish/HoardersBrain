@@ -9,56 +9,10 @@ import { Ledger, LedgerKind } from "@/db/schema";
 import { LedgerRowStates } from "@/hooks/useLedgerRowStates";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  formatSignedLedgerCopper,
-  type CurrencySystem,
-} from "@/utils/currency";
-import {
   formatLedgerTime,
-  groupLedgerEntriesByDay,
   parseLedgerTimestamp,
+  type LedgerRow,
 } from "@/utils/ledger";
-
-export type LedgerRow =
-  | { key: string; type: "day"; title: string }
-  | {
-      key: string;
-      type: "entry";
-      entry: Ledger;
-      deltaLabel: string;
-      isFirstInDay: boolean;
-      isLastInDay: boolean;
-    };
-
-export const buildLedgerRows = (
-  entries: readonly Ledger[],
-  /** Null while currencies load; delta labels stay empty until then. */
-  system: CurrencySystem | null,
-): LedgerRow[] => {
-  const rows: LedgerRow[] = [];
-  for (const group of groupLedgerEntriesByDay(entries)) {
-    rows.push({
-      key: `day-${group.dayKey}`,
-      type: "day",
-      title: group.title,
-    });
-    group.entries.forEach((entry, index) => {
-      rows.push({
-        key: `entry-${entry.ledger_id}`,
-        type: "entry",
-        entry,
-        deltaLabel:
-          system !== null &&
-          entry.value_delta !== null &&
-          entry.value_delta !== 0
-            ? formatSignedLedgerCopper(system, entry.value_delta)
-            : "",
-        isFirstInDay: index === 0,
-        isLastInDay: index === group.entries.length - 1,
-      });
-    });
-  }
-  return rows;
-};
 
 const ENTRY_ICON: Record<
   LedgerKind,

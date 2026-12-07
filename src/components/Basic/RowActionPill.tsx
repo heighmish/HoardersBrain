@@ -9,7 +9,6 @@ interface RowActionPillProps {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   disabled?: boolean;
-  hitSlop?: number;
   tabularNums?: boolean;
   testID?: string;
 }
@@ -24,7 +23,6 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
   accessibilityLabel,
   accessibilityHint,
   disabled = false,
-  hitSlop = 10,
   tabularNums = false,
   testID,
 }) => {
@@ -36,7 +34,7 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       disabled={disabled}
-      hitSlop={hitSlop}
+      hitSlop={10}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,

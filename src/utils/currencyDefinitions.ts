@@ -4,8 +4,14 @@
  * a transaction; nothing here touches the database.
  */
 
+import type { CoinPurse } from "@/utils/currency";
+import { formatDecimal, gcd } from "@/utils/numbers";
+
 export const MAX_CURRENCIES = 6;
 export const MAX_ABBREVIATION_LENGTH = 3;
+
+/** Copy shown when the character's currency definitions fail to load. */
+export const CURRENCY_LOAD_ERROR = "Failed to load currency information";
 
 /** Largest allowed ratio between the biggest and smallest active coin. */
 const MAX_UNIT_RATIO = 1_000_000;
@@ -14,7 +20,7 @@ const MAX_UNIT_VALUE = 1e12;
 
 export type RateDirection = "each" | "per";
 
-export interface CurrencyRateInput {
+interface CurrencyRateInput {
   /** `each`: 1 target = count reference. `per`: count target = 1 reference. */
   direction: RateDirection;
   count: number;
@@ -28,7 +34,7 @@ export interface CurrencyFormInput {
   isPrimary: boolean;
 }
 
-export interface DefinitionRow {
+interface DefinitionRow {
   currency_id: number;
   name: string;
   abbreviation: string;
@@ -72,15 +78,6 @@ export interface CurrencyDeletionPlan {
   convertedPurse: ReadonlyMap<number, number>;
 }
 
-const gcd = (a: number, b: number): number => {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    [x, y] = [y, x % y];
-  }
-  return x;
-};
-
 const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
   definitions: readonly T[],
 ): T[] =>
@@ -90,6 +87,28 @@ const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
 
 const normalizeAbbreviation = (abbreviation: string): string =>
   abbreviation.trim().toLowerCase();
+
+interface PricedItemLike {
+  value: number | null;
+  value_currency: string | null;
+}
+
+/** How many item stacks are priced in `abbreviation` (case-insensitive). */
+export const countItemsPricedIn = (
+  items: readonly PricedItemLike[],
+  abbreviation: string | null,
+): number => {
+  if (abbreviation === null) {
+    return 0;
+  }
+  const key = abbreviation.toLowerCase();
+  return items.filter(
+    (item) =>
+      item.value !== null &&
+      item.value_currency !== null &&
+      item.value_currency.toLowerCase() === key,
+  ).length;
+};
 
 export const planCurrencyWrite = (
   definitions: readonly DefinitionRow[],
@@ -225,6 +244,30 @@ export const planCurrencyWrite = (
   };
 };
 
+/**
+ * The planned coin's rate against the primary coin, e.g. "1 ep = 5 sp", or
+ * null when it has no exact two-decimal relationship.
+ */
+export const describePrimaryRate = (
+  plan: CurrencyWritePlan,
+  primary: DefinitionRow,
+): string | null => {
+  const plannedPrimary =
+    plan.factor > 1
+      ? (plan.unitValues.get(primary.currency_id) ??
+        primary.unit_value * plan.factor)
+      : primary.unit_value;
+  const ratio = plan.targetUnitValue / plannedPrimary;
+  if (
+    plannedPrimary > 0 &&
+    Number.isFinite(ratio) &&
+    Math.abs(ratio * 100 - Math.round(ratio * 100)) < 1e-9
+  ) {
+    return `1 ${plan.abbreviation} = ${formatDecimal(ratio)} ${primary.abbreviation}`;
+  }
+  return null;
+};
+
 /** Relative rate for a coin, used to prefill its edit form. */
 export const describeCoinRate = (
   definitions: readonly DefinitionRow[],
@@ -271,7 +314,7 @@ export const describeCoinRate = (
 
 export const planCurrencyDeletion = (
   definitions: readonly DefinitionRow[],
-  balances: ReadonlyMap<number, number>,
+  purse: CoinPurse,
   currencyId: number,
 ):
   | { ok: true; plan: CurrencyDeletionPlan }
@@ -305,7 +348,7 @@ export const planCurrencyDeletion = (
     };
   }
 
-  let remainingUnits = (balances.get(currencyId) ?? 0) * target.unit_value;
+  let remainingUnits = (purse[target.abbreviation] ?? 0) * target.unit_value;
   const convertedPurse = new Map<number, number>();
   const nextBalances = new Map<number, number>();
 
@@ -317,7 +360,7 @@ export const planCurrencyDeletion = (
     convertedPurse.set(coin.currency_id, added);
     nextBalances.set(
       coin.currency_id,
-      (balances.get(coin.currency_id) ?? 0) + added,
+      (purse[coin.abbreviation] ?? 0) + added,
     );
     remainingUnits -= added * coin.unit_value;
   }

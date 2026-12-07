@@ -31,6 +31,9 @@ const DEFAULT_TAG_TREE: readonly DefaultTagSeed[] = [
 
 const ensuredCharacterTagIds = new Set<number>();
 
+const nextSortOrder = (tags: readonly { sort_order: number }[]): number =>
+  tags.reduce((max, tag) => Math.max(max, tag.sort_order), -1) + 1;
+
 const insertSeedTag = (
   tx: RepositoryTransaction,
   characterId: number,
@@ -59,7 +62,7 @@ export const clearEnsuredTagsCache = (characterId?: number): void => {
   ensuredCharacterTagIds.delete(characterId);
 };
 
-export const seedDefaultTagsInTransaction = (
+export const seedDefaultTagsInTx = (
   tx: RepositoryTransaction,
   characterId: number,
 ): Map<string, number> => {
@@ -94,7 +97,7 @@ export const seedDefaultTagsInTransaction = (
   return byName;
 };
 
-const ensureDefaultTagsInTransaction = (
+const ensureDefaultTagsInTx = (
   tx: RepositoryTransaction,
   characterId: number,
 ): void => {
@@ -113,7 +116,7 @@ const ensureDefaultTagsInTransaction = (
     .get();
 
   if (anyExisting === undefined) {
-    seedDefaultTagsInTransaction(tx, characterId);
+    seedDefaultTagsInTx(tx, characterId);
   } else {
     ensuredCharacterTagIds.add(characterId);
   }
@@ -128,11 +131,11 @@ export const ensureDefaultTagsForCharacter = async (
   }
 
   db.transaction((tx) => {
-    ensureDefaultTagsInTransaction(tx, characterId);
+    ensureDefaultTagsInTx(tx, characterId);
   });
 };
 
-export type CreateTagInput = {
+type CreateTagInput = {
   character_id: number | null;
   name: string;
   parent_tag_id?: number | null;
@@ -197,9 +200,7 @@ export const createTag = async (
       inheritedUsable = parent.is_usable;
     }
 
-    const nextOrder =
-      existingInScope.reduce((max, tag) => Math.max(max, tag.sort_order), -1) +
-      1;
+    const nextOrder = nextSortOrder(existingInScope);
 
     return tx
       .insert(tagsTable)
@@ -249,7 +250,7 @@ export const loadActiveTagsInTx = (
     .orderBy(asc(tagsTable.sort_order), asc(tagsTable.tag_id))
     .all();
 
-export const setItemTagsInTransaction = (
+export const setItemTagsInTx = (
   tx: RepositoryTransaction,
   itemId: number,
   tagIds: readonly number[],
@@ -266,28 +267,35 @@ export const setItemTagsInTransaction = (
     .run();
 };
 
+/** Item's linked tag ids, deleted tags included. */
+export const loadItemTagIdsInTx = (
+  tx: RepositoryTransaction,
+  itemId: number,
+): number[] =>
+  tx
+    .select({ tag_id: itemTagsTable.tag_id })
+    .from(itemTagsTable)
+    .where(eq(itemTagsTable.item_id, itemId))
+    .all()
+    .map((row) => row.tag_id);
+
 /**
  * Remaps an item's active tags to the target character by case-insensitive name,
  * auto-creating missing custom tags on the recipient so transfers are lossless.
  */
-export const remapItemTagsInTransaction = (
+export const remapItemTagsInTx = (
   tx: RepositoryTransaction,
   itemId: number,
   targetCharacterId: number,
 ): void => {
-  const sourceLinks = tx
-    .select({ tag_id: itemTagsTable.tag_id })
-    .from(itemTagsTable)
-    .where(eq(itemTagsTable.item_id, itemId))
-    .all();
+  const sourceLinkIds = new Set(loadItemTagIdsInTx(tx, itemId));
 
-  if (sourceLinks.length === 0) {
+  if (sourceLinkIds.size === 0) {
     return;
   }
 
-  ensureDefaultTagsInTransaction(tx, targetCharacterId);
+  ensureDefaultTagsInTx(tx, targetCharacterId);
 
-  const sourceLinkIds = new Set(sourceLinks.map((row) => row.tag_id));
   const allSourceTags = tx
     .select()
     .from(tagsTable)
@@ -302,8 +310,7 @@ export const remapItemTagsInTransaction = (
   const targetByLowerName = new Map(
     targetTags.map((tag) => [tag.name.toLowerCase(), tag]),
   );
-  let nextOrder =
-    targetTags.reduce((max, tag) => Math.max(max, tag.sort_order), -1) + 1;
+  let nextOrder = nextSortOrder(targetTags);
 
   const remappedIds: number[] = [];
 
@@ -346,5 +353,5 @@ export const remapItemTagsInTransaction = (
     remappedIds.push(created.tag_id);
   }
 
-  setItemTagsInTransaction(tx, itemId, remappedIds);
+  setItemTagsInTx(tx, itemId, remappedIds);
 };

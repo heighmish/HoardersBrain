@@ -1,4 +1,4 @@
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
 import ThemedText from "@/components/Basic/ThemedText";
 import type { Storage } from "@/db/schema";
 
@@ -25,17 +25,15 @@ const ContainerPicker = ({
   }
 
   return (
-    <ChipGroup>
-      {containers.map((container) => (
-        <BadgeChip
-          key={`${testIdPrefix}-${container.storage_location_id}`}
-          label={container.name}
-          onPress={() => onSelect(container.storage_location_id)}
-          selected={container.storage_location_id === selectedId}
-          testID={`${testIdPrefix}-${container.storage_location_id}`}
-        />
-      ))}
-    </ChipGroup>
+    <ChipRadioGroup
+      options={containers.map((container) => ({
+        value: container.storage_location_id,
+        label: container.name,
+      }))}
+      value={selectedId}
+      onChange={onSelect}
+      testIdPrefix={testIdPrefix}
+    />
   );
 };
 

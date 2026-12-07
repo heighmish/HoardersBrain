@@ -1,6 +1,10 @@
 import {
   formatDecimal,
+  gcd,
+  NonNegativeInt,
   NonNegativeNumber,
+  parseNonNegative,
+  parseNonNegativeInt,
   toNonNegative,
 } from "@/utils/numbers";
 
@@ -18,7 +22,7 @@ import {
 /** A currency definition's abbreviation, unique per character among active definitions. */
 export type CoinDenomination = string;
 
-export interface CurrencyDefinitionLike {
+interface CurrencyDefinitionLike {
   name: string;
   abbreviation: string;
   unit_value: number;
@@ -50,16 +54,7 @@ export interface CurrencySystem {
 }
 
 /** Fallback denomination for new drafts; derived from data once definitions load. */
-export const DEFAULT_DENOMINATION: CoinDenomination = "gp";
-
-const gcd = (a: number, b: number): number => {
-  let x = a;
-  let y = b;
-  while (y !== 0) {
-    [x, y] = [y, x % y];
-  }
-  return x;
-};
+const DEFAULT_DENOMINATION: CoinDenomination = "gp";
 
 const normalizeUnitValue = (definition: CurrencyDefinitionLike): number =>
   Math.max(1, Math.round(definition.unit_value));
@@ -120,6 +115,12 @@ const findDefinition = (
           definition.abbreviation.toLowerCase() === denomination.toLowerCase(),
       );
 
+/** True when the character has an active definition for `denomination`. */
+export const hasDenomination = (
+  system: CurrencySystem,
+  denomination: CoinDenomination,
+): boolean => findDefinition(system, denomination) !== undefined;
+
 /** Exchangeable definitions only; non-exchangeable coins never convert. */
 const findDenomination = (
   system: CurrencySystem,
@@ -153,7 +154,7 @@ export const purseToBase = (system: CurrencySystem, purse: CoinPurse): number =>
   );
 
 /** Base units as an amount in the primary coin. */
-export const baseToPrimary = (system: CurrencySystem, base: number): number =>
+const baseToPrimary = (system: CurrencySystem, base: number): number =>
   base / unitBaseOf(system, system.primaryDenomination);
 
 export const purseToPrimary = (
@@ -177,7 +178,7 @@ export const amountToBase = (
   return found === undefined ? 0 : Math.round(amount * found.unitBase);
 };
 
-export interface ItemValueLike {
+interface ItemValueLike {
   value: number | null;
   value_currency: CoinDenomination | null;
   quantity: number;
@@ -208,7 +209,7 @@ export const sumItemBaseValue = (
   items: readonly ItemValueLike[],
 ): number => items.reduce((sum, item) => sum + itemStackBase(system, item), 0);
 
-export type PurseDeductionResult =
+type PurseDeductionResult =
   | { status: "exact"; nextPurse: CoinPurse }
   | { status: "change"; nextPurse: CoinPurse }
   | {
@@ -336,6 +337,73 @@ export const creditPurse = (
   return next;
 };
 
+/** Outcome of previewing a spend or receive against the current purse. */
+type PursePreview =
+  | { status: "empty" }
+  | { status: "changed"; nextPurse: CoinPurse }
+  | {
+      status: "insufficient";
+      /** Total in the primary coin when exchangeable, else the held coin count. */
+      available: number;
+      denomination: CoinDenomination;
+      exchangeable: boolean;
+    };
+
+export interface PursePreviewResult {
+  /** Amount in base units; 0 when blank, invalid, or non-exchangeable. */
+  base: number;
+  preview: PursePreview;
+}
+
+/**
+ * Shared spend/receive preview: parses the amount, converts it, and either
+ * credits the purse or reports the deduction (including insufficient funds).
+ */
+export const previewPurseChange = (
+  system: CurrencySystem,
+  purse: CoinPurse,
+  direction: "debit" | "credit",
+  amountText: string,
+  currency: CoinDenomination,
+): PursePreviewResult => {
+  const amount = parseNonNegative(amountText);
+  const base = amountToBase(system, amount, currency);
+  if (base <= 0) {
+    return { base, preview: { status: "empty" } };
+  }
+
+  if (direction === "credit") {
+    return {
+      base,
+      preview: {
+        status: "changed",
+        nextPurse: creditPurse(system, purse, amount, currency),
+      },
+    };
+  }
+
+  const deduction = deductFromPurse(system, purse, amount, currency);
+  return {
+    base,
+    preview:
+      deduction.status === "insufficient"
+        ? { ...deduction }
+        : { status: "changed", nextPurse: deduction.nextPurse },
+  };
+};
+
+/** Parses an edit grid's text draft into non-negative whole coin counts. */
+export const parseEditPurseDraft = (
+  system: CurrencySystem,
+  draft: Record<CoinDenomination, string>,
+): Readonly<Record<CoinDenomination, NonNegativeInt>> => {
+  const purse: Record<CoinDenomination, NonNegativeInt> = {};
+  for (const { abbreviation } of system.definitions) {
+    purse[abbreviation] = parseNonNegativeInt(draft[abbreviation] ?? "");
+  }
+  return purse;
+};
+
 export const formatCoinAmount = (
   amount: NonNegativeNumber,
   denomination: CoinDenomination,
@@ -427,11 +495,12 @@ const primaryUnitValue = (system: CurrencySystem): number => {
 };
 
 /**
- * Signed breakdown into exchangeable coins worth at most the primary coin,
- * e.g. "-1 sp 5 cp". Falls back to a decimal primary amount when no coin set
- * can express the amount exactly.
+ * Formats a ledger `value_delta` (smallest-coin units) as a signed breakdown
+ * into exchangeable coins worth at most the primary coin, e.g. "-1 sp 5 cp".
+ * Falls back to a decimal primary amount when no coin set can express the
+ * amount exactly.
  */
-const formatSignedLedgerValue = (
+export const formatSignedLedgerCopper = (
   system: CurrencySystem,
   ledgerValue: number,
 ): string => {
@@ -460,19 +529,13 @@ const formatSignedLedgerValue = (
   return `${sign}${parts.join(" ")}`;
 };
 
-/** Formats a ledger `value_delta` (smallest-coin units). */
-export const formatSignedLedgerCopper = (
-  system: CurrencySystem,
-  copperDelta: number,
-): string => formatSignedLedgerValue(system, copperDelta);
-
 export const formatSignedBase = (
   system: CurrencySystem,
   baseDelta: number,
 ): string =>
   baseDelta === 0 || !Number.isFinite(baseDelta)
     ? `0 ${system.primaryDenomination}`
-    : formatSignedLedgerValue(
+    : formatSignedLedgerCopper(
         system,
         Math.round(baseDelta) * system.baseUnit,
       );

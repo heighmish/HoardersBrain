@@ -1,8 +1,15 @@
 import { formatDecimal } from "@/utils/numbers";
 
-export type EncumbranceTone = "success" | "warning" | "error";
+type EncumbranceTone = "success" | "warning" | "error";
 
-export const determineEncumbranceTone = (
+// Spoken status words keep encumbrance meaning out of color alone.
+const ENCUMBRANCE_STATUS_LABEL: Record<EncumbranceTone, string> = {
+  success: "Normal",
+  warning: "Encumbered",
+  error: "Overloaded",
+};
+
+const determineEncumbranceTone = (
   carrying: number,
   maxEncumbrance: number,
 ): EncumbranceTone => {
@@ -30,30 +37,30 @@ const rawEncumbranceRatio = (
   return Math.max(0, carrying) / maxEncumbrance;
 };
 
-export const calculateEncumbrancePercent = (
+const calculateEncumbrancePercent = (
   carrying: number,
   maxEncumbrance: number,
 ): number => Math.round(rawEncumbranceRatio(carrying, maxEncumbrance) * 100);
 
-export const calculateEncumbranceFillRatio = (
+const calculateEncumbranceFillRatio = (
   carrying: number,
   maxEncumbrance: number,
 ): number => Math.min(1, rawEncumbranceRatio(carrying, maxEncumbrance));
 
-export interface EncumbranceItemLike {
+interface EncumbranceItemLike {
   storage_location_id: number;
   weight: number;
   quantity: number;
 }
 
-export interface EncumbranceContainerLike {
+interface EncumbranceContainerLike {
   storage_location_id: number;
   weight: number;
   carrying: boolean;
   is_fixed_weight: boolean;
 }
 
-export const sumCarriedWeight = (
+const sumCarriedWeight = (
   items: readonly EncumbranceItemLike[],
   containers: readonly EncumbranceContainerLike[],
 ): number => {
@@ -73,4 +80,32 @@ export const sumCarriedWeight = (
     0,
   );
   return carriedItemsWeight + containerWeight;
+};
+
+export interface EncumbranceSummary {
+  carried: number;
+  carriedFormatted: string;
+  max: number;
+  percent: number;
+  ratio: number;
+  tone: EncumbranceTone;
+  statusLabel: string;
+}
+
+export const summarizeEncumbrance = (
+  items: readonly EncumbranceItemLike[],
+  containers: readonly EncumbranceContainerLike[],
+  maxEncumbrance: number,
+): EncumbranceSummary => {
+  const carried = sumCarriedWeight(items, containers);
+  const tone = determineEncumbranceTone(carried, maxEncumbrance);
+  return {
+    carried,
+    carriedFormatted: formatWeight(carried),
+    max: maxEncumbrance,
+    percent: calculateEncumbrancePercent(carried, maxEncumbrance),
+    ratio: calculateEncumbranceFillRatio(carried, maxEncumbrance),
+    tone,
+    statusLabel: ENCUMBRANCE_STATUS_LABEL[tone],
+  };
 };

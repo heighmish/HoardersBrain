@@ -110,6 +110,56 @@ export const ChipGroup: React.FC<ChipGroupProps> = ({
   </View>
 );
 
+interface ChipRadioGroupOption<T extends string | number> {
+  value: T;
+  label: string;
+  color?: string;
+  textColor?: string;
+  testID?: string;
+}
+
+interface ChipRadioGroupProps<T extends string | number> {
+  options: readonly ChipRadioGroupOption<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  accessibilityLabel?: string;
+  testIdPrefix?: string;
+}
+
+/** Single-select chip row with radio-group semantics. */
+export function ChipRadioGroup<T extends string | number>({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+  testIdPrefix,
+}: ChipRadioGroupProps<T>) {
+  return (
+    <ChipGroup
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+    >
+      {options.map((option) => (
+        <BadgeChip
+          key={String(option.value)}
+          accessibilityRole="radio"
+          label={option.label}
+          selected={option.value === value}
+          color={option.color}
+          textColor={option.textColor}
+          testID={
+            option.testID ??
+            (testIdPrefix !== undefined
+              ? `${testIdPrefix}-${option.value}`
+              : undefined)
+          }
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </ChipGroup>
+  );
+}
+
 const styles = StyleSheet.create({
   badge: {
     alignSelf: "flex-start",

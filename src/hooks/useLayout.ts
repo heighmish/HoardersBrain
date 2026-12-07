@@ -1,6 +1,6 @@
 import { useWindowDimensions } from "react-native";
 
-export interface LayoutMetrics {
+interface LayoutMetrics {
   /** True when fields that share a row should stack vertically. */
   shouldStack: boolean;
 }

@@ -1,8 +1,8 @@
 import type { ItemTemplate } from "@/db/schema";
 import { itemTemplatesTable } from "@/db/schema";
-import { toLiveListResult, toQueryState } from "@/hooks/queryState";
+import { toLiveListResult } from "@/hooks/queryState";
 import type { LiveListResult, QueryState } from "@/hooks/queryState";
-import { useWatchedQuery } from "@/hooks/useWatchedQuery";
+import { useWatchedQuery, useWatchedRow } from "@/hooks/useWatchedQuery";
 import { asc, eq, sql } from "drizzle-orm";
 
 const EMPTY_TEMPLATES: ItemTemplate[] = [];
@@ -24,21 +24,13 @@ export const useItemTemplates = (): LiveListResult<ItemTemplate> => {
   return toLiveListResult(query);
 };
 
-export const useItemTemplate = (
-  templateId: number,
-): QueryState<ItemTemplate> => {
-  const query = useWatchedQuery<ItemTemplate | undefined>({
+export const useItemTemplate = (templateId: number): QueryState<ItemTemplate> =>
+  useWatchedRow<ItemTemplate>({
     tables: ["item_templates"],
+    id: templateId,
     queryFn: (db) =>
       db.query.itemTemplatesTable.findFirst({
         where: eq(itemTemplatesTable.template_id, templateId),
       }),
-    initialData: undefined,
-    deps: [templateId],
+    idOf: (row) => row.template_id,
   });
-
-  return toQueryState<ItemTemplate>(
-    query,
-    (row) => row.template_id === templateId,
-  );
-};
