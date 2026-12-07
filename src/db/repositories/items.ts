@@ -169,6 +169,7 @@ export const createItem = async (
           ? amountToBase(wallet.system, acquisition.amount, acquisition.denomination)
           : 0;
       let valueDelta: number | null = null;
+      let deducted = false;
       if (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
@@ -185,10 +186,10 @@ export const createItem = async (
         );
         // Only exchangeable coins move the ledger; 0 means no delta to show.
         if (moved.status === "ok") {
+          deducted = true;
           valueDelta = ledgerValueDelta(moved.valueDelta);
         }
       }
-      const deducted = valueDelta !== null;
 
       insertItemLedgerInTx(tx, created, {
         event_type:
