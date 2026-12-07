@@ -67,7 +67,12 @@ const ItemContainerSection = ({
   const otherContainers = containers.filter(
     (container) => container.storage_location_id !== item.storage_location_id,
   );
-  const splitAmountText = state.mode === "split" ? state.amountText : "1";
+  const maxSplit = Math.max(1, item.quantity - 1);
+  const rawSplitAmountText = state.mode === "split" ? state.amountText : "1";
+  const splitAmountText =
+    Number.parseInt(rawSplitAmountText, 10) > maxSplit
+      ? String(maxSplit)
+      : rawSplitAmountText;
   const splitDestinationId =
     state.mode === "split" ? state.destinationId : null;
   const parsedSplitAmount = parsePositiveInt(splitAmountText);

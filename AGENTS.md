@@ -11,7 +11,7 @@ Expo SDK APIs change every release. Before using an Expo or React Native API, ch
 ```bash
 npx expo install <package>              # install SDK-compatible packages
 npx expo start                          # Metro dev server (interactive dev only)
-npm run check                           # oxlint + tsc --noEmit + design-token guardrail + knip (unused files/exports/types)
+npm run check                           # oxlint + tsc --noEmit + design-token guardrail + knip (unused files/exports/types/duplicates)
 npx expo run:ios --configuration Release # Release build for Maestro merge gates
 ```
 

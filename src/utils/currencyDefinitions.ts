@@ -4,7 +4,7 @@
  * a transaction; nothing here touches the database.
  */
 
-import { CoinPurse } from "@/utils/currency";
+import type { CoinPurse } from "@/utils/currency";
 import { formatDecimal, gcd } from "@/utils/numbers";
 
 export const MAX_CURRENCIES = 6;

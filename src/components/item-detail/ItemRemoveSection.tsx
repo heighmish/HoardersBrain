@@ -337,16 +337,19 @@ const TransferPanel = ({
   isLoading,
   onTransfer,
 }: TransferPanelProps) => {
+  const soleOtherCharacter =
+    otherCharacters.length === 1 ? otherCharacters[0] : null;
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(
-    () => otherCharacters[0]?.character_id ?? null,
+    () => soleOtherCharacter?.character_id ?? null,
   );
 
-  // Resolve on read: a deleted character falls back to the first remaining one.
+  // Auto-select only when there is a sole other character; deleting a chosen
+  // target clears the selection instead of silently switching recipients.
   const selectedTransferTarget =
     otherCharacters.find(
       (character) => character.character_id === selectedTargetId,
     ) ??
-    otherCharacters[0] ??
+    soleOtherCharacter ??
     null;
   const validTransferTargetId = selectedTransferTarget?.character_id ?? null;
 

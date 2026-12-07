@@ -312,6 +312,7 @@ const CurrencyForm = ({
       action.fail(currencyValidationMessage(deletion.error));
       return;
     }
+    action.clearError();
 
     const balance = purse[editing.abbreviation] ?? 0;
     if (balance === 0 && affectedItems === 0) {

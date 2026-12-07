@@ -65,11 +65,12 @@ export const useItemDraft = ({
   );
 
   const toggleTag = (tagId: number) =>
-    setTagSelection(
-      selection.includes(tagId)
-        ? selection.filter((id) => id !== tagId)
-        : [...selection, tagId],
-    );
+    setTagSelection((prev) => {
+      const current = prev ?? defaultTagIds;
+      return current.includes(tagId)
+        ? current.filter((id) => id !== tagId)
+        : [...current, tagId];
+    });
 
   return { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag };
 };
