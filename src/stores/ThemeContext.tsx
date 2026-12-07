@@ -25,11 +25,13 @@ import {
   findThemePreset,
 } from "@/constants/themePresets";
 import { usePersistedState } from "@/stores/usePersistedState";
+import { useIsFocused } from "expo-router";
 import {
   ReactNode,
   createContext,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
 } from "react";
@@ -162,14 +164,18 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 
   const selectPreset = useCallback(
     (presetId: string) => {
-      setSettings((previous) => ({ ...previous, presetId }));
+      setSettings((previous) =>
+        previous.presetId === presetId ? previous : { ...previous, presetId },
+      );
     },
     [setSettings],
   );
 
   const setMode = useCallback(
     (mode: ThemeMode) => {
-      setSettings((previous) => ({ ...previous, mode }));
+      setSettings((previous) =>
+        previous.mode === mode ? previous : { ...previous, mode },
+      );
     },
     [setSettings],
   );
@@ -229,6 +235,23 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
+};
+
+/**
+ * Defers theme context updates to a React transition while a screen is not
+ * focused so heavy background tabs never block urgent theme paints on the
+ * active screen, while still syncing in the background before swipe-back.
+ */
+export const DeferredThemeScope = ({ children }: { children: ReactNode }) => {
+  const isFocused = useIsFocused();
+  const live = useTheme();
+  const deferred = useDeferredValue(live);
+
+  return (
+    <ThemeContext.Provider value={isFocused ? live : deferred}>
+      {children}
+    </ThemeContext.Provider>
   );
 };
 

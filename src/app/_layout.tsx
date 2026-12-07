@@ -7,6 +7,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { CharacterProvider } from "@/stores/CharacterContext";
 import { InventoryDisplayProvider } from "@/stores/InventoryDisplayContext";
 import {
+  DeferredThemeScope,
   ThemeProvider as AppThemeProvider,
   useTheme,
 } from "@/stores/ThemeContext";
@@ -21,6 +22,10 @@ const formSheet = {
   sheetGrabberVisible: true,
   sheetCornerRadius: radius.lg,
 } as const;
+
+const renderDeferredThemeScreen = ({ children }: { children: ReactNode }) => (
+  <DeferredThemeScope>{children}</DeferredThemeScope>
+);
 
 const RootNavigator = () => {
   const theme = useTheme();
@@ -45,6 +50,7 @@ const RootNavigator = () => {
   return (
     <ThemeProvider value={navTheme}>
       <Stack
+        screenLayout={renderDeferredThemeScreen}
         screenOptions={{
           contentStyle: { backgroundColor: theme.colors.background },
           headerShown: false,
