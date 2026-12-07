@@ -1,24 +1,8 @@
-import type { AppDatabase } from "@/db/DatabaseProvider";
 import type { Item } from "@/db/schema";
 import { LedgerEventType, LedgerKind, ledgerTable } from "@/db/schema";
-import {
-  amountToBase,
-  CoinDenomination,
-  CoinPurse,
-  creditPurse,
-  deductFromPurse,
-  formatBaseInDenomination,
-  formatCoinAmount,
-  hasDenomination,
-} from "@/utils/currency";
-import { NonNegativeNumber } from "@/utils/numbers";
-import { trimmedOrNull } from "@/utils/text";
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
-import { loadWalletInTx, writePurseInTx } from "./currencies";
-import { requireActiveCharacterInTx } from "./txHelpers";
+import { trimmedOrNull } from "@/utils/text";
 import type { RepositoryTransaction } from "./txHelpers";
-
-export type { RepositoryTransaction } from "./txHelpers";
 
 export interface LedgerEntryInput {
   character_id: number;
@@ -32,12 +16,49 @@ export interface LedgerEntryInput {
   note?: string | null;
 }
 
-export const insertLedgerEntryInTransaction = (
+export const insertLedgerEntryInTx = (
   tx: RepositoryTransaction,
   entry: LedgerEntryInput,
 ): void => {
   tx.insert(ledgerTable).values(entry).run();
 };
+
+export type ItemLedgerEntry = {
+  event_type: LedgerEventType;
+  quantity_delta?: number | null;
+  value_delta?: number | null;
+  note?: string | null;
+  message: string;
+  character_id?: number;
+  storage_location_id?: number | null;
+};
+
+/** Ledger row for an item event, defaulting character and container to the item's. */
+export const insertItemLedgerInTx = (
+  tx: RepositoryTransaction,
+  item: Item,
+  entry: ItemLedgerEntry,
+): void => {
+  insertLedgerEntryInTx(tx, {
+    character_id: entry.character_id ?? item.character_id,
+    kind: "item",
+    event_type: entry.event_type,
+    item_id: item.item_id,
+    storage_location_id: entry.storage_location_id ?? item.storage_location_id,
+    quantity_delta: entry.quantity_delta,
+    value_delta: entry.value_delta,
+    note: entry.note,
+    message: entry.message,
+  });
+};
+
+/** `Name x2` for stacks; a bare name for singles. */
+export const formatItemQty = (name: string, quantity: number): string =>
+  quantity > 1 ? `${name} x${quantity}` : name;
+
+/** A zero purse change means only non-exchangeable coins moved; store null. */
+export const ledgerValueDelta = (delta: number | null): number | null =>
+  delta === 0 ? null : delta;
 
 const ITEM_USE_COALESCE_WINDOW_SQL = sql`datetime('now', '-30 minutes')`;
 
@@ -87,93 +108,7 @@ export const tryCoalesceItemUseInTx = (
   return result.changes > 0;
 };
 
-export const trimmedNoteOrNull = (note?: string): string | null =>
-  trimmedOrNull(note);
-
 export const formatNoteSuffix = (note?: string | null): string => {
   const trimmed = trimmedOrNull(note);
   return trimmed === null ? "" : ` — ${trimmed}`;
-};
-
-interface CurrencyTransactionInput {
-  amount: NonNegativeNumber;
-  denomination: CoinDenomination;
-  note?: string;
-}
-
-type CurrencyTransactionMode = "spend" | "receive";
-
-const applyCurrencyTransaction = async (
-  db: AppDatabase,
-  characterId: number,
-  input: CurrencyTransactionInput,
-  mode: CurrencyTransactionMode,
-): Promise<void> => {
-  await db.transaction((tx) => {
-    requireActiveCharacterInTx(tx, characterId);
-    const wallet = loadWalletInTx(tx, characterId);
-    const { system, purse } = wallet;
-    const key = input.denomination.toLowerCase();
-    if (!hasDenomination(system, input.denomination) || input.amount <= 0) {
-      return;
-    }
-    const deltaBase = amountToBase(system, input.amount, input.denomination);
-    // Exchangeable amounts must round to at least one base unit; a
-    // non-exchangeable coin has no base value but can still move as whole coins.
-    if (deltaBase <= 0 && system.byAbbreviation.has(key)) {
-      return;
-    }
-
-    let nextPurse: CoinPurse;
-    if (mode === "spend") {
-      const result = deductFromPurse(
-        system,
-        purse,
-        input.amount,
-        input.denomination,
-      );
-      if (result.status === "insufficient") {
-        throw new Error("Insufficient funds");
-      }
-      nextPurse = result.nextPurse;
-    } else {
-      nextPurse = creditPurse(system, purse, input.amount, input.denomination);
-    }
-
-    const valueDelta = writePurseInTx(tx, characterId, wallet, nextPurse);
-
-    const note = trimmedNoteOrNull(input.note);
-    const amount =
-      deltaBase > 0
-        ? formatBaseInDenomination(system, deltaBase, input.denomination)
-        : formatCoinAmount(input.amount, input.denomination);
-    insertLedgerEntryInTransaction(tx, {
-      character_id: characterId,
-      kind: "currency",
-      event_type: mode === "spend" ? "currency_spent" : "currency_received",
-      // 0 means only non-exchangeable coins moved; store null so no label shows.
-      value_delta: valueDelta === 0 ? null : valueDelta,
-      note,
-      message:
-        mode === "spend"
-          ? `Spent ${amount}${formatNoteSuffix(note)}`
-          : `Received ${amount}${formatNoteSuffix(note)}`,
-    });
-  });
-};
-
-export const spendCharacterCurrency = async (
-  db: AppDatabase,
-  characterId: number,
-  input: CurrencyTransactionInput,
-): Promise<void> => {
-  await applyCurrencyTransaction(db, characterId, input, "spend");
-};
-
-export const receiveCharacterCurrency = async (
-  db: AppDatabase,
-  characterId: number,
-  input: CurrencyTransactionInput,
-): Promise<void> => {
-  await applyCurrencyTransaction(db, characterId, input, "receive");
 };

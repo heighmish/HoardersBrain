@@ -1,23 +1,20 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import {
-  Item,
-  itemsTable,
-  itemTagsTable,
-  LedgerEventType,
-  storageLocationsTable,
-} from "@/db/schema";
-import { insertDefaultContainerInTx } from "./containers";
-import { loadWalletInTx, writePurseInTx } from "./currencies";
+import { Item, itemsTable } from "@/db/schema";
+import { findOrCreateCarryingStorageInTx } from "./containers";
+import { loadWalletInTx, movePurseInTx } from "./currencies";
 import { saveItemTemplateInTx } from "./itemTemplates";
 import {
+  formatItemQty,
   formatNoteSuffix,
-  insertLedgerEntryInTransaction,
+  insertItemLedgerInTx,
+  ledgerValueDelta,
   tryCoalesceItemUseInTx,
 } from "./ledger";
 import {
   loadActiveTagsInTx,
-  remapItemTagsInTransaction,
-  setItemTagsInTransaction,
+  loadItemTagIdsInTx,
+  remapItemTagsInTx,
+  setItemTagsInTx,
 } from "./tags";
 import {
   findActiveCharacterInTx,
@@ -29,16 +26,14 @@ import type { RepositoryTransaction } from "./txHelpers";
 import {
   amountToBase,
   CoinDenomination,
-  creditPurse,
   CurrencySystem,
-  deductFromPurse,
   formatBaseInDenomination,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { trimmedOrNull } from "@/utils/text";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
-export type ItemDetails = Pick<
+type ItemDetails = Pick<
   Item,
   "name" | "description" | "rarity" | "value_currency" | "properties"
 > & {
@@ -47,7 +42,7 @@ export type ItemDetails = Pick<
   value: NonNegativeNumber | null;
 };
 
-export type ItemCreateInput = Omit<
+type ItemCreateInput = Omit<
   typeof itemsTable.$inferInsert,
   "item_id" | "deleted_at" | "weight" | "quantity" | "value"
 > & {
@@ -56,7 +51,7 @@ export type ItemCreateInput = Omit<
   value: NonNegativeNumber | null;
 };
 
-const loadItemByIdInTransaction = (
+const loadItemByIdInTx = (
   tx: RepositoryTransaction,
   itemId: number,
 ): Item | undefined =>
@@ -70,63 +65,11 @@ const requireActiveItemInTx = (
   tx: RepositoryTransaction,
   itemId: number,
 ): Item => {
-  const item = loadItemByIdInTransaction(tx, itemId);
+  const item = loadItemByIdInTx(tx, itemId);
   if (item === undefined) {
     throw new Error("Item not found");
   }
   return item;
-};
-
-const formatItemQty = (name: string, quantity: number): string =>
-  quantity > 1 ? `${name} x${quantity}` : name;
-
-type ItemLedgerEntry = {
-  event_type: LedgerEventType;
-  quantity_delta?: number | null;
-  value_delta?: number | null;
-  note?: string | null;
-  message: string;
-  character_id?: number;
-  storage_location_id?: number | null;
-};
-
-const insertItemLedgerInTx = (
-  tx: RepositoryTransaction,
-  item: Item,
-  entry: ItemLedgerEntry,
-): void => {
-  insertLedgerEntryInTransaction(tx, {
-    character_id: entry.character_id ?? item.character_id,
-    kind: "item",
-    event_type: entry.event_type,
-    item_id: item.item_id,
-    storage_location_id: entry.storage_location_id ?? item.storage_location_id,
-    quantity_delta: entry.quantity_delta,
-    value_delta: entry.value_delta,
-    note: entry.note,
-    message: entry.message,
-  });
-};
-
-const findOrCreateCarryingStorageInTransaction = (
-  tx: RepositoryTransaction,
-  characterId: number,
-) => {
-  const existing = tx
-    .select()
-    .from(storageLocationsTable)
-    .where(
-      and(
-        eq(storageLocationsTable.character_id, characterId),
-        eq(storageLocationsTable.carrying, true),
-        isNull(storageLocationsTable.deleted_at),
-      ),
-    )
-    .get();
-  if (existing !== undefined) {
-    return existing;
-  }
-  return insertDefaultContainerInTx(tx, characterId);
 };
 
 export type ItemAcquisition =
@@ -188,14 +131,16 @@ export const createItem = async (
   options?: { saveToLibrary?: boolean },
 ): Promise<Item> =>
   db.transaction((tx) => {
+    // One lookup serves both the template weight flag and the buy guard.
+    const character = findActiveCharacterInTx(tx, values.character_id);
+
     const created = tx.insert(itemsTable).values(values).returning().get();
     if (tagIds !== undefined && tagIds.length > 0) {
-      setItemTagsInTransaction(tx, created.item_id, tagIds);
+      setItemTagsInTx(tx, created.item_id, tagIds);
     }
     if (options?.saveToLibrary === true) {
       const activeTags = loadActiveTagsInTx(tx, values.character_id);
       const selectedTagIds = new Set(tagIds ?? []);
-      const character = findActiveCharacterInTx(tx, values.character_id);
       saveItemTemplateInTx(
         tx,
         {
@@ -228,23 +173,19 @@ export const createItem = async (
         acquisition.kind === "bought" &&
         acquisition.deductFromPurse &&
         costBase > 0 &&
-        findActiveCharacterInTx(tx, values.character_id) !== undefined
+        character !== undefined
       ) {
-        const result = deductFromPurse(
-          wallet.system,
-          wallet.purse,
+        const moved = movePurseInTx(
+          tx,
+          values.character_id,
+          wallet,
+          "debit",
           acquisition.amount,
           acquisition.denomination,
         );
-        if (result.status !== "insufficient") {
-          const change = writePurseInTx(
-            tx,
-            values.character_id,
-            wallet,
-            result.nextPurse,
-          );
-          // Only exchangeable coins move the ledger; 0 means no delta to show.
-          valueDelta = change === 0 ? null : change;
+        // Only exchangeable coins move the ledger; 0 means no delta to show.
+        if (moved.status === "ok") {
+          valueDelta = ledgerValueDelta(moved.valueDelta);
         }
       }
       const deducted = valueDelta !== null;
@@ -291,7 +232,7 @@ export const updateItemDetails = async (
       .where(and(eq(itemsTable.item_id, itemId), isNull(itemsTable.deleted_at)))
       .run();
     if (tagIds !== undefined) {
-      setItemTagsInTransaction(tx, itemId, tagIds);
+      setItemTagsInTx(tx, itemId, tagIds);
     }
 
     const delta = details.quantity - item.quantity;
@@ -351,7 +292,7 @@ export const restoreDeletedItem = async (
     const targetStorageId =
       storage !== undefined
         ? storage.storage_location_id
-        : findOrCreateCarryingStorageInTransaction(tx, item.character_id)
+        : findOrCreateCarryingStorageInTx(tx, item.character_id)
             .storage_location_id;
 
     tx.update(itemsTable)
@@ -373,7 +314,7 @@ export const consumeOneFromItem = async (
   itemId: number,
 ): Promise<void> => {
   db.transaction((tx) => {
-    const item = loadItemByIdInTransaction(tx, itemId);
+    const item = loadItemByIdInTx(tx, itemId);
     if (item === undefined) {
       return;
     }
@@ -423,31 +364,6 @@ const formatLedgerRemoval = (
     : `Sold ${qtyLabel} (${pricePart}, not added to purse${noteSuffix})`;
 };
 
-/** Credits the purse; returns the ledger value delta, or null when nothing was credited. */
-const creditCharacterPurseInTransaction = (
-  tx: RepositoryTransaction,
-  characterId: number,
-  amount: NonNegativeNumber,
-  denomination: CoinDenomination,
-): number | null => {
-  if (findActiveCharacterInTx(tx, characterId) === undefined) {
-    return null;
-  }
-
-  const wallet = loadWalletInTx(tx, characterId);
-  if (amountToBase(wallet.system, amount, denomination) <= 0) {
-    return null;
-  }
-
-  const nextPurse = creditPurse(
-    wallet.system,
-    wallet.purse,
-    amount,
-    denomination,
-  );
-  return writePurseInTx(tx, characterId, wallet, nextPurse);
-};
-
 export const removeItemsFromStack = async (
   db: AppDatabase,
   itemId: number,
@@ -469,35 +385,45 @@ export const removeItemsFromStack = async (
       .where(eq(itemsTable.item_id, itemId))
       .run();
 
-    let priceBase = 0;
     let pricePart: string | null = null;
+    let creditedValue: number | null = null;
     if (removal.kind === "sold") {
-      const { system } = loadWalletInTx(tx, item.character_id);
-      priceBase = amountToBase(system, removal.amount, removal.denomination);
+      // Loaded once for both the price label and the purse credit.
+      const wallet = loadWalletInTx(tx, item.character_id);
+      const priceBase = amountToBase(
+        wallet.system,
+        removal.amount,
+        removal.denomination,
+      );
       if (priceBase > 0) {
         pricePart = formatBaseInDenomination(
-          system,
+          wallet.system,
           priceBase,
           removal.denomination,
         );
-      }
-    }
-
-    const creditedValue =
-      removal.kind === "sold" && removal.addToPurse && priceBase > 0
-        ? creditCharacterPurseInTransaction(
+        if (
+          removal.addToPurse &&
+          findActiveCharacterInTx(tx, item.character_id) !== undefined
+        ) {
+          const moved = movePurseInTx(
             tx,
             item.character_id,
+            wallet,
+            "credit",
             removal.amount,
             removal.denomination,
-          )
-        : null;
+          );
+          if (moved.status === "ok") {
+            creditedValue = moved.valueDelta;
+          }
+        }
+      }
+    }
 
     insertItemLedgerInTx(tx, item, {
       event_type: removal.kind === "sold" ? "item_sold" : "item_dropped",
       quantity_delta: -removal.quantity,
-      // 0 means only non-exchangeable coins moved; store null so no label shows.
-      value_delta: creditedValue === 0 ? null : creditedValue,
+      value_delta: ledgerValueDelta(creditedValue),
       note: trimmedOrNull(removal.note),
       message: formatLedgerRemoval(
         item.name,
@@ -546,14 +472,9 @@ export const splitItemStack = async (
       })
       .returning()
       .get();
-    const existingTagIds = tx
-      .select({ tag_id: itemTagsTable.tag_id })
-      .from(itemTagsTable)
-      .where(eq(itemTagsTable.item_id, itemId))
-      .all()
-      .map((row) => row.tag_id);
+    const existingTagIds = loadItemTagIdsInTx(tx, itemId);
     if (existingTagIds.length > 0) {
-      setItemTagsInTransaction(tx, splitItem.item_id, existingTagIds);
+      setItemTagsInTx(tx, splitItem.item_id, existingTagIds);
     }
     tx.update(itemsTable)
       .set({ quantity: item.quantity - amount })
@@ -599,10 +520,7 @@ export const transferItemToCharacter = async (
     if (sourceCharacter === undefined || targetCharacter === undefined) {
       throw new Error("Character not found");
     }
-    const onPerson = findOrCreateCarryingStorageInTransaction(
-      tx,
-      targetCharacterId,
-    );
+    const onPerson = findOrCreateCarryingStorageInTx(tx, targetCharacterId);
     tx.update(itemsTable)
       .set({
         character_id: targetCharacterId,
@@ -610,7 +528,7 @@ export const transferItemToCharacter = async (
       })
       .where(eq(itemsTable.item_id, itemId))
       .run();
-    remapItemTagsInTransaction(tx, itemId, targetCharacterId);
+    remapItemTagsInTx(tx, itemId, targetCharacterId);
     insertItemLedgerInTx(tx, item, {
       message: `Transferred ${item.name} x${item.quantity} to ${targetCharacter.name}`,
       event_type: "item_transferred_out",

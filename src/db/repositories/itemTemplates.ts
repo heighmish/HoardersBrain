@@ -10,15 +10,15 @@ import {
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { trimmedOrNull } from "@/utils/text";
 import { eq, sql } from "drizzle-orm";
-import { insertLedgerEntryInTransaction } from "./ledger";
-import { loadActiveTagsInTx, setItemTagsInTransaction } from "./tags";
+import { formatItemQty, insertItemLedgerInTx } from "./ledger";
+import { loadActiveTagsInTx, setItemTagsInTx } from "./tags";
 import {
   requireActiveCharacterInTx,
   requireDestinationContainerInTx,
 } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
-export type ItemTemplateInput = {
+type ItemTemplateInput = {
   name: string;
   description: string | null;
   weight: NonNegativeNumber;
@@ -28,7 +28,7 @@ export type ItemTemplateInput = {
   default_tags: readonly string[];
 };
 
-export type SaveItemTemplateOptions = {
+type SaveItemTemplateOptions = {
   templateId?: number;
   upsert?: boolean;
   /** Tag names the saving character can see; on update, existing tags outside this set are kept. */
@@ -104,9 +104,6 @@ export const saveItemTemplateInTx = (
       .where(eq(itemTemplatesTable.template_id, targetId))
       .returning()
       .get();
-    if (updated === undefined) {
-      throw new Error("Template not found");
-    }
     return updated;
   }
   return tx
@@ -187,16 +184,12 @@ export const addTemplatesToContainer = async (
         .returning()
         .get();
       if (templateTagIds.length > 0) {
-        setItemTagsInTransaction(tx, created.item_id, templateTagIds);
+        setItemTagsInTx(tx, created.item_id, templateTagIds);
       }
-      insertLedgerEntryInTransaction(tx, {
-        character_id: params.characterId,
-        kind: "item",
+      insertItemLedgerInTx(tx, created, {
         event_type: "item_acquired",
-        item_id: created.item_id,
-        storage_location_id: created.storage_location_id,
         quantity_delta: entry.quantity,
-        message: `Added ${entry.quantity > 1 ? `${created.name} x${entry.quantity}` : created.name}`,
+        message: `Added ${formatItemQty(created.name, entry.quantity)}`,
       });
     }
   });

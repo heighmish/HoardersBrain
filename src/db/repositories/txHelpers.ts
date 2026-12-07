@@ -1,4 +1,5 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
+import { activeCharacterWhere } from "@/db/queries";
 import type { Character, Storage } from "@/db/schema";
 import { charactersTable, storageLocationsTable } from "@/db/schema";
 import { and, eq, isNull, SQL } from "drizzle-orm";
@@ -14,12 +15,7 @@ export const findActiveCharacterInTx = (
   tx
     .select()
     .from(charactersTable)
-    .where(
-      and(
-        eq(charactersTable.character_id, characterId),
-        isNull(charactersTable.deleted_at),
-      ),
-    )
+    .where(activeCharacterWhere(characterId))
     .get();
 
 export const requireActiveCharacterInTx = (

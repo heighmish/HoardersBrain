@@ -1,36 +1,19 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
+import { activeCharacterWhere, findFirstActiveCharacter } from "@/db/queries";
 import { insertDefaultContainerInTx } from "./containers";
-import {
-  loadWalletInTx,
-  seedDefaultCurrenciesInTx,
-  writePurseInTx,
-} from "./currencies";
-import {
-  formatNoteSuffix,
-  insertLedgerEntryInTransaction,
-  trimmedNoteOrNull,
-} from "./ledger";
-import { seedDefaultTagsInTransaction } from "./tags";
-import { requireActiveCharacterInTx } from "./txHelpers";
-import {
-  type CoinDenomination,
-  formatPurseSummary,
-  formatSignedLedgerCopper,
-} from "@/utils/currency";
-import { NonNegativeInt, PositiveInt } from "@/utils/numbers";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { seedDefaultCurrenciesInTx } from "./currencies";
+import { seedDefaultTagsInTx } from "./tags";
+import { PositiveInt } from "@/utils/numbers";
+import { eq } from "drizzle-orm";
 
 const findActiveCharacterById = async (
   db: AppDatabase,
   characterId: number,
 ): Promise<Character | undefined> =>
   db.query.charactersTable.findFirst({
-    where: and(
-      eq(charactersTable.character_id, characterId),
-      isNull(charactersTable.deleted_at),
-    ),
+    where: activeCharacterWhere(characterId),
   });
 
 export const resolveOrSeedInitialCharacter = async (
@@ -48,10 +31,7 @@ export const resolveOrSeedInitialCharacter = async (
     }
   }
 
-  const fallback = await db.query.charactersTable.findFirst({
-    where: isNull(charactersTable.deleted_at),
-    orderBy: asc(charactersTable.character_id),
-  });
+  const fallback = await findFirstActiveCharacter(db);
   if (fallback !== undefined) {
     return {
       id: fallback.character_id,
@@ -80,7 +60,7 @@ export const createCharacterWithDefaultContainer = async (
       .get();
 
     insertDefaultContainerInTx(tx, created.character_id);
-    seedDefaultTagsInTransaction(tx, created.character_id);
+    seedDefaultTagsInTx(tx, created.character_id);
     seedDefaultCurrenciesInTx(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
@@ -106,48 +86,7 @@ export const softDeleteCharacter = async (
     .set({ deleted_at: new Date() })
     .where(eq(charactersTable.character_id, characterId));
 
-  return db.query.charactersTable.findFirst({
-    where: isNull(charactersTable.deleted_at),
-    orderBy: asc(charactersTable.character_id),
-  });
-};
-
-/** Sets each active currency's balance to the given count (missing → 0). */
-export const updateCharacterCurrency = async (
-  db: AppDatabase,
-  characterId: number,
-  values: Readonly<Record<CoinDenomination, NonNegativeInt>>,
-  note?: string,
-): Promise<void> => {
-  await db.transaction((tx) => {
-    requireActiveCharacterInTx(tx, characterId);
-    const wallet = loadWalletInTx(tx, characterId);
-
-    const changed = wallet.definitions.some(
-      ({ abbreviation }) =>
-        (values[abbreviation] ?? 0) !== (wallet.purse[abbreviation] ?? 0),
-    );
-    if (!changed) {
-      return;
-    }
-
-    const valueDelta = writePurseInTx(tx, characterId, wallet, values);
-    const normalizedNote = trimmedNoteOrNull(note);
-    const summary =
-      valueDelta !== 0
-        ? formatSignedLedgerCopper(wallet.system, valueDelta)
-        : formatPurseSummary(wallet.system, values);
-
-    insertLedgerEntryInTransaction(tx, {
-      character_id: characterId,
-      kind: "currency",
-      event_type: "currency_adjusted",
-      // 0 means only non-exchangeable coins moved; store null so no label shows.
-      value_delta: valueDelta === 0 ? null : valueDelta,
-      note: normalizedNote,
-      message: `Adjusted purse (${summary})${formatNoteSuffix(normalizedNote)}`,
-    });
-  });
+  return findFirstActiveCharacter(db);
 };
 
 export const updateCharacterSettings = async (

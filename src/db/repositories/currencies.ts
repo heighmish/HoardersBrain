@@ -8,10 +8,19 @@ import {
   ledgerTable,
 } from "@/db/schema";
 import {
+  amountToBase,
   baseToLedgerCopper,
   buildCurrencySystem,
+  CoinDenomination,
   CoinPurse,
+  creditPurse,
   CurrencySystem,
+  deductFromPurse,
+  formatBaseInDenomination,
+  formatCoinAmount,
+  formatPurseSummary,
+  formatSignedLedgerCopper,
+  hasDenomination,
   purseFromBalances,
   purseToBase,
 } from "@/utils/currency";
@@ -22,15 +31,60 @@ import {
   planCurrencyDeletion,
   planCurrencyWrite,
 } from "@/utils/currencyDefinitions";
+import { NonNegativeInt, NonNegativeNumber } from "@/utils/numbers";
+import { trimmedOrNull } from "@/utils/text";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  formatNoteSuffix,
+  insertLedgerEntryInTx,
+  ledgerValueDelta,
+} from "./ledger";
 import { requireActiveCharacterInTx } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
-export interface CharacterWallet {
+interface CharacterWallet {
   definitions: CurrencyDefinition[];
   system: CurrencySystem;
   purse: CoinPurse;
 }
+
+export class CurrencyValidationErrorException extends Error {
+  readonly error: CurrencyValidationError;
+
+  constructor(error: CurrencyValidationError) {
+    super(`Currency validation failed: ${error.code}`);
+    this.name = "CurrencyValidationErrorException";
+    this.error = error;
+  }
+}
+
+const unwrapPlan = <Plan>(
+  result:
+    { ok: true; plan: Plan } | { ok: false; error: CurrencyValidationError },
+): Plan => {
+  if (!result.ok) {
+    throw new CurrencyValidationErrorException(result.error);
+  }
+  return result.plan;
+};
+
+const writeBalanceInTx = (
+  tx: RepositoryTransaction,
+  characterId: number,
+  currencyId: number,
+  amount: number,
+): void => {
+  tx.insert(currencyBalancesTable)
+    .values({ character_id: characterId, currency_id: currencyId, amount })
+    .onConflictDoUpdate({
+      target: [
+        currencyBalancesTable.character_id,
+        currencyBalancesTable.currency_id,
+      ],
+      set: { amount },
+    })
+    .run();
+};
 
 /** Seeds the default definitions with zero balances; call inside the character-creating transaction. */
 export const seedDefaultCurrenciesInTx = (
@@ -43,13 +97,7 @@ export const seedDefaultCurrenciesInTx = (
       .values({ character_id: characterId, ...definition })
       .returning()
       .get();
-    tx.insert(currencyBalancesTable)
-      .values({
-        character_id: characterId,
-        currency_id: created.currency_id,
-        amount: 0,
-      })
-      .run();
+    writeBalanceInTx(tx, characterId, created.currency_id, 0);
   }
 };
 
@@ -109,20 +157,7 @@ export const writePurseInTx = (
     if (amount === (wallet.purse[definition.abbreviation] ?? 0)) {
       continue;
     }
-    tx.insert(currencyBalancesTable)
-      .values({
-        character_id: characterId,
-        currency_id: definition.currency_id,
-        amount,
-      })
-      .onConflictDoUpdate({
-        target: [
-          currencyBalancesTable.character_id,
-          currencyBalancesTable.currency_id,
-        ],
-        set: { amount },
-      })
-      .run();
+    writeBalanceInTx(tx, characterId, definition.currency_id, amount);
   }
 
   return baseToLedgerCopper(
@@ -132,31 +167,20 @@ export const writePurseInTx = (
   );
 };
 
-export class CurrencyValidationErrorException extends Error {
-  readonly error: CurrencyValidationError;
-
-  constructor(error: CurrencyValidationError) {
-    super(`Currency validation failed: ${error.code}`);
-    this.name = "CurrencyValidationErrorException";
-    this.error = error;
-  }
-}
-
-const writeBalanceInTx = (
+const updateDefinitionInTx = (
   tx: RepositoryTransaction,
   characterId: number,
   currencyId: number,
-  amount: number,
+  set: Partial<typeof currencyDefinitionsTable.$inferInsert>,
 ): void => {
-  tx.insert(currencyBalancesTable)
-    .values({ character_id: characterId, currency_id: currencyId, amount })
-    .onConflictDoUpdate({
-      target: [
-        currencyBalancesTable.character_id,
-        currencyBalancesTable.currency_id,
-      ],
-      set: { amount },
-    })
+  tx.update(currencyDefinitionsTable)
+    .set(set)
+    .where(
+      and(
+        eq(currencyDefinitionsTable.character_id, characterId),
+        eq(currencyDefinitionsTable.currency_id, currencyId),
+      ),
+    )
     .run();
 };
 
@@ -169,15 +193,9 @@ const applyWritePlanInTx = (
     return;
   }
   for (const [currencyId, unitValue] of plan.unitValues) {
-    tx.update(currencyDefinitionsTable)
-      .set({ unit_value: unitValue })
-      .where(
-        and(
-          eq(currencyDefinitionsTable.character_id, characterId),
-          eq(currencyDefinitionsTable.currency_id, currencyId),
-        ),
-      )
-      .run();
+    updateDefinitionInTx(tx, characterId, currencyId, {
+      unit_value: unitValue,
+    });
   }
   // Ledger amounts are stored in smallest-coin units, so they scale with the
   // coins; every row (including deleted items/containers) keeps its real value.
@@ -226,6 +244,175 @@ const rewriteItemCurrenciesInTx = (
     .run();
 };
 
+const requireDefinition = (
+  definitions: readonly CurrencyDefinition[],
+  currencyId: number,
+): CurrencyDefinition => {
+  const definition = definitions.find(
+    (candidate) => candidate.currency_id === currencyId,
+  );
+  if (definition === undefined) {
+    throw new CurrencyValidationErrorException({ code: "not_found" });
+  }
+  return definition;
+};
+
+type PurseMoveResult =
+  { status: "insufficient" } | { status: "ok"; valueDelta: number };
+
+/**
+ * Moves coins in or out of the purse and writes the changed balances.
+ * Guard decisions stay with the caller: a debit that cannot be covered
+ * reports `insufficient` instead of throwing.
+ */
+export const movePurseInTx = (
+  tx: RepositoryTransaction,
+  characterId: number,
+  wallet: CharacterWallet,
+  mode: "debit" | "credit",
+  amount: NonNegativeNumber,
+  denomination: CoinDenomination,
+): PurseMoveResult => {
+  if (mode === "debit") {
+    const deducted = deductFromPurse(
+      wallet.system,
+      wallet.purse,
+      amount,
+      denomination,
+    );
+    if (deducted.status === "insufficient") {
+      return { status: "insufficient" };
+    }
+    return {
+      status: "ok",
+      valueDelta: writePurseInTx(tx, characterId, wallet, deducted.nextPurse),
+    };
+  }
+
+  return {
+    status: "ok",
+    valueDelta: writePurseInTx(
+      tx,
+      characterId,
+      wallet,
+      creditPurse(wallet.system, wallet.purse, amount, denomination),
+    ),
+  };
+};
+
+interface CurrencyTransactionInput {
+  amount: NonNegativeNumber;
+  denomination: CoinDenomination;
+  note?: string;
+}
+
+type CurrencyTransactionMode = "spend" | "receive";
+
+const applyCurrencyTransaction = async (
+  db: AppDatabase,
+  characterId: number,
+  input: CurrencyTransactionInput,
+  mode: CurrencyTransactionMode,
+): Promise<void> => {
+  await db.transaction((tx) => {
+    requireActiveCharacterInTx(tx, characterId);
+    const wallet = loadWalletInTx(tx, characterId);
+    const { system } = wallet;
+    const key = input.denomination.toLowerCase();
+    if (!hasDenomination(system, input.denomination) || input.amount <= 0) {
+      return;
+    }
+    const deltaBase = amountToBase(system, input.amount, input.denomination);
+    // Exchangeable amounts must round to at least one base unit; a
+    // non-exchangeable coin has no base value but can still move as whole coins.
+    if (deltaBase <= 0 && system.byAbbreviation.has(key)) {
+      return;
+    }
+
+    const moved = movePurseInTx(
+      tx,
+      characterId,
+      wallet,
+      mode === "spend" ? "debit" : "credit",
+      input.amount,
+      input.denomination,
+    );
+    if (moved.status === "insufficient") {
+      throw new Error("Insufficient funds");
+    }
+
+    const note = trimmedOrNull(input.note);
+    const amountLabel =
+      deltaBase > 0
+        ? formatBaseInDenomination(system, deltaBase, input.denomination)
+        : formatCoinAmount(input.amount, input.denomination);
+    insertLedgerEntryInTx(tx, {
+      character_id: characterId,
+      kind: "currency",
+      event_type: mode === "spend" ? "currency_spent" : "currency_received",
+      value_delta: ledgerValueDelta(moved.valueDelta),
+      note,
+      message:
+        mode === "spend"
+          ? `Spent ${amountLabel}${formatNoteSuffix(note)}`
+          : `Received ${amountLabel}${formatNoteSuffix(note)}`,
+    });
+  });
+};
+
+export const spendCharacterCurrency = async (
+  db: AppDatabase,
+  characterId: number,
+  input: CurrencyTransactionInput,
+): Promise<void> => {
+  await applyCurrencyTransaction(db, characterId, input, "spend");
+};
+
+export const receiveCharacterCurrency = async (
+  db: AppDatabase,
+  characterId: number,
+  input: CurrencyTransactionInput,
+): Promise<void> => {
+  await applyCurrencyTransaction(db, characterId, input, "receive");
+};
+
+/** Sets each active currency's balance to the given count (missing → 0). */
+export const updateCharacterCurrency = async (
+  db: AppDatabase,
+  characterId: number,
+  values: Readonly<Record<CoinDenomination, NonNegativeInt>>,
+  note?: string,
+): Promise<void> => {
+  await db.transaction((tx) => {
+    requireActiveCharacterInTx(tx, characterId);
+    const wallet = loadWalletInTx(tx, characterId);
+
+    const changed = wallet.definitions.some(
+      ({ abbreviation }) =>
+        (values[abbreviation] ?? 0) !== (wallet.purse[abbreviation] ?? 0),
+    );
+    if (!changed) {
+      return;
+    }
+
+    const valueDelta = writePurseInTx(tx, characterId, wallet, values);
+    const normalizedNote = trimmedOrNull(note);
+    const summary =
+      valueDelta !== 0
+        ? formatSignedLedgerCopper(wallet.system, valueDelta)
+        : formatPurseSummary(wallet.system, values);
+
+    insertLedgerEntryInTx(tx, {
+      character_id: characterId,
+      kind: "currency",
+      event_type: "currency_adjusted",
+      value_delta: ledgerValueDelta(valueDelta),
+      note: normalizedNote,
+      message: `Adjusted purse (${summary})${formatNoteSuffix(normalizedNote)}`,
+    });
+  });
+};
+
 export const addCurrency = async (
   db: AppDatabase,
   characterId: number,
@@ -234,11 +421,7 @@ export const addCurrency = async (
   db.transaction((tx) => {
     requireActiveCharacterInTx(tx, characterId);
     const definitions = loadActiveDefinitionsInTx(tx, characterId);
-    const result = planCurrencyWrite(definitions, null, input);
-    if (!result.ok) {
-      throw new CurrencyValidationErrorException(result.error);
-    }
-    const { plan } = result;
+    const plan = unwrapPlan(planCurrencyWrite(definitions, null, input));
 
     applyWritePlanInTx(tx, characterId, plan);
 
@@ -273,26 +456,13 @@ export const setPrimaryCurrency = async (
   await db.transaction((tx) => {
     requireActiveCharacterInTx(tx, characterId);
     const definitions = loadActiveDefinitionsInTx(tx, characterId);
-    const target = definitions.find(
-      (definition) => definition.currency_id === currencyId,
-    );
-    if (target === undefined) {
-      throw new CurrencyValidationErrorException({ code: "not_found" });
-    }
+    const target = requireDefinition(definitions, currencyId);
     if (target.is_primary) {
       return;
     }
 
     clearPrimaryInTx(tx, characterId);
-    tx.update(currencyDefinitionsTable)
-      .set({ is_primary: true })
-      .where(
-        and(
-          eq(currencyDefinitionsTable.character_id, characterId),
-          eq(currencyDefinitionsTable.currency_id, currencyId),
-        ),
-      )
-      .run();
+    updateDefinitionInTx(tx, characterId, currencyId, { is_primary: true });
   });
 };
 
@@ -305,18 +475,9 @@ export const updateCurrency = async (
   await db.transaction((tx) => {
     requireActiveCharacterInTx(tx, characterId);
     const definitions = loadActiveDefinitionsInTx(tx, characterId);
-    const target = definitions.find(
-      (definition) => definition.currency_id === currencyId,
-    );
-    if (target === undefined) {
-      throw new CurrencyValidationErrorException({ code: "not_found" });
-    }
+    const target = requireDefinition(definitions, currencyId);
 
-    const result = planCurrencyWrite(definitions, currencyId, input);
-    if (!result.ok) {
-      throw new CurrencyValidationErrorException(result.error);
-    }
-    const { plan } = result;
+    const plan = unwrapPlan(planCurrencyWrite(definitions, currencyId, input));
 
     applyWritePlanInTx(tx, characterId, plan);
 
@@ -333,20 +494,12 @@ export const updateCurrency = async (
       clearPrimaryInTx(tx, characterId);
     }
 
-    tx.update(currencyDefinitionsTable)
-      .set({
-        name: plan.name,
-        abbreviation: plan.abbreviation,
-        unit_value: plan.targetUnitValue,
-        is_primary: input.isPrimary,
-      })
-      .where(
-        and(
-          eq(currencyDefinitionsTable.character_id, characterId),
-          eq(currencyDefinitionsTable.currency_id, currencyId),
-        ),
-      )
-      .run();
+    updateDefinitionInTx(tx, characterId, currencyId, {
+      name: plan.name,
+      abbreviation: plan.abbreviation,
+      unit_value: plan.targetUnitValue,
+      is_primary: input.isPrimary,
+    });
   });
 };
 
@@ -357,27 +510,23 @@ export const deleteCurrency = async (
 ): Promise<void> => {
   await db.transaction((tx) => {
     requireActiveCharacterInTx(tx, characterId);
-    const definitions = loadActiveDefinitionsInTx(tx, characterId);
-    const balanceRows = tx
-      .select()
-      .from(currencyBalancesTable)
-      .where(eq(currencyBalancesTable.character_id, characterId))
-      .all();
+    const wallet = loadWalletInTx(tx, characterId);
     const balances = new Map(
-      balanceRows.map((row) => [row.currency_id, row.amount]),
+      wallet.definitions.map((definition) => [
+        definition.currency_id,
+        wallet.purse[definition.abbreviation] ?? 0,
+      ]),
     );
 
-    const result = planCurrencyDeletion(definitions, balances, currencyId);
-    if (!result.ok) {
-      throw new CurrencyValidationErrorException(result.error);
-    }
-    const { plan } = result;
-
-    const target = definitions.find(
-      (definition) => definition.currency_id === currencyId,
+    const plan = unwrapPlan(
+      planCurrencyDeletion(wallet.definitions, balances, currencyId),
     );
-    const primary = definitions.find((definition) => definition.is_primary);
-    if (target === undefined || primary === undefined) {
+
+    const target = requireDefinition(wallet.definitions, currencyId);
+    const primary = wallet.definitions.find(
+      (definition) => definition.is_primary,
+    );
+    if (primary === undefined) {
       throw new CurrencyValidationErrorException({ code: "not_found" });
     }
 
@@ -388,16 +537,14 @@ export const deleteCurrency = async (
     writeBalanceInTx(tx, characterId, currencyId, 0);
 
     if (amount > 0) {
-      tx.insert(ledgerTable)
-        .values({
-          character_id: characterId,
-          kind: "currency",
-          event_type: "currency_adjusted",
-          value_delta: plan.lostUnits === 0 ? null : -plan.lostUnits,
-          note: null,
-          message: `Removed ${target.name} (${amount} ${target.abbreviation})`,
-        })
-        .run();
+      insertLedgerEntryInTx(tx, {
+        character_id: characterId,
+        kind: "currency",
+        event_type: "currency_adjusted",
+        value_delta: ledgerValueDelta(-plan.lostUnits),
+        note: null,
+        message: `Removed ${target.name} (${amount} ${target.abbreviation})`,
+      });
     }
 
     tx.update(itemsTable)
@@ -415,14 +562,8 @@ export const deleteCurrency = async (
       )
       .run();
 
-    tx.update(currencyDefinitionsTable)
-      .set({ deleted_at: new Date() })
-      .where(
-        and(
-          eq(currencyDefinitionsTable.character_id, characterId),
-          eq(currencyDefinitionsTable.currency_id, currencyId),
-        ),
-      )
-      .run();
+    updateDefinitionInTx(tx, characterId, currencyId, {
+      deleted_at: new Date(),
+    });
   });
 };
