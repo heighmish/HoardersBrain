@@ -12,7 +12,7 @@ import {
  * Coin math runs on integer "base units". A definition's `unit_value` is how
  * many of the character's smallest coin one of this coin is worth; the
  * exchangeable definitions share a GCD, and one base unit is that GCD. For the
- * 5e set the GCD is 1, so one base unit is 1 cp. `*Base` names denote integer
+ * default set the GCD is 1, so one base unit is 1 cp. `*Base` names denote integer
  * base-unit amounts.
  *
  * Persisted ledger amounts (`value_delta`) are stored in smallest-coin units

@@ -1,7 +1,7 @@
 ALTER TABLE `currency_definitions` ADD `unit_value` integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE `currency_definitions` ADD `is_primary` integer DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE `currency_definitions` ADD `is_exchangeable` integer DEFAULT true NOT NULL;--> statement-breakpoint
--- Data step: every existing row is a seeded 5e coin, so value_in_gold * 100 is
+-- Data step: every existing row is a seeded default coin, so value_in_gold * 100 is
 -- its value in copper pieces (cp 1, sp 10, gp 100, pp 1000). The safety net is
 -- guarded so a re-run never marks a second active primary.
 UPDATE `currency_definitions`

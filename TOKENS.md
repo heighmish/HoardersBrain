@@ -2,7 +2,7 @@
 
 Every screen draws from one visual source of truth: the theme tokens exposed by
 `useTheme()`. Read this before building a new screen. The brand is "a brain in a
-treasure chest" — a mind flayer hoarding loot, purple-forward. Beyond the
+treasure chest" — a mind hoarding loot, purple-forward. Beyond the
 tokens, this guide carries the design rules: copy, footguns, layout regression
 checks, and verification.
 
@@ -37,7 +37,7 @@ theme.shadows      // { card: "0 1px 2px rgba(0,0,0,0.05)", raised: "0 4px 12px 
 theme.motion       // { fast: 150, base: 250, slow: 400 } — feedback, elements, surfaces
 theme.mode         // "system" | "light" | "dark"  — the user's preference
 theme.resolvedMode // "light" | "dark" — what is actually rendered
-theme.presetId     // "mind-flayer" | "tokyo-night" | "catppuccin" | "nord" | "gruvbox" | "custom:<id>"
+theme.presetId     // "amethyst" | "tokyo-night" | "catppuccin" | "nord" | "gruvbox" | "custom:<id>"
 theme.presetName   // display name of the active preset
 theme.customPalettes
 theme.selectPreset(presetId)
@@ -66,9 +66,10 @@ theme.colors.error            // feedback tone (≥ 1.5× max encumbrance, ≥ 4
 ```
 
 Presets ship as **data** in `src/constants/themePresets.ts` (each defines `light`
-and `dark` variants; sources are official palettes: Mind Flayer, Tokyo
-Night, Catppuccin Mocha/Latte, Nord, Gruvbox). Custom palettes use the same
-semantic shape (editor UI deferred; see `ROADMAP.md`).
+and `dark` variants). Amethyst's dark variant is Dracula and its light variant
+is a derived companion; the other presets draw on Tokyo Night, Catppuccin
+Mocha/Latte, Nord, and Gruvbox. Custom palettes use the same semantic shape
+(editor UI deferred; see `ROADMAP.md`).
 
 ## Type scale
 
@@ -88,7 +89,7 @@ labels (Button, NumericInput):
 ```tsx
 import ThemedText from "@/components/Basic/ThemedText";
 
-<ThemedText variant="title">Bag of Holding</ThemedText>
+<ThemedText variant="title">Extra-dimensional Satchel</ThemedText>
 <ThemedText variant="body" style={{ color: theme.colors.accentSecondary }}>
   Every great hoard begins with a mind.
 </ThemedText>
@@ -275,7 +276,7 @@ Icon in a header/row:
 
 1. **No color literals in `src/app/` or `src/components/`** — hex and `rgb()`/`rgba()`
    values live only in `src/constants/theme.ts`, `src/constants/themePresets.ts`,
-   and `src/constants/rarity.ts`. New preset values must come from official
+   and `src/constants/rarity.ts`. New preset values must come from published open
    palette sources, verified for WCAG AA contrast (≥ 4.5:1 text on both
    `background` and `surface`), not invented. Enforced by `npm run lint:design`.
 2. **No raw `fontSize`** — the type ramp owns typography. Enforced by
@@ -309,9 +310,9 @@ Icon in a header/row:
    exactly the black-icons-in-dark-mode bug. A new top-level navigator must
    repeat the same `statusBarStyle` and header options block (see Footguns).
 9. **Verification is `npm run check` plus on-device checks** — there is no unit
-   suite (removed by owner decision, Nov 2026). Both resolved modes must be
-   eyeballed on the device or via automation screenshots when a screen's colors
-   change.
+   suite (removed by owner decision, Nov 2026); see ROADMAP.md "Testing architecture".
+   Both resolved modes must be eyeballed on the device or via automation
+   screenshots when a screen's colors change.
 10. **Sheets are terminal; pages navigate.** A formSheet's rows end in
     actions (switch, save). Menus whose rows lead to pages are themselves
     pages, pushed like any other screen — the Instagram pattern.

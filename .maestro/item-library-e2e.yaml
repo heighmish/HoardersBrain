@@ -7,8 +7,8 @@ name: Item library save, staged add, prefill, edit, and delete end to end
 # End-to-end Item Library journey:
 # 1. Cold boot auto-seeds Sample Character (empty library).
 # 2. Open Breastplate -> Save to library -> verify In library badge.
-# 3. Settings -> Item Library -> verify Breastplate -> create Healing Draught template.
-# 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Healing Draught prefilled -> stage 2 via the inline - / qty / + stepper -> Add 2 items -> verify in Inventory.
+# 3. Settings -> Item Library -> verify Breastplate -> create Field Draught template.
+# 4. Tap FAB (+) -> lands on AddFromLibrary (library-first) -> open Field Draught prefilled -> stage 2 via the inline - / qty / + stepper -> Add 2 items -> verify in Inventory.
 # 5. Tap FAB (+) -> search "Custom Compass" -> tap + Create "Custom Compass" -> toggle Save to library -> Create.
 # 6. Verify Custom Compass in Settings -> Item Library -> edit & delete it.
 - launchApp:
@@ -63,7 +63,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     timeout: 30000
 - tapOn:
     id: item-name-input
-- inputText: "Healing Draught"
+- inputText: "Field Draught"
 - pressKey: Enter
 - pressKey: Enter
 - tapOn: "Potion"
@@ -80,7 +80,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
 - tapOn:
     id: save-template-button
 - extendedWaitUntil:
-    visible: ".*Healing Draught.*"
+    visible: ".*Field Draught.*"
     timeout: 30000
 
 # Return to Inventory
@@ -104,7 +104,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     visible:
       id: add-library-search-input
     timeout: 30000
-- assertVisible: ".*Healing Draught.*"
+- assertVisible: ".*Field Draught.*"
 
 # Tapping a template row opens CreateItemForm prefilled with that template.
 - tapOn:
@@ -113,7 +113,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     visible:
       id: item-name-input
     timeout: 30000
-- assertVisible: "Healing Draught"
+- assertVisible: "Field Draught"
 - tapOn:
     id: back-button
 - extendedWaitUntil:
@@ -121,7 +121,7 @@ name: Item library save, staged add, prefill, edit, and delete end to end
       id: add-library-search-input
     timeout: 30000
 
-# Stage Healing Draught through the fixed-width - / qty / + stepper, then confirm.
+# Stage Field Draught through the fixed-width - / qty / + stepper, then confirm.
 - tapOn:
     id: library-qty-dec-2
 - assertVisible:
@@ -143,11 +143,11 @@ name: Item library save, staged add, prefill, edit, and delete end to end
     visible:
       id: fab-add-item
     timeout: 30000
-# Expand Equipped (default 5-item cap) so the staged Healing Draught is visible.
+# Expand Equipped (default 5-item cap) so the staged Field Draught is visible.
 - tapOn:
     id: container-expand-1
 - extendedWaitUntil:
-    visible: ".*Healing Draught.*"
+    visible: ".*Field Draught.*"
     timeout: 30000
 
 # Search-to-create custom item + Save to library toggle in CreateItemForm

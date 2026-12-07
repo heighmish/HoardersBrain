@@ -26,7 +26,7 @@ interface EditCoinRows {
   rows: readonly (readonly EditCoin[])[];
 }
 
-// Coin count → columns: 1–3 fit one row, 4 is the 2×2 5e grid, and wider
+// Coin count → columns: 1–3 fit one row, 4 is the 2×2 grid, and wider
 // sets cap at three so boxes keep a usable input width.
 const columnsForCount = (count: number): number => {
   if (count <= 3) {

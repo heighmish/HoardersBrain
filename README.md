@@ -1,6 +1,6 @@
 # HoardersBrain
 
-A mobile inventory and encumbrance tracker for tabletop RPGs — D&D 5e, Pathfinder, and friends.
+A mobile inventory and encumbrance tracker for tabletop RPGs — d20 fantasy systems and friends.
 
 Track multiple characters, each with their own coin purse, containers (backpack, belt pouch, on-person), and items with weight, quantity, and rarity. Everything is local-first: data lives in a SQLite database on the device.
 

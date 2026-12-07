@@ -33,7 +33,7 @@ import { eq } from "drizzle-orm";
 
 const SAMPLE_CHARACTER_NAME = "Sample Character";
 const SAMPLE_POUCH_NAME = "Pouch";
-const SAMPLE_BAG_NAME = "Bag of Holding";
+const SAMPLE_BAG_NAME = "Extra-dimensional Satchel";
 const SAMPLE_CHEST_NAME = "Camp Chest";
 
 type SampleContainerKey = "equipped" | "pouch" | "bag" | "chest";
@@ -67,7 +67,7 @@ const CONTAINER_NAME_BY_KEY: Record<SampleContainerKey, string> = {
 const SAMPLE_CONTAINERS: readonly SampleContainerSpec[] = [
   { key: "equipped", name: DEFAULT_CONTAINER_NAME, description: null, weight: 0, isFixedWeight: false, carrying: true, rarity: "Common" },
   { key: "pouch", name: SAMPLE_POUCH_NAME, description: null, weight: 1, isFixedWeight: false, carrying: true, rarity: "Common" },
-  { key: "bag", name: SAMPLE_BAG_NAME, description: "Extradimensional space", weight: 15, isFixedWeight: true, carrying: true, rarity: "Uncommon" },
+  { key: "bag", name: SAMPLE_BAG_NAME, description: "Extra-dimensional space", weight: 15, isFixedWeight: true, carrying: true, rarity: "Uncommon" },
   { key: "chest", name: SAMPLE_CHEST_NAME, description: "Left at camp", weight: 25, isFixedWeight: false, carrying: false, rarity: "Common" },
 ];
 
@@ -96,24 +96,24 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
     ["Greatsword", 6, 1, ["Weapon"], 50],
     ["Longbow", 2, 1, ["Weapon"], 50],
     ["Arrows", 0.05, 20, ["Ammunition"], 1],
-    ["Cloak of Protection", 1, 1, ["Armor", "Magic"], 500, { rarity: "Uncommon" }],
+    ["Warded Cloak", 1, 1, ["Armor", "Magic"], 500, { rarity: "Uncommon" }],
     ["Signet Ring", 0, 1, ["Misc"], 5],
   ],
   pouch: [
-    ["Potion of Cure Light Wounds", 0.5, 3, ["Potion", "Magic"], 50, { rarity: "Uncommon" }],
-    ["Scroll of Flaming Hands", 0.1, 2, ["Scroll", "Magic"], 75, { rarity: "Uncommon" }],
-    ["Antitoxin Vial", 0.2, 2, ["Potion"], 50],
-    ["Thieves' Tools", 1, 1, ["Tool"], 25],
+    ["Minor Healing Draught", 0.5, 3, ["Potion", "Magic"], 50, { rarity: "Uncommon" }],
+    ["Ember Touch Scroll", 0.1, 2, ["Scroll", "Magic"], 75, { rarity: "Uncommon" }],
+    ["Antidote Vial", 0.2, 2, ["Potion"], 50],
+    ["Lockpicks", 1, 1, ["Tool"], 25],
     ["Tinderbox", 1, 1, ["Tool"], [5, "sp"]],
     ["Chalk", 0, 5, ["Misc"], [1, "cp"]],
   ],
   bag: [
     ["Rations (1 day)", 2, 7, ["Food & Drink"], [5, "sp"]],
     ["Waterskin", 5, 2, ["Food & Drink"], [2, "sp"]],
-    ["Rope of Climbing", 3, 1, ["Magic", "Tool"], 200, { rarity: "Uncommon" }],
+    ["Grasping Rope", 3, 1, ["Magic", "Tool"], 200, { rarity: "Uncommon" }],
     ["Torch", 1, 8, ["Consumable", "Tool"], [1, "cp"]],
-    ["Potion of Greater Healing", 0.5, 2, ["Potion", "Magic"], 150, { rarity: "Rare" }],
-    ["Scroll of Feather Fall", 0.1, 1, ["Scroll", "Magic"], 60, { rarity: "Uncommon" }],
+    ["Greater Healing Draught", 0.5, 2, ["Potion", "Magic"], 150, { rarity: "Rare" }],
+    ["Feather Step Scroll", 0.1, 1, ["Scroll", "Magic"], 60, { rarity: "Uncommon" }],
     ["Ruby Gemstone", 0.1, 3, ["Treasure"], 250, { rarity: "Rare" }],
     ["Crowbar", 5, 1, ["Tool"], 2],
   ],
@@ -122,7 +122,7 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
     ["Bedroll", 7, 1, ["Misc"], 1],
     ["Chain Mail (Spare)", 55, 1, ["Armor"], 75],
     ["Silver Trade Bar", 1, 4, ["Treasure"], 5],
-    ["Sun Blade Hilt", 1, 1, ["Weapon", "Magic"], undefined, { rarity: "Very Rare" }],
+    ["Sunsteel Blade Hilt", 1, 1, ["Weapon", "Magic"], undefined, { rarity: "Very Rare" }],
     ["Silvered Arrows", 0.05, 12, ["Ammunition"], 10, { rarity: "Uncommon" }],
     ["Worn Lantern", 2, 1, ["Misc"], 5, { rarity: "Common", deletedDaysAgo: 1 }],
   ],
@@ -406,7 +406,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         used(15, 8, "Rations (1 day)"),
         used(15, 10, "Arrows"),
         used(15, 10.5, "Arrows"),
-        acquired(15, 12, "Looted", "Thieves' Tools", 1, "Bandit camp chest"),
+        acquired(15, 12, "Looted", "Lockpicks", 1, "Bandit camp chest"),
         received(15, 12.5, 1850, "gp", "Bandit purse"),
         used(15, 15, "Waterskin"),
         spent(15, 18, 50, "sp", "Bridge toll"),
@@ -414,11 +414,11 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
 
         // Twelve days ago — Old Mill ruins.
         bought(12, 9, "Crowbar", 1, 200, "gp", "Blacksmith"),
-        bought(12, 11, "Antitoxin Vial", 2, 10000, "gp", "Herbalist"),
+        bought(12, 11, "Antidote Vial", 2, 10000, "gp", "Herbalist"),
         used(12, 13.5, "Torch"),
         acquired(12, 15, "Looted", "Silver Trade Bar", 4, "Cellar lockbox"),
-        acquired(12, 16, "Found", "Scroll of Flaming Hands", 2, "Wizard's desk"),
-        used(12, 17.5, "Potion of Cure Light Wounds"),
+        acquired(12, 16, "Found", "Ember Touch Scroll", 2, "Wizard's desk"),
+        used(12, 17.5, "Minor Healing Draught"),
         received(12, 19, 4500, "gp", "Miller's reward"),
         spent(12, 20.5, 300, "gp", "Armor repairs"),
 
@@ -426,9 +426,9 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         spent(9, 8.5, 100, "gp", "River ferry"),
         bought(9, 10, "Silvered Arrows", 12, 12000, "gp", "Silversmith"),
         acquired(9, 11.5, "Looted", "Chain Mail (Spare)", 1, "Mercenary salvage"),
-        acquired(9, 13, "Found", "Scroll of Feather Fall", 1, "Tower study"),
+        acquired(9, 13, "Found", "Feather Step Scroll", 1, "Tower study"),
         spent(9, 14.5, 500, "gp", "Gatehouse bribe"),
-        acquired(9, 16, "Found", "Sun Blade Hilt", 1, "Reliquary vault"),
+        acquired(9, 16, "Found", "Sunsteel Blade Hilt", 1, "Reliquary vault"),
         used(9, 17.5, "Rations (1 day)"),
         received(9, 19, 12000, "gp", "Guild commission"),
         spent(9, 21, 250, "gp", "Inn room and bath"),
@@ -436,7 +436,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         // Six days ago — outfitting for the expedition.
         containerCreated(6, 9, SAMPLE_BAG_NAME),
         bought(6, 9.5, "Breastplate", 1, 40000, "gp", "Guild armorer"),
-        bought(6, 10, "Rope of Climbing", 1, 20000, "gp", "Paid by party fund", false),
+        bought(6, 10, "Grasping Rope", 1, 20000, "gp", "Paid by party fund", false),
         bought(6, 10.5, "Rations (1 day)", 10, 500, "gp", "Market stalls"),
         spent(6, 11, 200, "gp", "Inn rooms and stabling"),
 
@@ -444,8 +444,8 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         containerCreated(3, 8, SAMPLE_CHEST_NAME),
         transferredIn(3, 8.5, "Signet Ring", 1, "Lyra"),
         acquired(3, 9, "Looted", "Ruby Gemstone", 3, "Sunken crypt vault"),
-        acquired(3, 9.5, "Found", "Cloak of Protection", 1, "Hidden alcove"),
-        used(3, 13, "Potion of Cure Light Wounds"),
+        acquired(3, 9.5, "Found", "Warded Cloak", 1, "Hidden alcove"),
+        used(3, 13, "Minor Healing Draught"),
         dropped(3, 17.5, "Torch", 2, "Left lit in tunnel"),
         used(3, 18, "Torch"),
         received(3, 19, 7500, "gp", "Crypt bounty split"),
@@ -453,9 +453,9 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         // Yesterday — back in town.
         sold(1, 9, "Silver Trade Bar", 2, 1000, "gp", "Harbor broker"),
         sold(1, 9.5, "Ruby Gemstone", 1, 25000, "gp", "Split with party", false),
-        bought(1, 10, "Potion of Greater Healing", 2, 30000, "gp", "Apothecary"),
-        transferredOut(1, 12, "Scroll of Shield", 1, "Lyra", containerId(SAMPLE_POUCH_NAME)),
-        spent(1, 14, 1500, "gp", "Identify spell service"),
+        bought(1, 10, "Greater Healing Draught", 2, 30000, "gp", "Apothecary"),
+        transferredOut(1, 12, "Shielding Scroll", 1, "Lyra", containerId(SAMPLE_POUCH_NAME)),
+        spent(1, 14, 1500, "gp", "Appraisal service"),
         deleted(1, 15, "Crowbar"),
         restored(1, 15.25, "Crowbar"),
         deleted(1, 16, "Worn Lantern"),
@@ -463,7 +463,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         // Today — still in town.
         spent(0, 0.25, 150, "sp", "Tavern rounds"),
         used(0, 0.5, "Arrows"),
-        adjustedItem(0, 0.75, "Potion of Cure Light Wounds", 2),
+        adjustedItem(0, 0.75, "Minor Healing Draught", 2),
         adjustedPurse(0, 0.9, 350, "Recounted coin pouch"),
         received(0, 1, 2500, "gp", "Escort contract"),
       ])

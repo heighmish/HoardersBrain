@@ -176,7 +176,7 @@ export const ledgerTable = sqliteTable(
       () => storageLocationsTable.storage_location_id,
     ),
     quantity_delta: integer("quantity_delta"),
-    // Signed amount in the character's smallest coin (unit_value = 1); cp for 5e.
+    // Signed amount in the character's smallest coin (unit_value = 1); cp by default.
     value_delta: integer("copper_delta"),
     note: text("note"),
   },

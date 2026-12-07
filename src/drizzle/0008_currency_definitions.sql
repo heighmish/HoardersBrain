@@ -21,7 +21,7 @@ CREATE TABLE `currency_definitions` (
 --> statement-breakpoint
 CREATE INDEX `idx_currency_definitions_char` ON `currency_definitions` (`character_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `uq_currency_definitions_char_abbr_active` ON `currency_definitions` (`character_id`,lower("abbreviation")) WHERE "currency_definitions"."deleted_at" IS NULL;--> statement-breakpoint
--- Data migration: seed the 5e set for every character (soft-deleted ones too,
+-- Data migration: seed the default coin set for every character (soft-deleted ones too,
 -- so nothing is lost) and carry balances over before the legacy columns drop.
 -- Guarded so a re-run never duplicates rows.
 INSERT INTO `currency_definitions` (`character_id`, `name`, `abbreviation`, `value_in_gold`, `sort_order`)

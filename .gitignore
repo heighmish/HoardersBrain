@@ -43,3 +43,6 @@ skills-lock.json
 # Local stress/benchmark scripts
 scripts/generate-stress-db.mjs
 scripts/inject-ios-sim-db.sh
+
+# Local research notes
+docs/data-sources-research.md

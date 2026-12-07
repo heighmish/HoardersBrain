@@ -6,7 +6,7 @@ name: Inventory, containers, items, and transfer end to end
 ---
 # End-to-end inventory journey:
 # 1. Cold boot auto-seeds Sample Character; create a fresh character (QA Hero).
-# 2. Create a container (Bag of Holding, Uncommon), add a stacked item, edit it,
+# 2. Create a container (Extra-dimensional Satchel, Uncommon), add a stacked item, edit it,
 #    drop one from the stack, then delete the rest.
 # 3. Add another item, create a second character (QA Second), transfer the item
 #    to QA Second, and verify it appears under QA Second's Equipped container.
@@ -47,7 +47,7 @@ name: Inventory, containers, items, and transfer end to end
     timeout: 30000
 - tapOn:
     id: storage-name-input
-- inputText: "Bag of Holding"
+- inputText: "Extra-dimensional Satchel"
 - pressKey: Enter
 - pressKey: Enter
 - tapOn:
@@ -57,7 +57,7 @@ name: Inventory, containers, items, and transfer end to end
     id: create-storage-button
 
 - extendedWaitUntil:
-    visible: ".*Bag of Holding.*"
+    visible: ".*Extra-dimensional Satchel.*"
     timeout: 30000
 
 # Create stacked item, edit, decrement, remove all
@@ -67,10 +67,10 @@ name: Inventory, containers, items, and transfer end to end
     visible:
       id: item-name-input
     timeout: 30000
-- tapOn: "Bag of Holding"
+- tapOn: "Extra-dimensional Satchel"
 - tapOn:
     id: item-name-input
-- inputText: "Rope of Climbing"
+- inputText: "Climbing Rope"
 - tapOn:
     id: numeric-increment
     index: 0
@@ -88,27 +88,27 @@ name: Inventory, containers, items, and transfer end to end
     visible:
       id: fab-add-item
     timeout: 30000
-- assertVisible: "Rope of Climbing"
+- assertVisible: "Climbing Rope"
 
 - tapOn:
-    text: "Rope of Climbing"
+    text: "Climbing Rope"
 - extendedWaitUntil:
     visible:
       id: item-detail-screen
     timeout: 30000
 - assertVisible: "Quantity"
-- assertVisible: ".*Bag of Holding.*"
+- assertVisible: ".*Extra-dimensional Satchel.*"
 
 # Inline edit: the name field lives on ItemDetail, Save sits in the pinned
 # bottom footer; saving returns to Inventory with the updated name.
 - tapOn:
     id: item-name-input
 - eraseText
-- inputText: "Rope of Climbing II"
+- inputText: "Climbing Rope II"
 - tapOn:
     id: save-item-button
 - extendedWaitUntil:
-    visible: "Rope of Climbing II"
+    visible: "Climbing Rope II"
     timeout: 30000
 - extendedWaitUntil:
     notVisible:
@@ -116,7 +116,7 @@ name: Inventory, containers, items, and transfer end to end
     timeout: 30000
 
 # Reopen the item so the drop and delete steps run on ItemDetail.
-- tapOn: "Rope of Climbing II"
+- tapOn: "Climbing Rope II"
 - extendedWaitUntil:
     visible:
       id: item-detail-screen
@@ -178,10 +178,10 @@ name: Inventory, containers, items, and transfer end to end
 - tapOn:
     id: delete-item-button
 - extendedWaitUntil:
-    visible: ".*Bag of Holding.*"
+    visible: ".*Extra-dimensional Satchel.*"
     timeout: 30000
 - extendedWaitUntil:
-    notVisible: "Rope of Climbing II"
+    notVisible: "Climbing Rope II"
     timeout: 30000
 
 # Create item for transfer + create second character + transfer
@@ -191,7 +191,7 @@ name: Inventory, containers, items, and transfer end to end
     visible:
       id: item-name-input
     timeout: 30000
-- tapOn: "Bag of Holding"
+- tapOn: "Extra-dimensional Satchel"
 - tapOn:
     id: item-name-input
 - inputText: "Healing Potion"
@@ -228,7 +228,7 @@ name: Inventory, containers, items, and transfer end to end
     timeout: 30000
 - tapOn: "QA Hero"
 - extendedWaitUntil:
-    visible: ".*Bag of Holding.*"
+    visible: ".*Extra-dimensional Satchel.*"
     timeout: 30000
 
 - tapOn:
@@ -287,10 +287,10 @@ name: Inventory, containers, items, and transfer end to end
     timeout: 30000
 - tapOn: "QA Hero"
 - extendedWaitUntil:
-    visible: ".*Bag of Holding.*"
+    visible: ".*Extra-dimensional Satchel.*"
     timeout: 30000
 
-# QA Hero's default container is id 5, so Bag of Holding is id 6.
+# QA Hero's default container is id 5, so Extra-dimensional Satchel is id 6.
 - tapOn:
     id: container-menu-6
 - extendedWaitUntil:
@@ -305,12 +305,12 @@ name: Inventory, containers, items, and transfer end to end
 - tapOn:
     id: storage-name-input
 - eraseText
-- inputText: "Bag of Holding Two"
+- inputText: "Extra-dimensional Satchel Two"
 - scroll
 - tapOn:
     id: save-storage-button
 - extendedWaitUntil:
-    visible: ".*Bag of Holding Two.*"
+    visible: ".*Extra-dimensional Satchel Two.*"
     timeout: 30000
 
 - tapOn:
@@ -325,9 +325,9 @@ name: Inventory, containers, items, and transfer end to end
     timeout: 30000
 - tapOn:
     id: delete-confirm-input
-- inputText: "Bag of Holding Two"
+- inputText: "Extra-dimensional Satchel Two"
 - tapOn:
     id: delete-confirm-button
 - extendedWaitUntil:
-    notVisible: ".*Bag of Holding Two.*"
+    notVisible: ".*Extra-dimensional Satchel Two.*"
     timeout: 30000
