@@ -12,14 +12,7 @@ import {
   formatPurseSummary,
   purseToPrimary,
 } from "@/utils/currency";
-import {
-  calculateEncumbranceFillRatio,
-  calculateEncumbrancePercent,
-  determineEncumbranceTone,
-  formatWeight,
-  sumCarriedWeight,
-} from "@/utils/encumbrance";
-import type { EncumbranceTone } from "@/utils/encumbrance";
+import { summarizeEncumbrance } from "@/utils/encumbrance";
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { ReactNode } from "react";
@@ -27,12 +20,31 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 const TILE_PADDING = 12; // Compact tile inset between sm (8) and md (16)
 
-// Spoken status words keep encumbrance meaning out of color alone.
-const ENCUMBRANCE_STATUS_LABEL: Record<EncumbranceTone, string> = {
-  success: "Normal",
-  warning: "Encumbered",
-  error: "Overloaded",
-};
+interface TileAmountProps {
+  amount: string;
+  stacked: boolean;
+  children: ReactNode;
+}
+
+const TileAmount: React.FC<TileAmountProps> = ({
+  amount,
+  stacked,
+  children,
+}) => (
+  <>
+    <ThemedText
+      variant="headline"
+      tabularNums
+      numberOfLines={1}
+      adjustsFontSizeToFit={!stacked}
+      minimumFontScale={0.75}
+      style={styles.shrink}
+    >
+      {amount}
+    </ThemedText>
+    {children}
+  </>
+);
 
 interface TileHeaderProps {
   label: string;
@@ -42,7 +54,7 @@ const TileHeader: React.FC<TileHeaderProps> = ({ label }) => {
   const theme = useTheme();
   return (
     <View style={styles.tileHeader}>
-      <OverlineLabel style={{ flexShrink: 1 }}>{label}</OverlineLabel>
+      <OverlineLabel style={styles.shrink}>{label}</OverlineLabel>
       <AntDesign
         name="right"
         size={theme.layout.icon.xs}
@@ -138,24 +150,11 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   const currencyAccessibilityLabel = `Currency, ${primaryValue.toFixed(2)} ${system.primaryDenomination}, ${formatPurseSummary(system, purse)}`;
 
   const showEncumbrance = character.data.weight_tracking && encumbranceReady;
-  const encumbrance = showEncumbrance
-    ? (() => {
-        const carried = sumCarriedWeight(items, containers);
-        const max = character.data.max_encumbrance;
-        const percent = calculateEncumbrancePercent(carried, max);
-        const tone = determineEncumbranceTone(carried, max);
-        return {
-          carried,
-          carriedFormatted: formatWeight(carried),
-          max,
-          percent,
-          ratio: calculateEncumbranceFillRatio(carried, max),
-          tone,
-          statusLabel: ENCUMBRANCE_STATUS_LABEL[tone],
-          color: theme.colors[tone],
-        };
-      })()
+  const summary = showEncumbrance
+    ? summarizeEncumbrance(items, containers, character.data.max_encumbrance)
     : null;
+  const encumbrance =
+    summary !== null ? { ...summary, color: theme.colors[summary.tone] } : null;
 
   return (
     <View
@@ -176,19 +175,11 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
               { flexWrap: stackTiles ? "wrap" : "nowrap" },
             ]}
           >
-            <ThemedText
-              variant="headline"
-              tabularNums
-              numberOfLines={1}
-              adjustsFontSizeToFit={!stackTiles}
-              minimumFontScale={0.75}
-              style={{ flexShrink: 1 }}
-            >
-              {primaryValue.toFixed(2)}
-            </ThemedText>
-            <ThemedText variant="caption" numberOfLines={1}>
-              {system.primaryDenomination}
-            </ThemedText>
+            <TileAmount amount={primaryValue.toFixed(2)} stacked={stackTiles}>
+              <ThemedText variant="caption" numberOfLines={1}>
+                {system.primaryDenomination}
+              </ThemedText>
+            </TileAmount>
           </View>
           <ThemedText variant="caption" tabularNums numberOfLines={2}>
             {compactPurse}
@@ -217,24 +208,19 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
                   { flexWrap: stackTiles ? "wrap" : "nowrap" },
                 ]}
               >
-                <ThemedText
-                  variant="headline"
-                  tabularNums
-                  numberOfLines={1}
-                  adjustsFontSizeToFit={!stackTiles}
-                  minimumFontScale={0.75}
-                  style={{ flexShrink: 1 }}
+                <TileAmount
+                  amount={encumbrance.carriedFormatted}
+                  stacked={stackTiles}
                 >
-                  {encumbrance.carriedFormatted}
-                </ThemedText>
-                <ThemedText
-                  variant="caption"
-                  tabularNums
-                  numberOfLines={1}
-                  style={{ flexShrink: 1 }}
-                >
-                  /{encumbrance.max}
-                </ThemedText>
+                  <ThemedText
+                    variant="caption"
+                    tabularNums
+                    numberOfLines={1}
+                    style={styles.shrink}
+                  >
+                    /{encumbrance.max}
+                  </ThemedText>
+                </TileAmount>
               </View>
               <View style={styles.loadRow}>
                 <View
@@ -248,7 +234,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
                   variant="caption"
                   tabularNums
                   numberOfLines={1}
-                  style={{ flexShrink: 1 }}
+                  style={styles.shrink}
                 >
                   {encumbrance.tone === "success"
                     ? `${encumbrance.percent}% load`
@@ -324,6 +310,9 @@ const styles = StyleSheet.create({
     width: 6, // Compact status dot beside load percentage
     height: 6,
     borderRadius: radius.full,
+  },
+  shrink: {
+    flexShrink: 1,
   },
 });
 

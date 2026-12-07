@@ -11,10 +11,7 @@ import FloatingSearchDock, {
   DockActionButton,
   SEARCH_PILL_MIN_HEIGHT,
 } from "@/components/FloatingSearchDock";
-import LedgerRowItem, {
-  buildLedgerRows,
-  LedgerRow,
-} from "@/components/ledger/LedgerRowItem";
+import LedgerRowItem from "@/components/ledger/LedgerRowItem";
 import {
   CharacterSwitcherButton,
   SettingsHeaderButton,
@@ -35,6 +32,7 @@ import {
   useCharacterContext,
 } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { buildLedgerRows, type LedgerRow } from "@/utils/ledger";
 
 const DEFAULT_DOCK_CLEARANCE = 76; // Initial bottom clearance before floating dock onLayout measures it
 
@@ -87,21 +85,29 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const isReady = ledger.isReady && rowStates.isReady;
 
   const handleRestore = (entry: Ledger) => {
-    if (entry.item_id !== null) {
-      const itemId = entry.item_id;
-      void restoreAction.run(async () => {
-        await restoreDeletedItem(db, itemId);
-        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
-      }, "Failed to restore item.");
+    const restoreTarget =
+      entry.item_id !== null
+        ? {
+            restore: restoreDeletedItem,
+            id: entry.item_id,
+            failureMessage: "Failed to restore item.",
+          }
+        : entry.storage_location_id !== null
+          ? {
+              restore: restoreDeletedContainer,
+              id: entry.storage_location_id,
+              failureMessage: "Failed to restore container.",
+            }
+          : null;
+
+    if (restoreTarget === null) {
       return;
     }
-    if (entry.storage_location_id !== null) {
-      const storageId = entry.storage_location_id;
-      void restoreAction.run(async () => {
-        await restoreDeletedContainer(db, storageId);
-        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
-      }, "Failed to restore container.");
-    }
+
+    void restoreAction.run(async () => {
+      await restoreTarget.restore(db, restoreTarget.id);
+      AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
+    }, restoreTarget.failureMessage);
   };
 
   const isFiltering = deferredQuery.trim().length > 0;
@@ -129,10 +135,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
         <ScreenState kind="loading" />
       ) : (
         <>
-          <InlineError
-            message={restoreAction.error}
-            style={styles.errorText}
-          />
+          <InlineError message={restoreAction.error} style={styles.errorText} />
 
           <FlatList
             ref={listRef}

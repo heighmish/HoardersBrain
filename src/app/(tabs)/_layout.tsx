@@ -1,6 +1,19 @@
 import { FontAwesome } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import type { ComponentProps } from "react";
+import type { ColorValue } from "react-native";
+import { layout } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
+
+const tabIcon =
+  (name: ComponentProps<typeof FontAwesome>["name"]) =>
+  ({ color }: { color: ColorValue }) => (
+    <FontAwesome
+      size={layout.icon.lg}
+      name={name}
+      color={typeof color === "string" ? color : undefined}
+    />
+  );
 
 export default function TabLayout() {
   const theme = useTheme();
@@ -26,13 +39,7 @@ export default function TabLayout() {
         options={{
           title: "Inventory",
           tabBarButtonTestID: "tab-inventory",
-          tabBarIcon: ({ color }) => (
-            <FontAwesome
-              size={theme.layout.icon.lg}
-              name="shopping-bag"
-              color={typeof color === "string" ? color : undefined}
-            />
-          ),
+          tabBarIcon: tabIcon("shopping-bag"),
         }}
       />
       <Tabs.Screen
@@ -40,13 +47,7 @@ export default function TabLayout() {
         options={{
           title: "Ledger",
           tabBarButtonTestID: "tab-ledger",
-          tabBarIcon: ({ color }) => (
-            <FontAwesome
-              size={theme.layout.icon.lg}
-              name="book"
-              color={typeof color === "string" ? color : undefined}
-            />
-          ),
+          tabBarIcon: tabIcon("book"),
         }}
       />
     </Tabs>

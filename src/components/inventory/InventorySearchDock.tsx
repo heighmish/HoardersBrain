@@ -7,6 +7,7 @@ import type {
   ActiveTagChip,
   TagFilterChip,
 } from "@/components/inventory/types";
+import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import type {
   InventoryUiAction,
@@ -15,8 +16,23 @@ import type {
 import { useTheme } from "@/stores/ThemeContext";
 import { openAddItemFlow } from "@/utils/navigation";
 import { AntDesign } from "@expo/vector-icons";
-import type { Dispatch } from "react";
-import { ScrollView } from "react-native";
+import type { Dispatch, ReactNode } from "react";
+import { ScrollView, StyleSheet } from "react-native";
+
+interface ChipStripProps {
+  children: ReactNode;
+}
+
+const ChipStrip: React.FC<ChipStripProps> = ({ children }) => (
+  <ScrollView
+    horizontal
+    showsHorizontalScrollIndicator={false}
+    keyboardShouldPersistTaps="always"
+    contentContainerStyle={styles.chipStripContent}
+  >
+    {children}
+  </ScrollView>
+);
 
 interface InventorySearchDockProps {
   enabled: boolean;
@@ -88,15 +104,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
       }
       topSlot={
         ui.focused ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            contentContainerStyle={{
-              gap: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.xs,
-            }}
-          >
+          <ChipStrip>
             {tagFilterChips.map((chip) => (
               <Chip
                 key={chip.key}
@@ -111,21 +119,13 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
                 testID={chip.testID}
               />
             ))}
-          </ScrollView>
+          </ChipStrip>
         ) : activeTagChips.length > 1 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="always"
-            contentContainerStyle={{
-              gap: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.xs,
-            }}
-          >
+          <ChipStrip>
             {activeTagChips.map((chip, index) =>
               renderActiveTagChip(chip, index, false),
             )}
-          </ScrollView>
+          </ChipStrip>
         ) : null
       }
       trailingSlot={
@@ -135,13 +135,7 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
           onPress={() => {
             openAddItemFlow(db);
           }}
-          style={{
-            width: SEARCH_PILL_MIN_HEIGHT,
-            height: SEARCH_PILL_MIN_HEIGHT,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: theme.colors.accent,
-          }}
+          style={[styles.fab, { backgroundColor: theme.colors.accent }]}
         >
           <AntDesign
             name="plus"
@@ -153,5 +147,18 @@ const InventorySearchDock: React.FC<InventorySearchDockProps> = ({
     />
   );
 };
+
+const styles = StyleSheet.create({
+  chipStripContent: {
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  fab: {
+    width: SEARCH_PILL_MIN_HEIGHT,
+    height: SEARCH_PILL_MIN_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 export default InventorySearchDock;

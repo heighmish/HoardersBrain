@@ -1,9 +1,40 @@
+import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import React from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 const RING_SIZE = 38; // Radial load gauge diameter sized to fit beside 2-line metrics
 const RING_HALF = RING_SIZE / 2;
+
+interface HalfArcProps {
+  side: "left" | "right";
+  deg: number;
+  color: string;
+}
+
+const HalfArc: React.FC<HalfArcProps> = ({ side, deg, color }) => {
+  const isRight = side === "right";
+
+  return (
+    <View
+      style={[
+        styles.halfClip,
+        isRight ? styles.halfClipRight : styles.halfClipLeft,
+      ]}
+    >
+      <View
+        style={[
+          styles.arc,
+          isRight ? styles.arcRight : styles.arcLeft,
+          isRight
+            ? { borderTopColor: color, borderRightColor: color }
+            : { borderBottomColor: color, borderLeftColor: color },
+          { transform: [{ rotate: `${-135 + deg}deg` }] },
+        ]}
+      />
+    </View>
+  );
+};
 
 interface EncumbranceRingProps {
   ratio: number;
@@ -12,112 +43,76 @@ interface EncumbranceRingProps {
 
 const EncumbranceRing: React.FC<EncumbranceRingProps> = ({ ratio, color }) => {
   const theme = useTheme();
-  const trackColor = theme.colors.border;
-  const strokeWidth = theme.spacing.xs;
-  const radiusFull = theme.radius.full;
 
   const rightDeg = Math.min(ratio, 0.5) * 360;
   const leftDeg = Math.max(0, ratio - 0.5) * 360;
-
-  if (ratio >= 1) {
-    return (
-      <View
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          width: RING_SIZE,
-          height: RING_SIZE,
-          borderRadius: radiusFull,
-          borderWidth: strokeWidth,
-          borderColor: color,
-          flexShrink: 0,
-        }}
-      />
-    );
-  }
 
   return (
     <View
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{
-        width: RING_SIZE,
-        height: RING_SIZE,
-        position: "relative",
-        flexShrink: 0,
-      }}
+      style={styles.ring}
     >
       <View
-        style={{
-          width: RING_SIZE,
-          height: RING_SIZE,
-          borderRadius: radiusFull,
-          borderWidth: strokeWidth,
-          borderColor: trackColor,
-        }}
+        style={[
+          styles.track,
+          { borderColor: ratio >= 1 ? color : theme.colors.border },
+        ]}
       />
 
-      {ratio > 0 ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            width: RING_HALF,
-            height: RING_SIZE,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              width: RING_SIZE,
-              height: RING_SIZE,
-              borderRadius: radiusFull,
-              borderWidth: strokeWidth,
-              borderColor: "transparent",
-              borderTopColor: color,
-              borderRightColor: color,
-              transform: [{ rotate: `${-135 + rightDeg}deg` }],
-            }}
-          />
-        </View>
+      {ratio > 0 && ratio < 1 ? (
+        <HalfArc side="right" deg={rightDeg} color={color} />
       ) : null}
 
-      {ratio > 0.5 ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: RING_HALF,
-            height: RING_SIZE,
-            overflow: "hidden",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: RING_SIZE,
-              height: RING_SIZE,
-              borderRadius: radiusFull,
-              borderWidth: strokeWidth,
-              borderColor: "transparent",
-              borderBottomColor: color,
-              borderLeftColor: color,
-              transform: [{ rotate: `${-135 + leftDeg}deg` }],
-            }}
-          />
-        </View>
+      {ratio > 0.5 && ratio < 1 ? (
+        <HalfArc side="left" deg={leftDeg} color={color} />
       ) : null}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  ring: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    position: "relative",
+    flexShrink: 0,
+  },
+  track: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    borderRadius: radius.full,
+    borderWidth: spacing.xs,
+  },
+  halfClip: {
+    position: "absolute",
+    top: 0,
+    width: RING_HALF,
+    height: RING_SIZE,
+    overflow: "hidden",
+  },
+  halfClipRight: {
+    right: 0,
+  },
+  halfClipLeft: {
+    left: 0,
+  },
+  arc: {
+    position: "absolute",
+    top: 0,
+    width: RING_SIZE,
+    height: RING_SIZE,
+    borderRadius: radius.full,
+    borderWidth: spacing.xs,
+    borderColor: "transparent",
+  },
+  arcRight: {
+    right: 0,
+  },
+  arcLeft: {
+    left: 0,
+  },
+});
 
 export default EncumbranceRing;

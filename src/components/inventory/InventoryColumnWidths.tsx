@@ -130,32 +130,27 @@ export const InventoryColumnWidthProvider: React.FC<
 
           return (
             <React.Fragment key={key}>
-              <OverlineLabel
-                bold={false}
-                numberOfLines={1}
-                style={styles.measureText}
-                onLayout={(event) =>
-                  handleMeasure(
-                    measurementKey(key, "header-normal", column.label),
-                    event.nativeEvent.layout.width,
-                  )
-                }
-              >
-                {column.label}
-              </OverlineLabel>
-              <OverlineLabel
-                bold
-                numberOfLines={1}
-                style={styles.measureText}
-                onLayout={(event) =>
-                  handleMeasure(
-                    measurementKey(key, "header-bold", column.label),
-                    event.nativeEvent.layout.width,
-                  )
-                }
-              >
-                {column.label}
-              </OverlineLabel>
+              {(
+                [
+                  ["header-normal", false],
+                  ["header-bold", true],
+                ] as const
+              ).map(([part, bold]) => (
+                <OverlineLabel
+                  key={part}
+                  bold={bold}
+                  numberOfLines={1}
+                  style={styles.measureText}
+                  onLayout={(event) =>
+                    handleMeasure(
+                      measurementKey(key, part, column.label),
+                      event.nativeEvent.layout.width,
+                    )
+                  }
+                >
+                  {column.label}
+                </OverlineLabel>
+              ))}
               {candidates[key].map((value) => (
                 <ThemedText
                   key={`${key}-cell-${value}`}

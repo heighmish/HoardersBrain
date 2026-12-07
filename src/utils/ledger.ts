@@ -2,6 +2,12 @@
 // default, so parsing must append the missing zone before `Date` reads it as
 // local time.
 
+import type { Ledger } from "@/db/schema";
+import {
+  formatSignedLedgerCopper,
+  type CurrencySystem,
+} from "@/utils/currency";
+
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
@@ -82,4 +88,46 @@ export const groupLedgerEntriesByDay = <T extends { timestamp: string | null }>(
   }
 
   return [...groups.values()];
+};
+
+export type LedgerRow =
+  | { key: string; type: "day"; title: string }
+  | {
+      key: string;
+      type: "entry";
+      entry: Ledger;
+      deltaLabel: string;
+      isFirstInDay: boolean;
+      isLastInDay: boolean;
+    };
+
+export const buildLedgerRows = (
+  entries: readonly Ledger[],
+  /** Null while currencies load; delta labels stay empty until then. */
+  system: CurrencySystem | null,
+): LedgerRow[] => {
+  const rows: LedgerRow[] = [];
+  for (const group of groupLedgerEntriesByDay(entries)) {
+    rows.push({
+      key: `day-${group.dayKey}`,
+      type: "day",
+      title: group.title,
+    });
+    group.entries.forEach((entry, index) => {
+      rows.push({
+        key: `entry-${entry.ledger_id}`,
+        type: "entry",
+        entry,
+        deltaLabel:
+          system !== null &&
+          entry.value_delta !== null &&
+          entry.value_delta !== 0
+            ? formatSignedLedgerCopper(system, entry.value_delta)
+            : "",
+        isFirstInDay: index === 0,
+        isLastInDay: index === group.entries.length - 1,
+      });
+    });
+  }
+  return rows;
 };
