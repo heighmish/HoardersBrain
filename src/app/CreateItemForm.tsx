@@ -617,7 +617,6 @@ const ItemFormFields = ({
                   setSaveToLibraryTarget(enabled ? libraryTarget : null)
                 }
                 testID="save-to-library-row"
-                switchTestID="save-to-library-toggle"
               />
             </DisclosureCard>
           </View>

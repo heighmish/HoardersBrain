@@ -149,7 +149,7 @@ const TagSettings = () => {
               description="Available across all characters"
               value={isGlobal}
               onValueChange={setIsGlobal}
-              switchTestID="tag-global-toggle"
+              testID="tag-global-toggle"
             />
 
             <CardDivider />
@@ -159,7 +159,7 @@ const TagSettings = () => {
               description="Items with this tag can be consumed"
               value={isUsable}
               onValueChange={setIsUsable}
-              switchTestID="tag-usable-toggle"
+              testID="tag-usable-toggle"
             />
           </DisclosureCard>
 

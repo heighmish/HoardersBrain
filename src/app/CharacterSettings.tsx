@@ -133,7 +133,6 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
           value={weightTracking}
           onValueChange={setWeightTracking}
           testID="character-weight-tracking-toggle"
-          switchTestID="character-weight-tracking-switch"
         />
       </DisclosureCard>
 

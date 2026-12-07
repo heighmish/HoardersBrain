@@ -1,5 +1,7 @@
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
+import { stepIntText } from "@/utils/numbers";
+import type { AccessibilityState } from "react-native";
 import {
   Pressable,
   StyleSheet,
@@ -22,6 +24,74 @@ interface NumericInputProps extends TextInputProps {
   /** Field name used to derive the input and stepper accessibility labels. */
   label?: string;
 }
+
+interface StepButtonProps {
+  accessibilityLabel: string;
+  accessibilityState?: AccessibilityState;
+  testID: string;
+  onPress: (() => void) | undefined;
+  compact: boolean;
+  cornerRadius: number;
+  side: "left" | "right";
+  disabled?: boolean;
+}
+
+/** Shared +/- stepper button; the disabled state stays mounted and absorbs taps. */
+const StepButton = ({
+  accessibilityLabel,
+  accessibilityState,
+  testID,
+  onPress,
+  compact,
+  cornerRadius,
+  side,
+  disabled = false,
+}: StepButtonProps) => {
+  const theme = useTheme();
+  const isLeft = side === "left";
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      testID={testID}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.numberButton,
+        {
+          paddingVertical: compact ? 0 : spacing.xs,
+        },
+        isLeft
+          ? {
+              borderTopLeftRadius: cornerRadius,
+              borderBottomLeftRadius: cornerRadius,
+            }
+          : {
+              borderTopRightRadius: cornerRadius,
+              borderBottomRightRadius: cornerRadius,
+            },
+        disabled
+          ? { opacity: theme.opacity.disabled }
+          : pressed && { opacity: theme.opacity.pressed },
+      ]}
+    >
+      <Text
+        style={[
+          styles.numberButtonText,
+          compact ? theme.type.subhead : theme.type.headline,
+          {
+            color: disabled ? theme.colors.textMuted : theme.colors.accent,
+            fontWeight: "600",
+          },
+        ]}
+      >
+        {isLeft ? "-" : "+"}
+      </Text>
+    </Pressable>
+  );
+};
 
 const NumericInput: React.FC<NumericInputProps> = ({
   buttonIncrement,
@@ -58,42 +128,18 @@ const NumericInput: React.FC<NumericInputProps> = ({
         },
       ]}
     >
-      <Pressable
-        accessibilityRole="button"
+      <StepButton
         accessibilityLabel={resolvedDecrementLabel}
         accessibilityState={{ disabled: decrementDisabled }}
         testID={decrementTestID}
-        hitSlop={4}
         // Keep the Pressable mounted and absorbing taps when at 0 so repeated
         // decrements never fall through to an underlying row.
         onPress={decrementDisabled ? undefined : buttonDecrement}
-        style={({ pressed }) => [
-          styles.numberButton,
-          {
-            paddingVertical: compact ? 0 : spacing.xs,
-            borderTopLeftRadius: cornerRadius,
-            borderBottomLeftRadius: cornerRadius,
-          },
-          decrementDisabled
-            ? { opacity: theme.opacity.disabled }
-            : pressed && { opacity: theme.opacity.pressed },
-        ]}
-      >
-        <Text
-          style={[
-            styles.numberButtonText,
-            compact ? theme.type.subhead : theme.type.headline,
-            {
-              color: decrementDisabled
-                ? theme.colors.textMuted
-                : theme.colors.accent,
-              fontWeight: "600",
-            },
-          ]}
-        >
-          -
-        </Text>
-      </Pressable>
+        compact={compact}
+        cornerRadius={cornerRadius}
+        side="left"
+        disabled={decrementDisabled}
+      />
       <TextInput
         accessibilityLabel={props.accessibilityLabel ?? label}
         style={[
@@ -115,33 +161,48 @@ const NumericInput: React.FC<NumericInputProps> = ({
         placeholderTextColor={theme.colors.textMuted}
         {...props}
       />
-      <Pressable
-        accessibilityRole="button"
+      <StepButton
         accessibilityLabel={resolvedIncrementLabel}
         testID={incrementTestID}
-        hitSlop={4}
         onPress={buttonIncrement}
-        style={({ pressed }) => [
-          styles.numberButton,
-          {
-            paddingVertical: compact ? 0 : spacing.xs,
-            borderTopRightRadius: cornerRadius,
-            borderBottomRightRadius: cornerRadius,
-          },
-          pressed && { opacity: theme.opacity.pressed },
-        ]}
-      >
-        <Text
-          style={[
-            styles.numberButtonText,
-            compact ? theme.type.subhead : theme.type.headline,
-            { color: theme.colors.accent, fontWeight: "600" },
-          ]}
-        >
-          +
-        </Text>
-      </Pressable>
+        compact={compact}
+        cornerRadius={cornerRadius}
+        side="right"
+      />
     </View>
+  );
+};
+
+interface BoundedIntStepperProps {
+  label: string;
+  value: string;
+  max: number;
+  onChange: (text: string) => void;
+  testID?: string;
+}
+
+/** Integer stepper clamped to [1, max] for stack and quantity fields. */
+export const BoundedIntStepper = ({
+  label,
+  value,
+  max,
+  onChange,
+  testID,
+}: BoundedIntStepperProps) => {
+  const parsed = Number.parseInt(value, 10);
+  const atMin = Number.isFinite(parsed) && parsed <= 1;
+
+  return (
+    <NumericInput
+      keyboardType="number-pad"
+      label={label}
+      value={value}
+      testID={testID}
+      onChangeText={onChange}
+      decrementDisabled={atMin}
+      buttonDecrement={() => onChange(stepIntText(value, -1, { min: 1, max }))}
+      buttonIncrement={() => onChange(stepIntText(value, 1, { min: 1, max }))}
+    />
   );
 };
 

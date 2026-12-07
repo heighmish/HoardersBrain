@@ -211,7 +211,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
                   carrying: value,
                 }))
               }
-              switchTestID="carrying-toggle"
+              testID="carrying-toggle"
             />
 
             <CardDivider />
@@ -226,7 +226,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
                   is_fixed_weight: value,
                 }))
               }
-              switchTestID="fixed-weight-toggle"
+              testID="fixed-weight-toggle"
             />
           </DisclosureCard>
         </View>

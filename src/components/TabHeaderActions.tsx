@@ -1,6 +1,7 @@
 import { AntDesign } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet } from "react-native";
+import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
@@ -66,22 +67,20 @@ export const HeaderIconButton: React.FC<HeaderIconButtonProps> = ({
   const theme = useTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <IconButton
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected !== undefined ? { selected } : undefined}
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [
+      selected={selected}
+      style={[
         styles.iconButton,
-        {
-          backgroundColor: selected ? theme.colors.background : undefined,
-          opacity: pressed ? theme.opacity.pressed : 1,
-        },
+        selected === true
+          ? { backgroundColor: theme.colors.background }
+          : undefined,
       ]}
     >
       {children}
-    </Pressable>
+    </IconButton>
   );
 };
 
@@ -119,9 +118,5 @@ const styles = StyleSheet.create({
   iconButton: {
     padding: spacing.sm,
     borderRadius: radius.sm,
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

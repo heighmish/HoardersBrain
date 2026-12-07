@@ -1,10 +1,11 @@
 import SheetContainer from "@/components/Basic/SheetContainer";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
-import CurrencyModePicker from "@/components/currency/CurrencyModePicker";
 import CurrencyTransactionPanel from "@/components/currency/CurrencyTransactionPanel";
 import EditPurseGrid from "@/components/currency/EditPurseGrid";
 import WealthSummaryCard from "@/components/currency/WealthSummaryCard";
 import {
+  MODE_OPTIONS,
   type TransactionDirection,
   TRANSACTION_COPY,
 } from "@/constants/currencySheet";
@@ -32,6 +33,12 @@ import { parseNonNegative, parseNonNegativeInt } from "@/utils/numbers";
 import { router } from "expo-router";
 import React from "react";
 import { Keyboard } from "react-native";
+
+const MODE_CHIP_OPTIONS = MODE_OPTIONS.map((option) => ({
+  value: option.id,
+  label: option.label,
+  testID: option.testID,
+}));
 
 const UpdateCurrencySheet = () => {
   const character = useSelectedCharacter();
@@ -133,13 +140,15 @@ const CurrencyForm: React.FC<CurrencyFormProps> = ({
         system={system}
       />
 
-      <CurrencyModePicker
-        mode={mode}
-        onSelect={(next) => {
+      <ChipRadioGroup
+        options={MODE_CHIP_OPTIONS}
+        value={mode}
+        onChange={(next) => {
           Keyboard.dismiss();
           clearError();
           dispatch({ type: "SET_MODE", value: next });
         }}
+        accessibilityLabel="Currency mode"
       />
 
       {mode === "edit" ? (

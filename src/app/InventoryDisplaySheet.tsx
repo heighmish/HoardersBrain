@@ -40,7 +40,7 @@ const InventoryDisplaySheet = () => {
       description={subtitle}
       value={prefs[key]}
       onValueChange={(value) => setPref(key, value)}
-      switchTestID={`display-toggle-${key}`}
+      testID={`display-toggle-${key}`}
     />
   );
 

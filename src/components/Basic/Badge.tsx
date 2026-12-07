@@ -6,9 +6,57 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
+  Text,
   View,
   ViewStyle,
 } from "react-native";
+
+interface BadgeProps {
+  label: string;
+  color?: string;
+  textColor?: string;
+  size?: "subhead" | "caption";
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}
+
+/**
+ * Non-interactive pill sharing `BadgeChip` geometry. `size="caption"` keeps
+ * caption typography (unweighted); the default subhead size is semibold.
+ */
+export const Badge = ({
+  label,
+  color,
+  textColor,
+  size = "subhead",
+  style,
+  testID,
+}: BadgeProps) => {
+  const theme = useTheme();
+  const fillColor = color ?? theme.colors.accent;
+
+  return (
+    <View
+      testID={testID}
+      style={[
+        styles.badge,
+        { backgroundColor: fillColor, borderColor: fillColor },
+        style,
+      ]}
+    >
+      <Text
+        style={[
+          size === "caption"
+            ? theme.type.caption
+            : [theme.type.subhead, styles.label],
+          { color: textColor ?? theme.colors.accentText },
+        ]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+};
 
 interface BadgeChipProps {
   label: string;
@@ -109,6 +157,56 @@ export const ChipGroup: React.FC<ChipGroupProps> = ({
     {children}
   </View>
 );
+
+interface ChipRadioGroupOption<T extends string | number> {
+  value: T;
+  label: string;
+  color?: string;
+  textColor?: string;
+  testID?: string;
+}
+
+interface ChipRadioGroupProps<T extends string | number> {
+  options: readonly ChipRadioGroupOption<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  accessibilityLabel?: string;
+  testIdPrefix?: string;
+}
+
+/** Single-select chip row with radio-group semantics. */
+export function ChipRadioGroup<T extends string | number>({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+  testIdPrefix,
+}: ChipRadioGroupProps<T>) {
+  return (
+    <ChipGroup
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+    >
+      {options.map((option) => (
+        <BadgeChip
+          key={String(option.value)}
+          accessibilityRole="radio"
+          label={option.label}
+          selected={option.value === value}
+          color={option.color}
+          textColor={option.textColor}
+          testID={
+            option.testID ??
+            (testIdPrefix !== undefined
+              ? `${testIdPrefix}-${option.value}`
+              : undefined)
+          }
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </ChipGroup>
+  );
+}
 
 const styles = StyleSheet.create({
   badge: {

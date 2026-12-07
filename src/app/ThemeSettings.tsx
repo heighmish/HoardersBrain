@@ -1,11 +1,7 @@
-import AppHeader from "@/components/Basic/AppHeader";
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
-import {
-  CardDivider,
-  DisclosureCard,
-  SectionLabel,
-} from "@/components/Basic/DisclosureSection";
+import { ChipRadioGroup } from "@/components/Basic/Badge";
+import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ThemedText from "@/components/Basic/ThemedText";
 import {
   PaletteSemantics,
@@ -15,7 +11,7 @@ import {
 } from "@/constants/theme";
 import { themePresets } from "@/constants/themePresets";
 import { useTheme } from "@/stores/ThemeContext";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 const THEME_MODE_OPTIONS: readonly { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
@@ -54,68 +50,42 @@ const ThemeSettings = () => {
   const { presetId, presetName, mode, selectPreset, setMode } = theme;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <AppHeader title="Theme" />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
+    <Page title="Theme">
+      <PageScroll>
         <ThemedText variant="subhead" testID="theme-state-line">
           {presetName} · {modeLabel(mode)}
         </ThemedText>
 
-        <View style={styles.section}>
-          <SectionLabel label="Mode" />
-          <ChipGroup
-            accessibilityRole="radiogroup"
+        <Section label="Mode" gap="sm">
+          <ChipRadioGroup
+            options={THEME_MODE_OPTIONS}
+            value={mode}
+            onChange={setMode}
             accessibilityLabel="Theme mode"
-          >
-            {THEME_MODE_OPTIONS.map(({ value, label }) => (
-              <BadgeChip
-                key={value}
-                label={label}
-                accessibilityRole="radio"
-                onPress={() => setMode(value)}
-                selected={mode === value}
-                testID={`theme-mode-${value}`}
+            testIdPrefix="theme-mode"
+          />
+        </Section>
+
+        <Section label="Presets" gap="sm">
+          <DisclosureCard divided>
+            {themePresets.map((preset) => (
+              <ListRow
+                key={preset.id}
+                title={preset.name}
+                selected={presetId === preset.id}
+                onPress={() => selectPreset(preset.id)}
+                testID={`theme-preset-${preset.id}`}
+                trailing={<SwatchStrip palette={preset[theme.resolvedMode]} />}
               />
             ))}
-          </ChipGroup>
-        </View>
-
-        <View style={styles.section}>
-          <SectionLabel label="Presets" />
-          <DisclosureCard>
-            {themePresets.map((preset, index) => (
-              <View key={preset.id}>
-                {index > 0 ? <CardDivider /> : null}
-                <ListRow
-                  title={preset.name}
-                  selected={presetId === preset.id}
-                  onPress={() => selectPreset(preset.id)}
-                  testID={`theme-preset-${preset.id}`}
-                  trailing={
-                    <SwatchStrip palette={preset[theme.resolvedMode]} />
-                  }
-                />
-              </View>
-            ))}
           </DisclosureCard>
-        </View>
-      </ScrollView>
-    </View>
+        </Section>
+      </PageScroll>
+    </Page>
   );
 };
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  section: {
-    gap: spacing.sm,
-  },
   swatchRow: {
     flexDirection: "row",
     gap: spacing.xs,

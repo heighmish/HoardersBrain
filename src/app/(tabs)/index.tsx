@@ -130,7 +130,9 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
             paddingBottom: dockHeight + theme.spacing.md,
           }}
           keyExtractor={(row) => row.key}
-          ListEmptyComponent={isFiltering ? <EmptyState /> : undefined}
+          ListEmptyComponent={
+            isFiltering ? <EmptyState message="No matching items" /> : undefined
+          }
           ListFooterComponent={isFiltering ? undefined : <AddContainerButton />}
         />
         <InventorySearchDock
