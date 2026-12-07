@@ -1,7 +1,6 @@
 import Button from "@/components/Basic/Button";
 import Input, { type InputRef } from "@/components/Basic/Input";
 import ThemedText from "@/components/Basic/ThemedText";
-import { buildEditCoinRows } from "@/constants/currencySheet";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -10,14 +9,49 @@ import {
   type CurrencySystem,
   formatPurseSummary,
   formatSignedBase,
+  parseEditPurseDraft,
   purseToBase,
 } from "@/utils/currency";
 import React, { useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+interface EditCoin {
+  unit: CoinDenomination;
+  label: string;
+}
+
+interface EditCoinRows {
+  /** Coins per full row; a shorter last row is padded with spacers. */
+  columns: number;
+  rows: readonly (readonly EditCoin[])[];
+}
+
+// Coin count → columns: 1–3 fit one row, 4 is the 2×2 5e grid, and wider
+// sets cap at three so boxes keep a usable input width.
+const columnsForCount = (count: number): number => {
+  if (count <= 3) {
+    return Math.max(1, count);
+  }
+  return count === 4 ? 2 : 3;
+};
+
+/** Definition rows in display order, laid out by coin count. */
+const buildEditCoinRows = (system: CurrencySystem): EditCoinRows => {
+  const columns = columnsForCount(system.definitions.length);
+  const rows: EditCoin[][] = [];
+  for (let index = 0; index < system.definitions.length; index += columns) {
+    rows.push(
+      system.definitions.slice(index, index + columns).map((definition) => ({
+        unit: definition.abbreviation,
+        label: definition.name,
+      })),
+    );
+  }
+  return { columns, rows };
+};
+
 interface EditPurseGridProps {
   purse: CoinPurse;
-  editedPurse: CoinPurse;
   system: CurrencySystem;
   draft: Record<CoinDenomination, string>;
   note: string;
@@ -29,7 +63,6 @@ interface EditPurseGridProps {
 
 const EditPurseGrid: React.FC<EditPurseGridProps> = ({
   purse,
-  editedPurse,
   system,
   draft,
   note,
@@ -44,9 +77,11 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
   >({});
 
   const { columns, rows: coinRows } = buildEditCoinRows(system);
-  const editChanged = system.definitions.some(
-    ({ abbreviation }) =>
-      (editedPurse[abbreviation] ?? 0) !== (purse[abbreviation] ?? 0),
+  const editedPurse = parseEditPurseDraft(system, draft);
+  const isChanged = (currency: CoinDenomination) =>
+    (editedPurse[currency] ?? 0) !== (purse[currency] ?? 0);
+  const editChanged = system.definitions.some(({ abbreviation }) =>
+    isChanged(abbreviation),
   );
   const editBaseDelta =
     purseToBase(system, editedPurse) - purseToBase(system, purse);
@@ -56,46 +91,42 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
       <View style={styles.rows}>
         {coinRows.map((row, rowIndex) => (
           <View key={row.map((coin) => coin.unit).join("-")} style={styles.row}>
-            {row.map((coin) => {
-              const isChanged =
-                (editedPurse[coin.unit] ?? 0) !== (purse[coin.unit] ?? 0);
-              return (
-                <Pressable
-                  key={coin.unit}
-                  accessible={false}
-                  onPress={() => editInputRefs.current[coin.unit]?.focus()}
-                  style={({ pressed }) => [
-                    styles.coinBox,
-                    {
-                      backgroundColor: theme.colors.background,
-                      // borderControl keeps an unchanged field edge above the
-                      // 3:1 non-text contrast floor (WCAG 1.4.11).
-                      borderColor: isChanged
-                        ? theme.colors.accent
-                        : theme.colors.borderControl,
-                      opacity: pressed ? theme.opacity.pressed : 1,
-                    },
-                  ]}
-                >
-                  <Input
-                    ref={(node) => {
-                      editInputRefs.current[coin.unit] = node;
-                    }}
-                    variant="bare"
-                    keyboardType="number-pad"
-                    value={draft[coin.unit]}
-                    onChangeText={(value) => onChangeCoin(coin.unit, value)}
-                    placeholder="0"
-                    accessibilityLabel={coin.label}
-                    testID={`currency-edit-${coin.unit}-input`}
-                    style={styles.coinInput}
-                  />
-                  <ThemedText variant="subhead" style={styles.coinUnit}>
-                    {coin.unit}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
+            {row.map((coin) => (
+              <Pressable
+                key={coin.unit}
+                accessible={false}
+                onPress={() => editInputRefs.current[coin.unit]?.focus()}
+                style={({ pressed }) => [
+                  styles.coinBox,
+                  {
+                    backgroundColor: theme.colors.background,
+                    // borderControl keeps an unchanged field edge above the
+                    // 3:1 non-text contrast floor (WCAG 1.4.11).
+                    borderColor: isChanged(coin.unit)
+                      ? theme.colors.accent
+                      : theme.colors.borderControl,
+                    opacity: pressed ? theme.opacity.pressed : 1,
+                  },
+                ]}
+              >
+                <Input
+                  ref={(node) => {
+                    editInputRefs.current[coin.unit] = node;
+                  }}
+                  variant="bare"
+                  keyboardType="number-pad"
+                  value={draft[coin.unit]}
+                  onChangeText={(value) => onChangeCoin(coin.unit, value)}
+                  placeholder="0"
+                  accessibilityLabel={coin.label}
+                  testID={`currency-edit-${coin.unit}-input`}
+                  style={styles.coinInput}
+                />
+                <ThemedText variant="subhead" style={styles.coinUnit}>
+                  {coin.unit}
+                </ThemedText>
+              </Pressable>
+            ))}
             {Array.from({ length: columns - row.length }, (_, index) => (
               <View
                 key={`spacer-${rowIndex}-${index}`}

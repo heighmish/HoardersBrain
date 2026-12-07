@@ -1,40 +1,18 @@
-import AppHeader from "@/components/Basic/AppHeader";
+import { Badge } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import {
-  CardDivider,
-  DisclosureCard,
-  SectionLabel,
-} from "@/components/Basic/DisclosureSection";
+import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ThemedText from "@/components/Basic/ThemedText";
-import { layout, radius, spacing } from "@/constants/theme";
 import type { CurrencyDefinition } from "@/db/schema";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
-import { describeCoinRate, MAX_CURRENCIES } from "@/utils/currencyDefinitions";
+import {
+  CURRENCY_LOAD_ERROR,
+  describeCoinRate,
+  MAX_CURRENCIES,
+} from "@/utils/currencyDefinitions";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
-
-const PrimaryBadge = () => {
-  const theme = useTheme();
-
-  return (
-    <View
-      style={[
-        styles.badge,
-        {
-          backgroundColor: theme.colors.accent,
-          borderColor: theme.colors.accent,
-        },
-      ]}
-    >
-      <ThemedText variant="caption" style={{ color: theme.colors.accentText }}>
-        Primary
-      </ThemedText>
-    </View>
-  );
-};
 
 const coinSubtitle = (
   definitions: readonly CurrencyDefinition[],
@@ -55,20 +33,16 @@ const coinSubtitle = (
 };
 
 const CurrencySettings = () => {
-  const theme = useTheme();
   const character = useSelectedCharacter();
   const currencies = useCharacterCurrencies(character.id);
 
   if (currencies.error !== undefined) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-        <AppHeader title="Currencies" />
-        <View style={styles.content}>
-          <ThemedText variant="body">
-            Failed to load currency information
-          </ThemedText>
-        </View>
-      </View>
+      <Page title="Currencies">
+        <PageScroll gap="lg">
+          <ThemedText variant="body">{CURRENCY_LOAD_ERROR}</ThemedText>
+        </PageScroll>
+      </Page>
     );
   }
 
@@ -80,16 +54,10 @@ const CurrencySettings = () => {
   const primary = definitions.find((definition) => definition.is_primary);
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Currencies" />
-      <ScrollView
-        key={character.id}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.section}>
-          <DisclosureCard>
+    <Page title="Currencies">
+      <PageScroll key={character.id} gap="lg">
+        <Section gap="sm">
+          <DisclosureCard divided>
             <ListRow
               title="Primary coin"
               subtitle={
@@ -107,49 +75,49 @@ const CurrencySettings = () => {
               testID="currency-primary-row"
             />
           </DisclosureCard>
-        </View>
+        </Section>
 
-        <View style={styles.section}>
-          <SectionLabel
-            label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}
-          />
-          <DisclosureCard>
+        <Section
+          label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}
+          gap="sm"
+        >
+          <DisclosureCard divided>
             {definitions.map((definition, index) => {
               const subtitle = coinSubtitle(definitions, definition, index);
               return (
-                <View key={definition.currency_id}>
-                  {index > 0 ? <CardDivider /> : null}
-                  <ListRow
-                    title={definition.name}
-                    titleAccessory={
-                      <ThemedText variant="caption">
-                        {definition.abbreviation}
-                      </ThemedText>
-                    }
-                    subtitle={subtitle}
-                    trailing={
-                      definition.is_primary ? <PrimaryBadge /> : undefined
-                    }
-                    showChevron
-                    accessibilityLabel={[
-                      definition.name,
-                      definition.abbreviation,
-                      definition.is_primary ? "primary" : null,
-                      subtitle,
-                    ]
-                      .filter((part) => part != null)
-                      .join(", ")}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/CurrencyForm",
-                        params: {
-                          currencyId: String(definition.currency_id),
-                        },
-                      })
-                    }
-                    testID={`currency-row-${definition.abbreviation}`}
-                  />
-                </View>
+                <ListRow
+                  key={definition.currency_id}
+                  title={definition.name}
+                  titleAccessory={
+                    <ThemedText variant="caption">
+                      {definition.abbreviation}
+                    </ThemedText>
+                  }
+                  subtitle={subtitle}
+                  trailing={
+                    definition.is_primary ? (
+                      <Badge label="Primary" size="caption" />
+                    ) : undefined
+                  }
+                  showChevron
+                  accessibilityLabel={[
+                    definition.name,
+                    definition.abbreviation,
+                    definition.is_primary ? "primary" : null,
+                    subtitle,
+                  ]
+                    .filter((part) => part != null)
+                    .join(", ")}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/CurrencyForm",
+                      params: {
+                        currencyId: String(definition.currency_id),
+                      },
+                    })
+                  }
+                  testID={`currency-row-${definition.abbreviation}`}
+                />
               );
             })}
           </DisclosureCard>
@@ -160,29 +128,10 @@ const CurrencySettings = () => {
             testID="currency-add-button"
             fullWidth
           />
-        </View>
-      </ScrollView>
-    </View>
+        </Section>
+      </PageScroll>
+    </Page>
   );
 };
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  badge: {
-    borderRadius: radius.full,
-    borderWidth: layout.hairline,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-});
 
 export default CurrencySettings;

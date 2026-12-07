@@ -4,10 +4,13 @@
  * a transaction; nothing here touches the database.
  */
 
-import { gcd } from "@/utils/numbers";
+import { formatDecimal, gcd } from "@/utils/numbers";
 
 export const MAX_CURRENCIES = 6;
 export const MAX_ABBREVIATION_LENGTH = 3;
+
+/** Copy shown when the character's currency definitions fail to load. */
+export const CURRENCY_LOAD_ERROR = "Failed to load currency information";
 
 /** Largest allowed ratio between the biggest and smallest active coin. */
 const MAX_UNIT_RATIO = 1_000_000;
@@ -83,6 +86,94 @@ const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
 
 const normalizeAbbreviation = (abbreviation: string): string =>
   abbreviation.trim().toLowerCase();
+
+/** Form copy for a write-plan validation error. */
+export const currencyValidationMessage = (
+  error: CurrencyValidationError,
+): string => {
+  switch (error.code) {
+    case "name_required":
+      return "Name is required";
+    case "abbreviation_invalid":
+      return "Use 1–3 characters";
+    case "abbreviation_taken":
+      return "Abbreviation already used";
+    case "count_invalid":
+      return "Enter a whole number";
+    case "reference_missing":
+      return "Pick a coin";
+    case "too_many":
+      return "Up to 6 currencies";
+    case "duplicate_value":
+      return "Another coin has this value";
+    case "not_whole_multiple":
+      return `Every coin must be a whole number of ${error.smallestAbbreviation}`;
+    case "ratio_too_large":
+      return "Value out of range";
+    default:
+      return "Failed to save currency.";
+  }
+};
+
+/** Confirmation copy for a planned deletion, one line per consequence. */
+export const currencyDeletionMessage = (
+  definition: DefinitionRow,
+  plan: CurrencyDeletionPlan,
+  definitions: readonly DefinitionRow[],
+  balance: number,
+  affectedItems: number,
+): string => {
+  const lines: string[] = [];
+  const converted = [...plan.convertedPurse].flatMap(([currencyId, amount]) => {
+    const coin = definitions.find(
+      (candidate) => candidate.currency_id === currencyId,
+    );
+    return coin === undefined ? [] : [`+${amount} ${coin.abbreviation}`];
+  });
+
+  if (balance > 0 && converted.length > 0) {
+    lines.push(
+      `${balance} ${definition.abbreviation} converts to ${converted.join(", ")}.`,
+    );
+  }
+  if (plan.lostCoins > 0) {
+    lines.push(
+      `${Math.floor(plan.lostCoins)} ${definition.abbreviation} can't be converted and will be lost.`,
+    );
+  }
+  if (affectedItems > 0) {
+    const primary = definitions.find((candidate) => candidate.is_primary);
+    if (primary !== undefined) {
+      lines.push(
+        `${affectedItems} item price${affectedItems === 1 ? "" : "s"} change to ${primary.abbreviation}.`,
+      );
+    }
+  }
+
+  return lines.join("\n");
+};
+
+interface PricedItemLike {
+  value: number | null;
+  value_currency: string | null;
+}
+
+/** How many item stacks are priced in `abbreviation` (case-insensitive). */
+export const countItemsPricedIn = (
+  items: readonly PricedItemLike[],
+  abbreviation: string | null,
+): number => {
+  if (abbreviation === null) {
+    return 0;
+  }
+  const key = abbreviation.toLowerCase();
+  return items.filter(
+    (item) =>
+      item.value !== null &&
+      item.value_currency !== null &&
+      item.value_currency.toLowerCase() === key,
+  ).length;
+};
 
 export const planCurrencyWrite = (
   definitions: readonly DefinitionRow[],
@@ -216,6 +307,30 @@ export const planCurrencyWrite = (
     ok: true,
     plan: { factor, unitValues, targetUnitValue, name, abbreviation },
   };
+};
+
+/**
+ * The planned coin's rate against the primary coin, e.g. "1 ep = 5 sp", or
+ * null when it has no exact two-decimal relationship.
+ */
+export const describePrimaryRate = (
+  plan: CurrencyWritePlan,
+  primary: DefinitionRow,
+): string | null => {
+  const plannedPrimary =
+    plan.factor > 1
+      ? (plan.unitValues.get(primary.currency_id) ??
+        primary.unit_value * plan.factor)
+      : primary.unit_value;
+  const ratio = plan.targetUnitValue / plannedPrimary;
+  if (
+    plannedPrimary > 0 &&
+    Number.isFinite(ratio) &&
+    Math.abs(ratio * 100 - Math.round(ratio * 100)) < 1e-9
+  ) {
+    return `1 ${plan.abbreviation} = ${formatDecimal(ratio)} ${primary.abbreviation}`;
+  }
+  return null;
 };
 
 /** Relative rate for a coin, used to prefill its edit form. */

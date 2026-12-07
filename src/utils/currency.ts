@@ -1,7 +1,10 @@
 import {
   formatDecimal,
   gcd,
+  NonNegativeInt,
   NonNegativeNumber,
+  parseNonNegative,
+  parseNonNegativeInt,
   toNonNegative,
 } from "@/utils/numbers";
 
@@ -332,6 +335,73 @@ export const creditPurse = (
     remaining -= count * d.unitBase;
   }
   return next;
+};
+
+/** Outcome of previewing a spend or receive against the current purse. */
+export type PursePreview =
+  | { status: "empty" }
+  | { status: "changed"; nextPurse: CoinPurse }
+  | {
+      status: "insufficient";
+      /** Total in the primary coin when exchangeable, else the held coin count. */
+      available: number;
+      denomination: CoinDenomination;
+      exchangeable: boolean;
+    };
+
+export interface PursePreviewResult {
+  /** Amount in base units; 0 when blank, invalid, or non-exchangeable. */
+  base: number;
+  preview: PursePreview;
+}
+
+/**
+ * Shared spend/receive preview: parses the amount, converts it, and either
+ * credits the purse or reports the deduction (including insufficient funds).
+ */
+export const previewPurseChange = (
+  system: CurrencySystem,
+  purse: CoinPurse,
+  direction: "debit" | "credit",
+  amountText: string,
+  currency: CoinDenomination,
+): PursePreviewResult => {
+  const amount = parseNonNegative(amountText);
+  const base = amountToBase(system, amount, currency);
+  if (base <= 0) {
+    return { base, preview: { status: "empty" } };
+  }
+
+  if (direction === "credit") {
+    return {
+      base,
+      preview: {
+        status: "changed",
+        nextPurse: creditPurse(system, purse, amount, currency),
+      },
+    };
+  }
+
+  const deduction = deductFromPurse(system, purse, amount, currency);
+  return {
+    base,
+    preview:
+      deduction.status === "insufficient"
+        ? { ...deduction }
+        : { status: "changed", nextPurse: deduction.nextPurse },
+  };
+};
+
+/** Parses an edit grid's text draft into non-negative whole coin counts. */
+export const parseEditPurseDraft = (
+  system: CurrencySystem,
+  draft: Record<CoinDenomination, string>,
+): Readonly<Record<CoinDenomination, NonNegativeInt>> => {
+  const purse: Record<CoinDenomination, NonNegativeInt> = {};
+  for (const { abbreviation } of system.definitions) {
+    purse[abbreviation] = parseNonNegativeInt(draft[abbreviation] ?? "");
+  }
+  return purse;
 };
 
 export const formatCoinAmount = (

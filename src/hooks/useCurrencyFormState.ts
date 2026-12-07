@@ -5,7 +5,7 @@ import {
 } from "@/utils/currencyDefinitions";
 import { type Dispatch, useReducer } from "react";
 
-export interface CurrencyFormState {
+interface CurrencyFormState {
   name: string;
   abbreviation: string;
   countText: string;
@@ -20,12 +20,12 @@ export type CurrencyFormAction =
   | { type: "TOGGLE_DIRECTION" }
   | { type: "SET_REFERENCE"; value: number };
 
-export interface CurrencyFormInitial {
+interface CurrencyFormInitial {
   definitions: readonly CurrencyDefinition[];
   editing: CurrencyDefinition | null;
 }
 
-export const createCurrencyFormState = ({
+const createCurrencyFormState = ({
   definitions,
   editing,
 }: CurrencyFormInitial): CurrencyFormState => {
@@ -57,20 +57,26 @@ const currencyFormReducer = (
 ): CurrencyFormState => {
   switch (action.type) {
     case "SET_NAME":
-      return { ...state, name: action.value };
+      return state.name === action.value
+        ? state
+        : { ...state, name: action.value };
     case "SET_ABBREVIATION":
-      return { ...state, abbreviation: action.value };
+      return state.abbreviation === action.value
+        ? state
+        : { ...state, abbreviation: action.value };
     case "SET_COUNT":
-      return { ...state, countText: action.value };
+      return state.countText === action.value
+        ? state
+        : { ...state, countText: action.value };
     case "TOGGLE_DIRECTION":
       return {
         ...state,
         direction: state.direction === "each" ? "per" : "each",
       };
     case "SET_REFERENCE":
-      return { ...state, referenceCurrencyId: action.value };
-    default:
-      return state;
+      return state.referenceCurrencyId === action.value
+        ? state
+        : { ...state, referenceCurrencyId: action.value };
   }
 };
 

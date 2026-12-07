@@ -9,14 +9,12 @@ import {
 } from "@/constants/currencySheet";
 import { spacing } from "@/constants/theme";
 import {
-  amountToBase,
   type CoinDenomination,
   type CoinPurse,
   type CurrencySystem,
-  deductFromPurse,
   formatBaseInDenomination,
+  previewPurseChange,
 } from "@/utils/currency";
-import { parseNonNegative } from "@/utils/numbers";
 import React from "react";
 import { View } from "react-native";
 
@@ -40,13 +38,14 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
   onSubmit,
 }) => {
   const copy = TRANSACTION_COPY[direction];
-  const parsedAmount = parseNonNegative(draft.amountText);
-  const base = amountToBase(system, parsedAmount, draft.currency);
-  const insufficient =
-    direction === "spend" &&
-    base > 0 &&
-    deductFromPurse(system, purse, parsedAmount, draft.currency).status ===
-      "insufficient";
+  const { base, preview } = previewPurseChange(
+    system,
+    purse,
+    direction === "spend" ? "debit" : "credit",
+    draft.amountText,
+    draft.currency,
+  );
+  const insufficient = preview.status === "insufficient";
 
   const onChangeCurrency = (currency: CoinDenomination) =>
     onChangeDraft({ currency });
@@ -60,8 +59,7 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
         onChangeCurrency={onChangeCurrency}
         system={system}
         testIdPrefix={`currency-${direction}`}
-        layout="stacked"
-        fullWidthUnits
+        variant="sheet"
         inputVariant="inset"
       />
       <PursePreview

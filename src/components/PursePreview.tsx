@@ -2,15 +2,13 @@ import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
 import ThemedText from "@/components/Basic/ThemedText";
 import { useTheme } from "@/stores/ThemeContext";
 import {
-  amountToBase,
   CoinDenomination,
   CoinPurse,
-  creditPurse,
   CurrencySystem,
-  deductFromPurse,
   formatPurseSummary,
+  previewPurseChange,
 } from "@/utils/currency";
-import { formatDecimal, parseNonNegative } from "@/utils/numbers";
+import { formatDecimal } from "@/utils/numbers";
 import React from "react";
 import { View } from "react-native";
 
@@ -37,10 +35,15 @@ const PursePreview: React.FC<PursePreviewProps> = ({
 }) => {
   const theme = useTheme();
 
-  const parsedAmount = parseNonNegative(amountText);
-  const base = amountToBase(system, parsedAmount, currency);
+  const { preview } = previewPurseChange(
+    system,
+    purse,
+    direction === "spend" ? "debit" : "credit",
+    amountText,
+    currency,
+  );
 
-  if (base <= 0) {
+  if (preview.status === "empty") {
     return null;
   }
 
@@ -50,19 +53,13 @@ const PursePreview: React.FC<PursePreviewProps> = ({
     </ThemedText>
   );
 
-  if (direction === "receive") {
-    return renderSummary(creditPurse(system, purse, parsedAmount, currency));
-  }
-
-  const deduction = deductFromPurse(system, purse, parsedAmount, currency);
-
-  if (deduction.status !== "insufficient") {
-    return renderSummary(deduction.nextPurse);
+  if (preview.status === "changed") {
+    return renderSummary(preview.nextPurse);
   }
 
   const skipPurse = onSkipPurse;
   const useAvailable = onUseAvailable;
-  const showUseAvailable = useAvailable !== undefined && deduction.available > 0;
+  const showUseAvailable = useAvailable !== undefined && preview.available > 0;
 
   return (
     <View style={{ gap: theme.spacing.xs }}>
@@ -72,12 +69,11 @@ const PursePreview: React.FC<PursePreviewProps> = ({
         accessibilityLiveRegion="polite"
         style={{ color: theme.colors.warning }}
       >
-        Exceeds purse ({
-          deduction.exchangeable
-            ? deduction.available.toFixed(2)
-            : String(deduction.available)
-        }{" "}
-        {deduction.denomination} available)
+        Exceeds purse (
+        {preview.exchangeable
+          ? preview.available.toFixed(2)
+          : String(preview.available)}{" "}
+        {preview.denomination} available)
         {skipPurse !== undefined ? " — purse will not be changed" : ""}
       </ThemedText>
       {skipPurse !== undefined || showUseAvailable ? (
@@ -95,8 +91,8 @@ const PursePreview: React.FC<PursePreviewProps> = ({
               label="Use available"
               onPress={() =>
                 useAvailable(
-                  formatDecimal(deduction.available),
-                  deduction.denomination,
+                  formatDecimal(preview.available),
+                  preview.denomination,
                 )
               }
               filled={false}

@@ -48,6 +48,7 @@ import {
   CoinPurse,
   CurrencySystem,
 } from "@/utils/currency";
+import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
 import {
   findItemTemplateByName,
   getTemplateMatchStatus,
@@ -225,8 +226,8 @@ const ItemFormBody = (props: ItemFormBodyProps) => {
     return (
       <QueryScreenState
         status="error"
-        errorMessage="Failed to load currency information"
-        missingMessage="Failed to load currency information"
+        errorMessage={CURRENCY_LOAD_ERROR}
+        missingMessage={CURRENCY_LOAD_ERROR}
         onBack={() => router.back()}
       />
     );
