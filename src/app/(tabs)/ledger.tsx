@@ -19,22 +19,26 @@ import {
 import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
-import { Ledger } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import {
   LedgerSortOrder,
   useCharacterLedger,
 } from "@/hooks/useCharacterLedger";
-import { useLedgerRowStates } from "@/hooks/useLedgerRowStates";
 import {
   SelectedCharacter,
   useCharacterContext,
 } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { buildLedgerRows, type LedgerRow } from "@/utils/ledger";
+import {
+  buildLedgerRows,
+  type LedgerEntry,
+  type LedgerRow,
+} from "@/utils/ledger";
 
 const DEFAULT_DOCK_CLEARANCE = 76; // Initial bottom clearance before floating dock onLayout measures it
+
+const keyExtractor = (row: LedgerRow): string => row.key;
 
 const LedgerScreen = () => {
   const { state } = useCharacterContext();
@@ -70,7 +74,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     query: deferredQuery,
     sortOrder,
   });
-  const rowStates = useLedgerRowStates(character.id, ledger.data);
   const currencies = useCharacterCurrencies(character.id);
 
   const restoreAction = useAsyncAction();
@@ -80,34 +83,28 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
     currencies.isReady ? currencies.system : null,
   );
 
-  const isError = ledger.error !== undefined || rowStates.error !== undefined;
+  const isError = ledger.error !== undefined;
 
-  const isReady = ledger.isReady && rowStates.isReady;
-
-  const handleRestore = (entry: Ledger) => {
-    const restoreTarget =
-      entry.item_id !== null
-        ? {
-            restore: restoreDeletedItem,
-            id: entry.item_id,
-            failureMessage: "Failed to restore item.",
-          }
-        : entry.storage_location_id !== null
-          ? {
-              restore: restoreDeletedContainer,
-              id: entry.storage_location_id,
-              failureMessage: "Failed to restore container.",
-            }
-          : null;
-
-    if (restoreTarget === null) {
+  const handleRestore = (entry: LedgerEntry) => {
+    if (entry.restoreTarget === "item" && entry.item_id !== null) {
+      const itemId = entry.item_id;
+      void restoreAction.run(async () => {
+        await restoreDeletedItem(db, itemId);
+        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
+      }, "Failed to restore item.");
       return;
     }
 
-    void restoreAction.run(async () => {
-      await restoreTarget.restore(db, restoreTarget.id);
-      AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
-    }, restoreTarget.failureMessage);
+    if (
+      entry.restoreTarget === "container" &&
+      entry.storage_location_id !== null
+    ) {
+      const storageId = entry.storage_location_id;
+      void restoreAction.run(async () => {
+        await restoreDeletedContainer(db, storageId);
+        AccessibilityInfo.announceForAccessibility(`Restored ${entry.message}`);
+      }, "Failed to restore container.");
+    }
   };
 
   const isFiltering = deferredQuery.trim().length > 0;
@@ -131,7 +128,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
 
       {isError ? (
         <ScreenState kind="message" message="Failed to load ledger" />
-      ) : !isReady ? (
+      ) : !ledger.isReady ? (
         <ScreenState kind="loading" />
       ) : (
         <>
@@ -141,12 +138,12 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             ref={listRef}
             data={flatRows}
             initialNumToRender={20}
-            maxToRenderPerBatch={16}
-            windowSize={9}
+            maxToRenderPerBatch={12}
+            windowSize={7}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            keyExtractor={(row) => row.key}
-            onEndReachedThreshold={0.4}
+            keyExtractor={keyExtractor}
+            onEndReachedThreshold={1.5}
             onEndReached={ledger.loadMore}
             contentContainerStyle={[
               styles.listContent,
@@ -155,7 +152,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
             renderItem={({ item: row }) => (
               <LedgerRowItem
                 row={row}
-                rowStates={rowStates}
                 restoring={restoreAction.submitting}
                 onRestore={handleRestore}
               />
@@ -168,8 +164,6 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                     variant="secondary"
                     size="sm"
                     onPress={ledger.loadMore}
-                    loading={ledger.isLoadingMore}
-                    disabled={ledger.isLoadingMore}
                     testID="ledger-load-more"
                   />
                 </View>

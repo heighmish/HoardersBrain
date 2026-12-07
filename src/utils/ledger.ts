@@ -8,9 +8,37 @@ import {
   type CurrencySystem,
 } from "@/utils/currency";
 
+export type LedgerRestoreTarget = "item" | "container";
+
+/** A ledger row plus the row-level state computed by the window query. */
+export type LedgerEntry = Ledger & {
+  activeItemId: number | null;
+  restoreTarget: LedgerRestoreTarget | null;
+};
+
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
-export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
+// Module-level formatters: constructing `Intl.DateTimeFormat` allocates ICU
+// state, so doing it per row render stalls long ledger lists.
+const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const DAY_SAME_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+const DAY_OTHER_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
   if (timestamp === null || timestamp.length === 0) {
     return null;
   }
@@ -26,8 +54,7 @@ const startOfLocalDay = (date: Date): number =>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const formatLedgerDayHeading = (date: Date, now?: Date): string => {
-  const reference = now ?? new Date();
+const formatLedgerDayHeading = (date: Date, reference: Date): string => {
   const today = startOfLocalDay(reference);
   const difference = Math.round((today - startOfLocalDay(date)) / DAY_MS);
 
@@ -38,52 +65,67 @@ const formatLedgerDayHeading = (date: Date, now?: Date): string => {
     return "Yesterday";
   }
 
-  const sameYear = date.getFullYear() === reference.getFullYear();
-  return date.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
+  const formatter =
+    date.getFullYear() === reference.getFullYear()
+      ? DAY_SAME_YEAR_FORMATTER
+      : DAY_OTHER_YEAR_FORMATTER;
+  return formatter.format(date);
 };
-
-export const formatLedgerTime = (date: Date): string =>
-  date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-
-interface LedgerDayGroup<T> {
-  dayKey: string;
-  title: string;
-  entries: T[];
-}
 
 const UNKNOWN_DAY_KEY = "unknown";
 
-const groupLedgerEntriesByDay = <T extends { timestamp: string | null }>(
-  entries: readonly T[],
-  now?: Date,
-): LedgerDayGroup<T>[] => {
-  const reference = now ?? new Date();
-  const groups = new Map<string, LedgerDayGroup<T>>();
+interface LedgerTimestampInfo {
+  parsed: Date | null;
+  dayKey: string;
+  timeLabel: string;
+}
+
+const toDayKey = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const describeTimestamp = (timestamp: string | null): LedgerTimestampInfo => {
+  const parsed = parseLedgerTimestamp(timestamp);
+  if (parsed === null) {
+    return { parsed, dayKey: UNKNOWN_DAY_KEY, timeLabel: "" };
+  }
+  return {
+    parsed,
+    dayKey: toDayKey(parsed),
+    timeLabel: TIME_FORMATTER.format(parsed),
+  };
+};
+
+interface LedgerDayGroupEntry {
+  entry: LedgerEntry;
+  timeLabel: string;
+}
+
+interface LedgerDayGroup {
+  dayKey: string;
+  title: string;
+  entries: LedgerDayGroupEntry[];
+}
+
+const groupLedgerEntriesByDay = (
+  entries: readonly LedgerEntry[],
+  reference: Date,
+): LedgerDayGroup[] => {
+  const groups = new Map<string, LedgerDayGroup>();
 
   for (const entry of entries) {
-    const parsed = parseLedgerTimestamp(entry.timestamp);
-    const dayKey =
-      parsed === null
-        ? UNKNOWN_DAY_KEY
-        : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
-    const existing = groups.get(dayKey);
+    const info = describeTimestamp(entry.timestamp);
+    const existing = groups.get(info.dayKey);
     if (existing !== undefined) {
-      existing.entries.push(entry);
+      existing.entries.push({ entry, timeLabel: info.timeLabel });
       continue;
     }
-    groups.set(dayKey, {
-      dayKey,
+    groups.set(info.dayKey, {
+      dayKey: info.dayKey,
       title:
-        parsed === null ? "Earlier" : formatLedgerDayHeading(parsed, reference),
-      entries: [entry],
+        info.parsed === null
+          ? "Earlier"
+          : formatLedgerDayHeading(info.parsed, reference),
+      entries: [{ entry, timeLabel: info.timeLabel }],
     });
   }
 
@@ -95,29 +137,34 @@ export type LedgerRow =
   | {
       key: string;
       type: "entry";
-      entry: Ledger;
+      entry: LedgerEntry;
+      timeLabel: string;
       deltaLabel: string;
       isFirstInDay: boolean;
       isLastInDay: boolean;
     };
 
 export const buildLedgerRows = (
-  entries: readonly Ledger[],
+  entries: readonly LedgerEntry[],
   /** Null while currencies load; delta labels stay empty until then. */
   system: CurrencySystem | null,
 ): LedgerRow[] => {
   const rows: LedgerRow[] = [];
-  for (const group of groupLedgerEntriesByDay(entries)) {
+  const reference = new Date();
+
+  for (const group of groupLedgerEntriesByDay(entries, reference)) {
     rows.push({
       key: `day-${group.dayKey}`,
       type: "day",
       title: group.title,
     });
-    group.entries.forEach((entry, index) => {
+
+    group.entries.forEach(({ entry, timeLabel }, index) => {
       rows.push({
         key: `entry-${entry.ledger_id}`,
         type: "entry",
         entry,
+        timeLabel,
         deltaLabel:
           system !== null &&
           entry.value_delta !== null &&
@@ -129,5 +176,6 @@ export const buildLedgerRows = (
       });
     });
   }
+
   return rows;
 };

@@ -1,18 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SectionLabel } from "@/components/Basic/DisclosureSection";
 import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
-import { Ledger, LedgerKind } from "@/db/schema";
-import { LedgerRowStates } from "@/hooks/useLedgerRowStates";
+import { LedgerKind } from "@/db/schema";
 import { useTheme } from "@/stores/ThemeContext";
-import {
-  formatLedgerTime,
-  parseLedgerTimestamp,
-  type LedgerRow,
-} from "@/utils/ledger";
+import type { LedgerEntry, LedgerRow } from "@/utils/ledger";
 
 const ENTRY_ICON: Record<
   LedgerKind,
@@ -23,55 +19,41 @@ const ENTRY_ICON: Record<
   container: "briefcase-outline",
 };
 
-interface LedgerRowItemProps {
-  row: LedgerRow;
-  rowStates: LedgerRowStates;
+const LedgerDayHeader = memo(function LedgerDayHeader({
+  title,
+}: {
+  title: string;
+}) {
+  return (
+    <View style={styles.dayHeader}>
+      <SectionLabel label={title} />
+    </View>
+  );
+});
+
+interface LedgerEntryRowProps {
+  entry: LedgerEntry;
+  timeLabel: string;
+  deltaLabel: string;
+  isFirstInDay: boolean;
+  isLastInDay: boolean;
   restoring: boolean;
-  onRestore: (entry: Ledger) => void;
+  onRestore: (entry: LedgerEntry) => void;
 }
 
-const LedgerRowItem = ({
-  row,
-  rowStates,
+const LedgerEntryRow = memo(function LedgerEntryRow({
+  entry,
+  timeLabel,
+  deltaLabel,
+  isFirstInDay,
+  isLastInDay,
   restoring,
   onRestore,
-}: LedgerRowItemProps) => {
+}: LedgerEntryRowProps) {
   const theme = useTheme();
-
-  if (row.type === "day") {
-    return (
-      <View style={styles.dayHeader}>
-        <SectionLabel label={row.title} />
-      </View>
-    );
-  }
-
-  const { entry, deltaLabel, isFirstInDay, isLastInDay } = row;
-  const parsedTimestamp = parseLedgerTimestamp(entry.timestamp);
-  const timeLabel =
-    parsedTimestamp !== null ? formatLedgerTime(parsedTimestamp) : "";
+  const { activeItemId, restoreTarget } = entry;
   const deltaColor =
     (entry.value_delta ?? 0) > 0 ? theme.colors.success : theme.colors.error;
-
-  // Only the newest ledger entry for a still-deleted row offers Restore, so a
-  // delete/restore history never shows duplicate buttons. Highest ledger_id
-  // wins because the list can be sorted Oldest-first, and the lookup is global
-  // so the button survives pagination and search.
-  const showItemRestore =
-    entry.item_id !== null &&
-    entry.event_type !== "item_restored" &&
-    rowStates.latestDeletedItemLedgerId.get(entry.item_id) === entry.ledger_id;
-  const showContainerRestore =
-    entry.kind === "container" &&
-    entry.storage_location_id !== null &&
-    entry.event_type !== "container_restored" &&
-    rowStates.latestDeletedContainerLedgerId.get(entry.storage_location_id) ===
-      entry.ledger_id;
-
-  const activeItemId =
-    entry.item_id !== null && rowStates.activeItemIds.has(entry.item_id)
-      ? entry.item_id
-      : null;
 
   const rowMetaSummary = [timeLabel, deltaLabel]
     .filter((part) => part.length > 0)
@@ -114,7 +96,7 @@ const LedgerRowItem = ({
   );
 
   const restorePill =
-    showItemRestore || showContainerRestore ? (
+    restoreTarget !== null ? (
       <RowActionPill
         label="Restore"
         accessibilityLabel="Restore"
@@ -122,7 +104,7 @@ const LedgerRowItem = ({
         disabled={restoring}
         onPress={() => onRestore(entry)}
         testID={
-          showItemRestore
+          restoreTarget === "item"
             ? `ledger-restore-item-${entry.item_id}`
             : `ledger-restore-container-${entry.storage_location_id}`
         }
@@ -168,6 +150,30 @@ const LedgerRowItem = ({
         {restorePill}
       </View>
     </View>
+  );
+});
+
+interface LedgerRowItemProps {
+  row: LedgerRow;
+  restoring: boolean;
+  onRestore: (entry: LedgerEntry) => void;
+}
+
+const LedgerRowItem = ({ row, restoring, onRestore }: LedgerRowItemProps) => {
+  if (row.type === "day") {
+    return <LedgerDayHeader title={row.title} />;
+  }
+
+  return (
+    <LedgerEntryRow
+      entry={row.entry}
+      timeLabel={row.timeLabel}
+      deltaLabel={row.deltaLabel}
+      isFirstInDay={row.isFirstInDay}
+      isLastInDay={row.isLastInDay}
+      restoring={restoring && row.entry.restoreTarget !== null}
+      onRestore={onRestore}
+    />
   );
 };
 
