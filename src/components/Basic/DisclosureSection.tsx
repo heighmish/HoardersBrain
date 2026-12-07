@@ -13,7 +13,7 @@ export const SectionLabel = ({ label }: { label: string }) => (
 );
 
 interface SectionProps {
-  label?: string;
+  label: string;
   gap?: "xs" | "sm";
   children: ReactNode;
 }
@@ -21,7 +21,7 @@ interface SectionProps {
 /** Labeled vertical group for a settings page. */
 export const Section = ({ label, gap = "xs", children }: SectionProps) => (
   <View style={gap === "sm" ? styles.sectionSm : styles.sectionXs}>
-    {label !== undefined ? <SectionLabel label={label} /> : null}
+    <SectionLabel label={label} />
     {children}
   </View>
 );
@@ -87,10 +87,7 @@ interface DisclosureBodyProps {
  * Padded container for a card's expanded body: horizontal inset, bottom
  * padding, and an optional gap between children.
  */
-export const DisclosureBody = ({
-  children,
-  gap = "sm",
-}: DisclosureBodyProps) => (
+const DisclosureBody = ({ children, gap = "sm" }: DisclosureBodyProps) => (
   <View style={[styles.body, gap !== "none" && { gap: spacing[gap] }]}>
     {children}
   </View>
@@ -162,7 +159,7 @@ interface DisclosureRowProps {
   testID?: string;
 }
 
-export const DisclosureRow = ({
+const DisclosureRow = ({
   label,
   summary,
   highlighted = false,

@@ -1,5 +1,4 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import { activeCharacterWhere } from "@/db/queries";
 import type { Character, Storage } from "@/db/schema";
 import { charactersTable, storageLocationsTable } from "@/db/schema";
 import { and, eq, isNull, SQL } from "drizzle-orm";
@@ -7,6 +6,13 @@ import { and, eq, isNull, SQL } from "drizzle-orm";
 export type RepositoryTransaction = Parameters<
   Parameters<AppDatabase["transaction"]>[0]
 >[0];
+
+/** Active (not soft-deleted) character with this id. */
+export const activeCharacterWhere = (characterId: number) =>
+  and(
+    eq(charactersTable.character_id, characterId),
+    isNull(charactersTable.deleted_at),
+  );
 
 export const findActiveCharacterInTx = (
   tx: RepositoryTransaction,

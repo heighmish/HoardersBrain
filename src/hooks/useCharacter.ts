@@ -1,4 +1,4 @@
-import { activeCharacterWhere } from "@/db/queries";
+import { activeCharacterWhere } from "@/db/repositories/txHelpers";
 import type { Character } from "@/db/schema";
 import type { QueryState } from "@/hooks/queryState";
 import { useWatchedRow } from "@/hooks/useWatchedQuery";

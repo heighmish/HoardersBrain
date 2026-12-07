@@ -1,10 +1,9 @@
-import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
 import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import EmptyState from "@/components/Basic/EmptyState";
-import FormFooter from "@/components/Basic/FormFooter";
 import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ScreenState from "@/components/Basic/ScreenState";
 import { InlineError } from "@/components/Basic/ThemedText";
 import ContainerPicker from "@/components/ContainerPicker";
@@ -18,7 +17,6 @@ import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
 import { resolveContainerId } from "@/utils/containers";
 import {
   filterItemTemplates,
@@ -30,7 +28,6 @@ import { parseIdParam } from "@/utils/params";
 import { formatCount } from "@/utils/text";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
 
 const MAX_STAGED_QUANTITY = 999;
 const MAX_STAGED_QUANTITY_DIGITS = String(MAX_STAGED_QUANTITY).length;
@@ -57,7 +54,6 @@ const AddFromLibraryBody = ({
   characterId: number;
   storageId?: number;
 }) => {
-  const theme = useTheme();
   const db = useDatabase();
 
   const templates = useItemTemplates();
@@ -143,136 +139,134 @@ const AddFromLibraryBody = ({
     }, "Failed to add items.");
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <AppHeader title="Add item" />
-
-      {templates.error !== undefined ? (
+  if (templates.error !== undefined) {
+    return (
+      <Page title="Add item">
         <ScreenState
           kind="message"
           message="Failed to load templates"
           actionLabel="Back"
           onAction={() => router.back()}
         />
-      ) : !templates.isReady ? (
+      </Page>
+    );
+  }
+
+  if (!templates.isReady) {
+    return (
+      <Page title="Add item">
         <ScreenState kind="loading" />
-      ) : (
-        <>
-          <ScrollView
-            style={{ flex: 1 }}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              padding: theme.spacing.md,
-              gap: theme.spacing.md,
-            }}
-          >
-            <Input
-              placeholder="Search library or type name"
-              testID="add-library-search-input"
-              value={query}
-              onChangeText={setQuery}
+      </Page>
+    );
+  }
+
+  return (
+    <Page title="Add item">
+      <PageScroll
+        footer={
+          totalStaged > 0 ? (
+            <Button
+              title={`Add ${formatCount(totalStaged, "item")}`}
+              testID="library-add-confirm-button"
+              loading={busy}
+              disabled={busy || containerId === null}
+              onPress={handleConfirmAdd}
+              fullWidth
             />
+          ) : (
+            <Button
+              title="New custom item"
+              variant="secondary"
+              testID="add-custom-item-button"
+              disabled={busy}
+              onPress={openCustom}
+              fullWidth
+            />
+          )
+        }
+      >
+        <Input
+          placeholder="Search library or type name"
+          testID="add-library-search-input"
+          value={query}
+          onChangeText={setQuery}
+        />
 
-            {containerList.length > 0 ? (
-              <Section label="Container">
-                <ContainerPicker
-                  containers={containerList}
-                  selectedId={containerId}
-                  onSelect={setSelectedContainerId}
-                  testIdPrefix="library-container-chip"
-                />
-              </Section>
+        {containerList.length > 0 ? (
+          <Section label="Container">
+            <ContainerPicker
+              containers={containerList}
+              selectedId={containerId}
+              onSelect={setSelectedContainerId}
+              testIdPrefix="library-container-chip"
+            />
+          </Section>
+        ) : null}
+
+        {templates.data.length === 0 ? (
+          <EmptyState message="No templates" showIcon={false} />
+        ) : (
+          <>
+            {showCreateRow ? (
+              <Button
+                title={`Create "${trimmedQuery}"`}
+                variant="secondary"
+                size="sm"
+                onPress={openCustom}
+                testID="library-create-named-button"
+                fullWidth
+              />
             ) : null}
-
-            {templates.data.length === 0 ? (
-              <EmptyState message="No templates" showIcon={false} />
-            ) : (
-              <>
-                {showCreateRow ? (
-                  <Button
-                    title={`Create "${trimmedQuery}"`}
-                    variant="secondary"
-                    size="sm"
-                    onPress={openCustom}
-                    testID="library-create-named-button"
-                    fullWidth
-                  />
-                ) : null}
-                {filteredTemplates.length > 0 ? (
-                  <DisclosureCard divided>
-                    {filteredTemplates.map((template) => {
-                      const rawValue = quantities[template.template_id] ?? "0";
-                      const qty = parseStagedQty(rawValue);
-                      return (
-                        <LibraryTemplateRow
-                          key={template.template_id}
-                          template={template}
-                          showWeight={weightTracking}
-                          testID={`library-pick-template-${template.template_id}`}
-                          onPress={() => openTemplate(template)}
-                          trailing={
-                            <NumericInput
-                              compact
-                              active={qty > 0}
-                              decrementDisabled={busy || qty === 0}
-                              editable={!busy && containerId !== null}
-                              selectTextOnFocus
-                              keyboardType="number-pad"
-                              value={rawValue}
-                              accessibilityLabel={`${template.name} quantity`}
-                              testID={`library-qty-input-${template.template_id}`}
-                              decrementTestID={`library-qty-dec-${template.template_id}`}
-                              incrementTestID={`library-qty-inc-${template.template_id}`}
-                              decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
-                              incrementAccessibilityLabel={`Increase ${template.name} quantity`}
-                              onChangeText={(text) =>
-                                setQtyText(template.template_id, text)
-                              }
-                              onBlur={() => stepQty(template.template_id, 0)}
-                              buttonDecrement={() =>
-                                stepQty(template.template_id, -1)
-                              }
-                              buttonIncrement={() =>
-                                stepQty(template.template_id, 1)
-                              }
-                            />
+            {filteredTemplates.length > 0 ? (
+              <DisclosureCard divided>
+                {filteredTemplates.map((template) => {
+                  const rawValue = quantities[template.template_id] ?? "0";
+                  const qty = parseStagedQty(rawValue);
+                  return (
+                    <LibraryTemplateRow
+                      key={template.template_id}
+                      template={template}
+                      showWeight={weightTracking}
+                      testID={`library-pick-template-${template.template_id}`}
+                      onPress={() => openTemplate(template)}
+                      trailing={
+                        <NumericInput
+                          compact
+                          active={qty > 0}
+                          decrementDisabled={busy || qty === 0}
+                          editable={!busy && containerId !== null}
+                          selectTextOnFocus
+                          keyboardType="number-pad"
+                          value={rawValue}
+                          accessibilityLabel={`${template.name} quantity`}
+                          testID={`library-qty-input-${template.template_id}`}
+                          decrementTestID={`library-qty-dec-${template.template_id}`}
+                          incrementTestID={`library-qty-inc-${template.template_id}`}
+                          decrementAccessibilityLabel={`Decrease ${template.name} quantity`}
+                          incrementAccessibilityLabel={`Increase ${template.name} quantity`}
+                          onChangeText={(text) =>
+                            setQtyText(template.template_id, text)
+                          }
+                          onBlur={() => stepQty(template.template_id, 0)}
+                          buttonDecrement={() =>
+                            stepQty(template.template_id, -1)
+                          }
+                          buttonIncrement={() =>
+                            stepQty(template.template_id, 1)
                           }
                         />
-                      );
-                    })}
-                  </DisclosureCard>
-                ) : null}
-              </>
-            )}
+                      }
+                    />
+                  );
+                })}
+              </DisclosureCard>
+            ) : null}
+          </>
+        )}
 
-            <InlineError message={action.error} />
-          </ScrollView>
-
-          <FormFooter>
-            {totalStaged > 0 ? (
-              <Button
-                title={`Add ${formatCount(totalStaged, "item")}`}
-                testID="library-add-confirm-button"
-                loading={busy}
-                disabled={busy || containerId === null}
-                onPress={handleConfirmAdd}
-                fullWidth
-              />
-            ) : (
-              <Button
-                title="New custom item"
-                variant="secondary"
-                testID="add-custom-item-button"
-                disabled={busy}
-                onPress={openCustom}
-                fullWidth
-              />
-            )}
-          </FormFooter>
-        </>
-      )}
-    </View>
+        <InlineError message={action.error} />
+      </PageScroll>
+    </Page>
   );
 };
 

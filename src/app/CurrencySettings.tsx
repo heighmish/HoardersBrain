@@ -1,18 +1,40 @@
-import { Badge } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import ThemedText from "@/components/Basic/ThemedText";
+import { layout, radius, spacing } from "@/constants/theme";
 import type { CurrencyDefinition } from "@/db/schema";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
+import { useTheme } from "@/stores/ThemeContext";
 import {
   CURRENCY_LOAD_ERROR,
   describeCoinRate,
   MAX_CURRENCIES,
 } from "@/utils/currencyDefinitions";
 import { router } from "expo-router";
+import { StyleSheet, View } from "react-native";
+
+const PrimaryBadge = () => {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={[
+        styles.badge,
+        {
+          backgroundColor: theme.colors.accent,
+          borderColor: theme.colors.accent,
+        },
+      ]}
+    >
+      <ThemedText variant="caption" style={{ color: theme.colors.accentText }}>
+        Primary
+      </ThemedText>
+    </View>
+  );
+};
 
 const coinSubtitle = (
   definitions: readonly CurrencyDefinition[],
@@ -56,26 +78,24 @@ const CurrencySettings = () => {
   return (
     <Page title="Currencies">
       <PageScroll key={character.id} gap="lg">
-        <Section gap="sm">
-          <DisclosureCard divided>
-            <ListRow
-              title="Primary coin"
-              subtitle={
-                primary !== undefined
-                  ? `${primary.name} ${primary.abbreviation}`
-                  : undefined
-              }
-              showChevron
-              accessibilityLabel={
-                primary !== undefined
-                  ? `Primary coin, ${primary.name} ${primary.abbreviation}`
-                  : "Primary coin"
-              }
-              onPress={() => router.push("/PrimaryCurrency")}
-              testID="currency-primary-row"
-            />
-          </DisclosureCard>
-        </Section>
+        <DisclosureCard>
+          <ListRow
+            title="Primary coin"
+            subtitle={
+              primary !== undefined
+                ? `${primary.name} ${primary.abbreviation}`
+                : undefined
+            }
+            showChevron
+            accessibilityLabel={
+              primary !== undefined
+                ? `Primary coin, ${primary.name} ${primary.abbreviation}`
+                : "Primary coin"
+            }
+            onPress={() => router.push("/PrimaryCurrency")}
+            testID="currency-primary-row"
+          />
+        </DisclosureCard>
 
         <Section
           label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}
@@ -95,9 +115,7 @@ const CurrencySettings = () => {
                   }
                   subtitle={subtitle}
                   trailing={
-                    definition.is_primary ? (
-                      <Badge label="Primary" size="caption" />
-                    ) : undefined
+                    definition.is_primary ? <PrimaryBadge /> : undefined
                   }
                   showChevron
                   accessibilityLabel={[
@@ -133,5 +151,14 @@ const CurrencySettings = () => {
     </Page>
   );
 };
+
+const styles = StyleSheet.create({
+  badge: {
+    borderRadius: radius.full,
+    borderWidth: layout.hairline,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+});
 
 export default CurrencySettings;

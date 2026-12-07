@@ -1,3 +1,4 @@
+import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -175,8 +176,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             </ThemedText>
           </View>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
+        <IconButton
           accessibilityLabel={`${storage.name} options`}
           onPress={() => {
             router.push({
@@ -186,10 +186,6 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
               },
             });
           }}
-          style={({ pressed }) => [
-            styles.optionsButton,
-            { opacity: pressed ? theme.opacity.pressed : 1 },
-          ]}
           testID={`container-menu-${storage.storage_location_id}`}
         >
           <AntDesign
@@ -197,7 +193,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             size={layout.icon.md}
             color={theme.colors.textMuted}
           />
-        </Pressable>
+        </IconButton>
       </View>
 
       {renderHeaderBody()}
@@ -385,12 +381,6 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: spacing.xs,
-  },
-  optionsButton: {
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: "center",
-    justifyContent: "center",
   },
   emptyRow: {
     flexDirection: "row",

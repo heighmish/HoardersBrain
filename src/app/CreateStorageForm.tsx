@@ -213,7 +213,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
       </Section>
 
       <Section label="Optional details">
-        <DisclosureCard divided>
+        <DisclosureCard>
           <RarityDisclosure
             value={draft.rarity}
             onChange={(rarity) => patch({ rarity })}

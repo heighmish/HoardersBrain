@@ -55,6 +55,7 @@ import {
 import { openTemplateEditor, returnToInventory } from "@/utils/navigation";
 import type { PositiveInt } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
+import { testIDSlug } from "@/utils/text";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
@@ -461,7 +462,7 @@ const ItemDetailFields = ({
                   selected
                   filled={false}
                   color={theme.colors.accent}
-                  testID={`item-hero-tag-${tag.name.toLowerCase().replace(/\s+/g, "-")}`}
+                  testID={`item-hero-tag-${testIDSlug(tag.name)}`}
                 />
               ))}
               {inLibrary ? (

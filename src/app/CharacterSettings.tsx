@@ -1,7 +1,6 @@
 import Button from "@/components/Basic/Button";
 import {
   DisclosureCard,
-  Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import NumericInput from "@/components/Basic/NumericInput";
@@ -13,10 +12,12 @@ import { updateCharacterSettings } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
+import { spacing } from "@/constants/theme";
 import { returnToInventory } from "@/utils/navigation";
 import { parsePositiveInt, stepIntText } from "@/utils/numbers";
 import { router } from "expo-router";
 import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 const CharacterSettings = () => {
   const character = useSelectedCharacter();
@@ -94,7 +95,7 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
 
   return (
     <PageScroll gap="lg">
-      <Section gap="sm">
+      <View style={styles.maxEncumbrance}>
         <ThemedText variant="headline" accessibilityRole="header">
           Max Encumbrance
         </ThemedText>
@@ -115,7 +116,7 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
           }
           testID="character-max-encumbrance-error"
         />
-      </Section>
+      </View>
 
       <DisclosureCard>
         <SwitchRow
@@ -139,5 +140,11 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
     </PageScroll>
   );
 };
+
+const styles = StyleSheet.create({
+  maxEncumbrance: {
+    gap: spacing.sm,
+  },
+});
 
 export default CharacterSettings;

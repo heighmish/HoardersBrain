@@ -1,8 +1,5 @@
 import Button from "@/components/Basic/Button";
-import {
-  DisclosureBody,
-  DisclosureRow,
-} from "@/components/Basic/DisclosureSection";
+import { Disclosure } from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { spacing } from "@/constants/theme";
@@ -185,21 +182,17 @@ const CharacterManageRow = ({
   onToggle,
   ...bodyProps
 }: CharacterManageRowProps) => (
-  <>
-    <DisclosureRow
-      label={bodyProps.character.name}
-      summary={bodyProps.isSelected ? "Active" : ""}
-      highlighted={bodyProps.isSelected}
-      isOpen={isExpanded}
-      onPress={onToggle}
-      testID={`manage-character-row-${bodyProps.character.character_id}`}
-    />
-    {isExpanded ? (
-      <DisclosureBody gap="sm">
-        <CharacterManageBody {...bodyProps} />
-      </DisclosureBody>
-    ) : null}
-  </>
+  <Disclosure
+    label={bodyProps.character.name}
+    summary={bodyProps.isSelected ? "Active" : ""}
+    highlighted={bodyProps.isSelected}
+    isOpen={isExpanded}
+    onToggle={onToggle}
+    testID={`manage-character-row-${bodyProps.character.character_id}`}
+    bodyGap="sm"
+  >
+    <CharacterManageBody {...bodyProps} />
+  </Disclosure>
 );
 
 export default CharacterManageRow;

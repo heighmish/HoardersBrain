@@ -1,7 +1,17 @@
 import { Disclosure } from "@/components/Basic/DisclosureSection";
 import CoinInput from "@/components/CoinInput";
 import type { CoinDenomination, CurrencySystem } from "@/utils/currency";
-import { formatItemValueSummary } from "@/utils/itemDraft";
+
+/** Disclosure summary for the item value row. */
+const formatItemValueSummary = (
+  valueText: string,
+  valueCurrency: CoinDenomination,
+): { summary: string; highlighted: boolean } => {
+  const trimmed = valueText.trim();
+  return trimmed.length > 0
+    ? { summary: `${trimmed} ${valueCurrency}`, highlighted: true }
+    : { summary: "Add", highlighted: false };
+};
 
 interface ItemValueDisclosureProps {
   valueText: string;

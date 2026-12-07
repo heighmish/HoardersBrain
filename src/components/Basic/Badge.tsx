@@ -6,57 +6,9 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from "react-native";
-
-interface BadgeProps {
-  label: string;
-  color?: string;
-  textColor?: string;
-  size?: "subhead" | "caption";
-  style?: StyleProp<ViewStyle>;
-  testID?: string;
-}
-
-/**
- * Non-interactive pill sharing `BadgeChip` geometry. `size="caption"` keeps
- * caption typography (unweighted); the default subhead size is semibold.
- */
-export const Badge = ({
-  label,
-  color,
-  textColor,
-  size = "subhead",
-  style,
-  testID,
-}: BadgeProps) => {
-  const theme = useTheme();
-  const fillColor = color ?? theme.colors.accent;
-
-  return (
-    <View
-      testID={testID}
-      style={[
-        styles.badge,
-        { backgroundColor: fillColor, borderColor: fillColor },
-        style,
-      ]}
-    >
-      <Text
-        style={[
-          size === "caption"
-            ? theme.type.caption
-            : [theme.type.subhead, styles.label],
-          { color: textColor ?? theme.colors.accentText },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-};
 
 interface BadgeChipProps {
   label: string;

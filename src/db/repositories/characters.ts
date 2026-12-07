@@ -1,12 +1,12 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
-import { activeCharacterWhere, findFirstActiveCharacter } from "@/db/queries";
 import { insertDefaultContainerInTx } from "./containers";
 import { seedDefaultCurrenciesInTx } from "./currencies";
 import { seedDefaultTagsInTx } from "./tags";
+import { activeCharacterWhere, RepositoryTransaction } from "./txHelpers";
 import { PositiveInt } from "@/utils/numbers";
-import { eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 
 const findActiveCharacterById = async (
   db: AppDatabase,
@@ -14,6 +14,15 @@ const findActiveCharacterById = async (
 ): Promise<Character | undefined> =>
   db.query.charactersTable.findFirst({
     where: activeCharacterWhere(characterId),
+  });
+
+/** Lowest-id active character, or `undefined` when every character is deleted. */
+const findFirstActiveCharacter = (
+  db: AppDatabase | RepositoryTransaction,
+): Promise<Character | undefined> =>
+  db.query.charactersTable.findFirst({
+    where: isNull(charactersTable.deleted_at),
+    orderBy: asc(charactersTable.character_id),
   });
 
 export const resolveOrSeedInitialCharacter = async (

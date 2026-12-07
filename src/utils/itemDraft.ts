@@ -46,14 +46,3 @@ export const selectVisibleTags = (
   const ids = selectedIds.filter((id) => activeTagIds.has(id));
   return { ids, tags: allTags.filter((tag) => ids.includes(tag.tag_id)) };
 };
-
-/** Disclosure summary for the item value row. */
-export const formatItemValueSummary = (
-  valueText: string,
-  valueCurrency: CoinDenomination,
-): { summary: string; highlighted: boolean } => {
-  const trimmed = valueText.trim();
-  return trimmed.length > 0
-    ? { summary: `${trimmed} ${valueCurrency}`, highlighted: true }
-    : { summary: "Add", highlighted: false };
-};
