@@ -12,13 +12,14 @@ Inventory & encumbrance tracker for tabletop RPGs (D&D 5e, Pathfinder, and frien
 - Items: create (with Looted / Found / Bought acquisition + purse deduction), unified `ItemDetail` inline editing, move/split stacks, transfer between characters, quick use (`-1` on rows, `Use 1` in detail), item value, Sell (50%/100% quick picks + purse credit), Drop, and instant soft-delete.
 - Hierarchical tags (global or character-scoped, one-level nesting, `is_usable` flag) managed in Settings → Tags.
 - Virtualized inventory list with tappable column sorting (`Name`, `Qty`, `Weight`, `Value`), `Flat list` toggle, floating search pill + multi-select `Usable`/tag filter chips, display column/row toggles (`InventoryDisplaySheet`), container value totals, inline empty-state actions, and side-by-side Currency & Encumbrance summary tiles.
-- Currency & services: Spend (immediately resolved services/expenses), Receive (loot/rewards), and exact Edit modes in `UpdateCurrencySheet` with a Purse / Gear / Net worth summary card, shared `CoinInput` / `PursePreview` primitives, and ledger logging.
-- Ledger tab (second tab): day-grouped activity history with keyset cursor pagination, floating bottom search bar, newest/oldest time sort, signed coin deltas, and one-tap Restore for soft-deleted items and containers.
+- Item library: app-global reusable item templates (`item_templates`), library-first multi-add flow (`AddFromLibrary`), save-to-library from item form and `ItemDetail`, and template management in Settings → Item Library.
+- Data-driven currencies: 1–6 custom coin definitions per character (`currency_definitions` + `currency_balances`), automatic rescaling, Settings → Currencies management (`CurrencySettings`, `CurrencyForm`, `PrimaryCurrency`), Spend / Receive / Edit in `UpdateCurrencySheet` with Purse / Gear / Net worth summary, shared `CoinInput` / `PursePreview` primitives, and ledger logging.
+- Ledger tab (second tab): day-grouped activity history with keyset cursor pagination, floating bottom search bar, newest/oldest time sort, signed coin deltas, coalesced consecutive quick-use entries, and one-tap Restore for soft-deleted items and containers.
 - Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, Maestro E2E coverage, and committed WebP UI reference snapshots (`docs/ui-reference/` via `npm run screenshots`).
 
 **Next up / missing:**
-- Item library / reusable templates (Phase 5).
-- Deep homebrew customization (data-driven currencies, rarities, custom attributes, configurable encumbrance, campaigns, creation presets) — intentionally sequenced later.
+- Phase 6 polish: currency conversion on library adds/transfers, coin-revalue ledger entries, currency icons.
+- Deep homebrew customization: data-driven rarities (Phase 7), custom attributes (Phase 8), configurable encumbrance (Phase 9), and campaigns & creation presets (Phase 10).
 
 ---
 
@@ -82,7 +83,7 @@ Make spending and receiving coins at the table fast, especially for things that 
 
 Surface the character's activity history with structured deltas and soft-delete recovery.
 
-- [x] Finalize ledger schema: message, character, timestamp + structured deltas (`kind`, `event_type`, `item_id`, `storage_location_id`, `quantity_delta`, `copper_delta`, `note`)
+- [x] Finalize ledger schema: message, character, timestamp + structured deltas (`kind`, `event_type`, `item_id`, `storage_location_id`, `quantity_delta`, `value_delta` [column `copper_delta`], `note`)
 - [x] Ensure all key mutations write entries: item added/bought/looted/found/adjusted/used/sold/dropped/deleted/restored/transferred, services & currency changes, container created/deleted/restored
 - [x] Ledger screen (second tab): grouped by day, human-readable messages, keyset cursor pagination, floating bottom search bar, and newest/oldest time sort
 - [x] Soft-delete restore / undo flow (one-tap Restore in Ledger for deleted items and containers)
@@ -97,14 +98,14 @@ Surface the character's activity history with structured deltas and soft-delete 
 - [x] Empty-state actions (inline `+ Add item` in empty containers & flat list; zero-match reset)
 - [ ] Fantasy/tabletop icon redesign — deferred to a dedicated visual asset pass (custom domain icons for tabs, bags, ledger, currency)
 
-## Phase 5 — Item Library *(M)*
+## Phase 5 — Item Library *(M)* — Done
 
 Items a user creates can become reusable templates; adding a second Health Potion is one tap.
 
-- [ ] Schema: `item_templates` app-global (name, description, weight, rarity, value, default tags)
-- [ ] "Add from library" in `CreateItemForm`: search and pick a template to prefill the form
-- [ ] "Save to library" from item form/detail — decide explicit save vs auto-save with dedupe by name
-- [ ] Template management: edit, delete
+- [x] Schema: `item_templates` app-global (name, description, weight, rarity, value, default tags)
+- [x] Library-first "Add from library" flow (`AddFromLibrary`) + template seeding in `CreateItemForm`
+- [x] Explicit "Save to library" from item form and `ItemDetail` header with case-insensitive name dedupe
+- [x] Template management (`ItemLibrary`): create, edit, delete
 
 ---
 
@@ -184,14 +185,14 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 ## Open design questions
 
 1. **Ledger granularity** — should direct quantity edits in `ItemDetail` write ledger rows, or only explicit actions (Buy, Sell, Drop, Use, Transfer, Spend/Receive)?
-2. **Campaign timing** — before Phase 6 (data-driven currencies) starts, decide whether to keep character/global scoping first (matching tags) or introduce Campaigns earlier so the schema migration happens once.
+2. **Campaign timing** — currencies shipped character-scoped; before Phases 7–9 (rarities, custom attributes, encumbrance bands), decide whether to keep character/global scoping first or introduce Campaigns earlier so the schema migration happens once.
 3. **Description vs. abilities split** — is separating flavor text from mechanical abilities worth an extra field when many players leave both blank, and if kept, should abilities be a single text block or a list of entries?
 4. **Container abilities** — should containers carry abilities/effects beyond existing flags (`is_fixed_weight`, planned capacity limits), and where in the UI would those be surfaced?
 
 ## Decisions
 
 - **Tappable column sorting & unified search dock** (Dec 2026) — sorting lives directly on every visible column header (`Name`, `Qty`, `Weight`, `Value`, driven from one `INVENTORY_COLUMNS` descriptor) with no extra sort bar; rarity sort and rarity dock chips are skipped; multi-tag filtering stays unified inside the Floating Search Dock rather than adding a second filter surface.
-- **In-memory inventory sorting vs. SQLite aggregation** (Dec 2026) — measured on real Drizzle SQLite fixtures (25–5,000 items): sorting stays in memory with a hoisted `Intl.Collator` and precomputed keys (~1.8–2.8 ms at 5k items vs. ~6.6–8.0 ms SQLite re-query + RN bridge re-hydration, keeping a single live subscription and Phase 6 currency-table compatibility; revisit SQL `ORDER BY` only if per-character inventories exceed ~2k items or a paginated cross-character library view lands). Single-scalar aggregates (`UpdateCurrencySheet` Gear value) run in SQLite (`useCharacterGearCopper`, ~4.6× faster and transfers 1 integer instead of hydrating all rows).
+- **In-memory inventory sorting vs. SQLite aggregation** (Dec 2026) — measured on real Drizzle SQLite fixtures (25–5,000 items): sorting stays in memory with a hoisted `Intl.Collator` and precomputed keys (~1.8–2.8 ms at 5k items vs. ~6.6–8.0 ms SQLite re-query + RN bridge re-hydration, keeping a single live subscription and Phase 6 currency-table compatibility; revisit SQL `ORDER BY` only if per-character inventories exceed ~2k items or a paginated cross-character library view lands). Single-scalar aggregates (`UpdateCurrencySheet` Gear value) run in SQLite (`useCharacterGearValue`, ~4.6× faster and transfers 1 integer instead of hydrating all rows).
 - **Inventory value placement** (Dec 2026) — container subtitles show container value when the `Value` column is enabled (matching `Weight`), and `UpdateCurrencySheet` displays the Purse / Gear / Net worth breakdown without crowding the summary tiles.
 - **Currency model** (Dec 2026) — 1–6 coins per character, always sorted largest to smallest (no manual reorder). Every coin is a whole multiple of the smallest; values are entered as "1 X = N Y" (or flipped for a new smallest coin) and rescale unit values plus ledger history invisibly when needed. One primary coin: totals display in it, new prices default to it, and it can't be deleted. Existing item prices keep the coin they were entered in. Deleting a coin converts its balance greedily (unconvertible remainder logged) and its item prices to the primary. All coins are exchangeable; coin weight and system presets come later.
 - **Committed UI reference snapshots** (Dec 2026) — `npm run screenshots` captures `.maestro/design-screens.yaml` and compresses 1x WebP snapshots into `docs/ui-reference/` so agents and reviews have up-to-date visual context without booting a simulator first.

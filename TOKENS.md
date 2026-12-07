@@ -124,10 +124,16 @@ boilerplate. Do not introduce a custom `useThemedStyles` wrapper: React Compiler
 ## Recipes
 
 Screen root — the Stack already paints `contentStyle` with
-`theme.colors.background`; most screens need nothing extra:
+`theme.colors.background`. Pushed pages use `Page` + `PageScroll`
+(`src/components/Basic/Page.tsx`) for the `AppHeader`, keyboard-aware scrolling,
+and optional sticky `FormFooter`:
 
 ```tsx
-<View style={{ flex: 1, padding: theme.spacing.md, gap: theme.spacing.md }}>
+import { Page, PageScroll } from "@/components/Basic/Page";
+
+<Page title="Settings">
+  <PageScroll gap="lg">…</PageScroll>
+</Page>
 ```
 
 Card:
@@ -185,16 +191,25 @@ spinner while the accessibility label keeps it (`accessibilityState.busy`).
 `style` merges last for layout tweaks (`alignSelf`, `minHeight` — never fixed
 `height`).
 
-Badges & chips — use the primitives (`BadgeChip`, `ChipGroup`, `Chip`):
+Badges & chips — use `ChipRadioGroup` for single-select choices (it sets
+`accessibilityRole="radiogroup"` / `"radio"` automatically), and `BadgeChip` /
+`ChipGroup` / `Chip` for multi-select, toggle, or quick-action chips:
 
 ```tsx
-import { BadgeChip, ChipGroup } from "@/components/Basic/Badge";
+import { BadgeChip, ChipGroup, ChipRadioGroup } from "@/components/Basic/Badge";
 import { getRarityToken } from "@/constants/rarity";
 
 const rarityToken = getRarityToken(rarity, theme.resolvedMode);
 
+<ChipRadioGroup
+  options={options}
+  value={selected}
+  onChange={setSelected}
+  accessibilityLabel="Mode"
+  testIdPrefix="mode"
+/>
+
 <ChipGroup>
-  <BadgeChip label="gp" selected onPress={select} />
   <BadgeChip
     label={rarity}
     selected
@@ -205,26 +220,31 @@ const rarityToken = getRarityToken(rarity, theme.resolvedMode);
 </ChipGroup>
 ```
 
-Inside a `ChipGroup` with `accessibilityRole="radiogroup"`, pass
-`accessibilityRole="radio"` on each `BadgeChip` so assistive tech sees a valid
-radio group.
-
 Rarity colors live in `src/constants/rarity.ts` as a separate, mode-aware
 palette of static `{ color, textColor }` pairs (`getRarityToken(rarity, theme.resolvedMode)`)
 so dark-mode 3px indicators and outline chips clear WCAG 3:1 while filled badges
-clear 4.5:1. Phase 3 will data-drive rarities; keep the split.
+clear 4.5:1. Phase 7 will data-drive rarities; keep the split.
 
-Rows, errors & sheets — prefer the shared primitives over hand-rolling:
+Rows, disclosures, icon buttons, errors & sheets — prefer the shared primitives
+over hand-rolling:
 
+- `Page` / `PageScroll` (`src/components/Basic/Page.tsx`): pushed-page shell
+  (`AppHeader` + `KeyboardAwareScrollView` with optional sticky `FormFooter`).
+- `IconButton` (`src/components/Basic/IconButton.tsx`): 44×44 accessible
+  icon-only button with standard pressed/disabled opacity.
 - `ListRow` (`src/components/Basic/ListRow.tsx`): 48dp-minimum (`layout.rowMin`)
   navigation/selection rows with optional `leading`, `subtitle`, `trailing`,
   `selected` (renders a trailing checkmark automatically), `destructive`, and
   `showChevron`.
-- `SwitchRow` (`src/components/Basic/DisclosureSection.tsx`): single accessible
-  switch row; hides the inner `<Switch>` on both iOS and Android automatically,
-  and supports `flush` when nested inside a padded `DisclosureBody`.
+- `Section`, `DisclosureCard`, `Disclosure`, `SwitchRow`
+  (`src/components/Basic/DisclosureSection.tsx`): labeled section groups
+  (`label` required), rounded surface cards (`divided` inserts hairline dividers
+  between unconditional children), collapsible disclosure rows + bodies, and
+  accessible switch rows (`flush` when nested inside a `Disclosure`).
+- `NumericInput` / `BoundedIntStepper` (`src/components/Basic/NumericInput.tsx`):
+  accessible `-` / input / `+` stepper controls.
 - `EmptyState` (`src/components/Basic/EmptyState.tsx`): centered empty-list or
-  no-search-results state.
+  no-search-results state (`message` required).
 - `InlineError` (`src/components/Basic/ThemedText.tsx`): `caption` error text
   with `accessibilityRole="alert"` and `accessibilityLiveRegion="polite"`.
 - `SheetContainer` (`src/components/Basic/SheetContainer.tsx`): `formSheet`
@@ -289,9 +309,9 @@ Icon in a header/row:
    exactly the black-icons-in-dark-mode bug. A new top-level navigator must
    repeat the same `statusBarStyle` and header options block (see Footguns).
 9. **Verification is `npm run check` plus on-device checks** — there is no unit
-   suite (removed by owner decision, Nov 2026); see AGENTS.md "No tests".
-   Both resolved modes must be eyeballed on the device or via automation
-   screenshots when a screen's colors change.
+   suite (removed by owner decision, Nov 2026). Both resolved modes must be
+   eyeballed on the device or via automation screenshots when a screen's colors
+   change.
 10. **Sheets are terminal; pages navigate.** A formSheet's rows end in
     actions (switch, save). Menus whose rows lead to pages are themselves
     pages, pushed like any other screen — the Instagram pattern.
@@ -362,10 +382,10 @@ presets, and primitives in their own idiom.
 
 ## Verify
 
-Follow the AGENTS.md verification ladder: `npm run check` (lint + typecheck +
-the design-token guardrail) — there is no unit suite; design work is proven on
-the device in both modes. Never validate work-in-progress with device flows;
-Maestro runs at merge gates only, against a stable Release build. At the gate,
-a change a person can see gets before/after screenshots from the platforms
-actually run (`.maestro/design-screens.yaml` captures them); if nothing
-visible changes, report `No UI change.`
+Follow the AGENTS.md verification ladder: `npm run check` (lint, typecheck,
+design-token guardrail, and knip unused-code checks), then on-device checks in
+both modes when colors or layout change. Never validate work-in-progress with
+device flows; Maestro runs at merge gates only, against a stable Release build.
+At the gate, a change a person can see gets before/after screenshots from the
+platforms actually run (`.maestro/design-screens.yaml` captures them); if
+nothing visible changes, report `No UI change.`

@@ -35,7 +35,7 @@ Run `npm run check` before declaring any task done.
 
 ## Verification
 
-1. `npm run check` — lint, typecheck, and design-token checks.
+1. `npm run check` — lint, typecheck, design-token, and unused-code checks.
 2. On-device verification against the development build. Local device notes (Android build, wireless ADB), if present: `~/.config/hoardersbrain/android-pixel.md` — never copy their contents into the repo.
 3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios`).
 

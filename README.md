@@ -10,7 +10,7 @@ The product roadmap lives in [ROADMAP.md](ROADMAP.md).
 
 - Expo SDK 58 / React Native 0.88 with Expo Router
 - expo-sqlite + Drizzle ORM for storage
-- oxlint + tsc for checks, Maestro for E2E
+- oxlint + tsc + knip for checks, Maestro for E2E
 - expo-dev-client — this project uses a development build, not Expo Go
 
 ## Running the app
@@ -30,7 +30,7 @@ npm run ios      # or: npm run android
 
 ```bash
 npx expo start   # Metro dev server
-npm run check    # oxlint + tsc + design-token guardrail, run before committing
+npm run check    # oxlint + tsc + design-token guardrail + knip, run before committing
 ```
 
 ## Database
@@ -54,19 +54,19 @@ During development, the database can be inspected with Drizzle Studio via the `e
 - `src/db/` — Drizzle schema, `DatabaseProvider`, and `repositories/`
 - `src/hooks/` — reusable React / live-query hooks
 - `src/utils/` — pure domain and parsing helpers
-- `src/stores/` — React context stores (`ThemeContext`, `CharacterContext`)
+- `src/stores/` — React context stores (`ThemeContext`, `CharacterContext`, `InventoryDisplayContext`, `usePersistedState`)
 - `src/constants/` — theme tokens, presets, rarity palette, shared types
 - `src/drizzle/` — generated SQLite migrations
 - `.maestro/` — E2E flows
 
 ## Verification
 
-- Static checks (`npm run check`): oxlint, TypeScript (`tsc --noEmit`), and the design-token guardrail (`scripts/lint-design-tokens.sh`).
+- Static checks (`npm run check`): oxlint, TypeScript (`tsc --noEmit`), the design-token guardrail (`scripts/lint-design-tokens.sh`), and `knip` (unused files, exports, types, duplicates).
 - On-device verification: run against the development build via `npx expo start`.
 - E2E flows with Maestro (merge gates only; requires macOS + Xcode and a booted simulator; install Maestro per https://docs.maestro.dev — the CLI lands in `~/.maestro/bin` and is not on PATH):
 
 ```bash
-~/.maestro/bin/maestro test .maestro/create-storage-e2e.yaml --platform ios
+~/.maestro/bin/maestro test .maestro/inventory-journey-e2e.yaml --platform ios
 ```
 
 Merge gates run against a stable target: `npx expo run:ios --configuration Release` rebuilds the app with the JS embedded (no Metro dependency) before a gate run.
