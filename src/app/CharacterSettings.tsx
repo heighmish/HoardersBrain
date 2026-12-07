@@ -1,35 +1,30 @@
-import AppHeader from "@/components/Basic/AppHeader";
 import Button from "@/components/Basic/Button";
 import {
   DisclosureCard,
+  Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import NumericInput from "@/components/Basic/NumericInput";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
-import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { updateCharacterSettings } from "@/db/repositories";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
 import { returnToInventory } from "@/utils/navigation";
 import { parsePositiveInt, stepIntText } from "@/utils/numbers";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 const CharacterSettings = () => {
-  const theme = useTheme();
   const character = useSelectedCharacter();
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Encumbrance & Weight" />
+    <Page title="Encumbrance & Weight">
       <CharacterSettingsBody characterId={character.id} />
-    </View>
+    </Page>
   );
 };
 
@@ -98,13 +93,8 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
   };
 
   return (
-    <KeyboardAwareScrollView
-      style={styles.flex}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.section}>
+    <PageScroll gap="lg">
+      <Section gap="sm">
         <ThemedText variant="headline" accessibilityRole="header">
           Max Encumbrance
         </ThemedText>
@@ -125,7 +115,7 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
           }
           testID="character-max-encumbrance-error"
         />
-      </View>
+      </Section>
 
       <DisclosureCard>
         <SwitchRow
@@ -146,21 +136,8 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
         disabled={submitting || parsedMaxEncumbrance === null}
         fullWidth
       />
-    </KeyboardAwareScrollView>
+    </PageScroll>
   );
 };
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  section: {
-    gap: spacing.sm,
-  },
-});
 
 export default CharacterSettings;

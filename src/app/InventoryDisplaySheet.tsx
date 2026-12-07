@@ -1,19 +1,16 @@
 import {
-  CardDivider,
   DisclosureCard,
-  SectionLabel,
+  Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
 import SheetContainer from "@/components/Basic/SheetContainer";
 import { INVENTORY_COLUMNS } from "@/constants/inventoryColumns";
-import { spacing } from "@/constants/theme";
 import {
   InventoryDisplayPrefs,
   useInventoryDisplay,
 } from "@/stores/InventoryDisplayContext";
 import { router } from "expo-router";
 import React from "react";
-import { View } from "react-native";
 
 const COLUMN_TOGGLES = INVENTORY_COLUMNS.flatMap((column) =>
   column.prefKey === null
@@ -50,39 +47,33 @@ const InventoryDisplaySheet = () => {
       onClose={() => router.dismiss()}
       testID="inventory-display-sheet"
     >
-      <View style={{ gap: spacing.xs }}>
-        <SectionLabel label="Layout" />
+      <Section label="Layout" gap="xs">
         <DisclosureCard background="background">
           {toggleRow("flatView", "Flat list", "Show all items in one list")}
         </DisclosureCard>
-      </View>
+      </Section>
 
-      <View style={{ gap: spacing.xs }}>
-        <SectionLabel label="Columns" />
-        <DisclosureCard background="background">
-          {COLUMN_TOGGLES.map((column, index) => (
+      <Section label="Columns" gap="xs">
+        <DisclosureCard background="background" divided>
+          {COLUMN_TOGGLES.map((column) => (
             <React.Fragment key={column.key}>
-              {index > 0 ? <CardDivider /> : null}
               {toggleRow(column.prefKey, column.label)}
             </React.Fragment>
           ))}
         </DisclosureCard>
-      </View>
+      </Section>
 
-      <View style={{ gap: spacing.xs }}>
-        <SectionLabel label="Row details" />
-        <DisclosureCard background="background">
+      <Section label="Row details" gap="xs">
+        <DisclosureCard background="background" divided>
           {toggleRow("showTags", "Tags")}
-          <CardDivider />
           {toggleRow("showRarity", "Rarity indicator")}
-          <CardDivider />
           {toggleRow(
             "showQuickUse",
             "Quick use (-1)",
             "Show -1 button on usable items",
           )}
         </DisclosureCard>
-      </View>
+      </Section>
     </SheetContainer>
   );
 };
