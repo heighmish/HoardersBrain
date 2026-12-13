@@ -61,6 +61,19 @@ export const toNonNegativeInt = (value: number): NonNegativeInt =>
     ? Math.floor(value)
     : 0) as NonNegativeInt;
 
+/** Strict parse: finite decimal > 0, or null when blank or invalid. */
+export const parsePositiveNumber = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+};
+
 /** Strict optional decimal >= 0, or null when blank or invalid. */
 export const parseOptionalNonNegative = (
   raw: string,

@@ -17,8 +17,17 @@ export const DEFAULT_CONTAINER_NAME = "Equipped";
 
 export type StorageInput = Omit<
   Storage,
-  "storage_location_id" | "weight" | "deleted_at"
->;
+  "storage_location_id" | "weight" | "deleted_at" | "max_capacity"
+> & {
+  max_capacity?: number | null;
+};
+
+const normalizeMaxCapacity = (
+  value: number | null | undefined,
+): number | null =>
+  value !== undefined && value !== null && Number.isFinite(value) && value > 0
+    ? value
+    : null;
 
 const DEFAULT_CONTAINER_VALUES = {
   name: DEFAULT_CONTAINER_NAME,
@@ -26,6 +35,7 @@ const DEFAULT_CONTAINER_VALUES = {
   weight: 0,
   is_fixed_weight: false,
   carrying: true,
+  max_capacity: null,
   rarity: "Common",
   properties: null,
 } as const;
@@ -86,7 +96,10 @@ export const createStorageContainer = async (
   values: StorageInput & { weight: NonNegativeNumber },
 ): Promise<Storage> =>
   db.transaction((tx) => {
-    const storage = insertContainerInTx(tx, values);
+    const storage = insertContainerInTx(tx, {
+      ...values,
+      max_capacity: normalizeMaxCapacity(values.max_capacity),
+    });
 
     insertContainerLedgerInTx(tx, storage, "container_created", "Created");
 
@@ -100,7 +113,10 @@ export const updateStorageContainer = async (
 ): Promise<void> => {
   await db
     .update(storageLocationsTable)
-    .set(values)
+    .set({
+      ...values,
+      max_capacity: normalizeMaxCapacity(values.max_capacity),
+    })
     .where(eq(storageLocationsTable.storage_location_id, storageId));
 };
 

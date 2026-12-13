@@ -78,6 +78,13 @@
       "when": 1796467589271,
       "tag": "0010_drop_value_in_gold",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797139682163,
+      "tag": "0011_configurable_encumbrance",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import {
   insertDefaultContainerInTx,
 } from "@/db/repositories/containers";
 import { seedDefaultCurrenciesInTx } from "@/db/repositories/currencies";
+import { seedDefaultEncumbranceBandsInTx } from "@/db/repositories/encumbrance";
 import { formatNoteSuffix } from "@/db/repositories/ledger";
 import { loadWalletInTx, writePurseInTx } from "@/db/repositories/purse";
 import {
@@ -17,6 +18,7 @@ import {
 import {
   charactersTable,
   currencyDefinitionsTable,
+  encumbranceBandsTable,
   itemsTable,
   LedgerEventType,
   ledgerTable,
@@ -189,6 +191,9 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
       tx.delete(ledgerTable)
         .where(eq(ledgerTable.character_id, existing.character_id))
         .run();
+      tx.delete(encumbranceBandsTable)
+        .where(eq(encumbranceBandsTable.character_id, existing.character_id))
+        .run();
 
       const deletedAt = new Date();
       for (const table of [
@@ -208,12 +213,16 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
           deleted_at: null,
           max_encumbrance: 100,
           weight_tracking: true,
+          encumbrance_stat_name: null,
+          encumbrance_stat_value: null,
+          encumbrance_stat_multiplier: null,
         })
         .where(eq(charactersTable.character_id, existing.character_id))
         .run();
       return existing.character_id;
     })();
 
+    seedDefaultEncumbranceBandsInTx(tx, characterId);
     seedDefaultCurrenciesInTx(tx, characterId);
     writePurseInTx(
       tx,

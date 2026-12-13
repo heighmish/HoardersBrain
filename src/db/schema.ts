@@ -12,6 +12,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+export type EncumbranceTone = "success" | "warning" | "error" | "accent";
+
 export const charactersTable = sqliteTable("characters", {
   character_id: integer("character_id").primaryKey(),
   name: text("name").notNull(),
@@ -19,6 +21,9 @@ export const charactersTable = sqliteTable("characters", {
   weight_tracking: integer("weight_tracking", { mode: "boolean" })
     .default(true)
     .notNull(),
+  encumbrance_stat_name: text("encumbrance_stat_name"),
+  encumbrance_stat_value: integer("encumbrance_stat_value"),
+  encumbrance_stat_multiplier: real("encumbrance_stat_multiplier"),
   deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
 });
 
@@ -75,6 +80,7 @@ export const storageLocationsTable = sqliteTable(
       .default(false)
       .notNull(),
     carrying: integer("carrying", { mode: "boolean" }).default(false).notNull(),
+    max_capacity: real("max_capacity"),
     rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
     properties: text("properties", { mode: "json" }),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
@@ -83,8 +89,37 @@ export const storageLocationsTable = sqliteTable(
     index("idx_storage_char").on(table.character_id),
     check("storage_weight_nonnegative", sql`${table.weight} >= 0`),
     check(
+      "storage_max_capacity_positive",
+      sql`${table.max_capacity} IS NULL OR ${table.max_capacity} > 0`,
+    ),
+    check(
       "storage_rarity_valid",
       sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
+    ),
+  ],
+);
+
+export const encumbranceBandsTable = sqliteTable(
+  "encumbrance_bands",
+  {
+    band_id: integer("band_id").primaryKey(),
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    label: text("label").notNull(),
+    threshold_ratio: real("threshold_ratio").notNull(),
+    tone: text("tone").$type<EncumbranceTone>().notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+  },
+  (table) => [
+    index("idx_encumbrance_bands_char").on(table.character_id),
+    check(
+      "encumbrance_bands_threshold_nonnegative",
+      sql`${table.threshold_ratio} >= 0`,
+    ),
+    check(
+      "encumbrance_bands_tone_valid",
+      sql`${table.tone} IN ('success', 'warning', 'error', 'accent')`,
     ),
   ],
 );
@@ -280,11 +315,13 @@ export type ItemTag = typeof itemTagsTable.$inferSelect;
 export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
 export type CurrencyDefinition = typeof currencyDefinitionsTable.$inferSelect;
 export type CurrencyBalance = typeof currencyBalancesTable.$inferSelect;
+export type EncumbranceBand = typeof encumbranceBandsTable.$inferSelect;
 
 export const schema = {
   charactersTable,
   itemsTable,
   storageLocationsTable,
+  encumbranceBandsTable,
   ledgerTable,
   tagsTable,
   itemTagsTable,

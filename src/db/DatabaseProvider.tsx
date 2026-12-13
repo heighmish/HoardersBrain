@@ -21,6 +21,7 @@ export type DatabaseTableName =
   | "characters"
   | "items"
   | "storage_locations"
+  | "encumbrance_bands"
   | "currency_definitions"
   | "currency_balances"
   | "ledger"

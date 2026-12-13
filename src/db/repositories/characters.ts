@@ -1,8 +1,13 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
+import type { EncumbranceBandLike } from "@/utils/encumbrance";
 import { insertDefaultContainerInTx } from "./containers";
 import { seedDefaultCurrenciesInTx } from "./currencies";
+import {
+  replaceCharacterEncumbranceBandsInTx,
+  seedDefaultEncumbranceBandsInTx,
+} from "./encumbrance";
 import { seedDefaultTagsInTx } from "./tags";
 import { activeCharacterWhere, RepositoryTransaction } from "./txHelpers";
 import { PositiveInt } from "@/utils/numbers";
@@ -71,6 +76,7 @@ export const createCharacterWithDefaultContainer = async (
     insertDefaultContainerInTx(tx, created.character_id);
     seedDefaultTagsInTx(tx, created.character_id);
     seedDefaultCurrenciesInTx(tx, created.character_id);
+    seedDefaultEncumbranceBandsInTx(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
   });
@@ -98,13 +104,44 @@ export const softDeleteCharacter = async (
   return findFirstActiveCharacter(db);
 };
 
+interface UpdateCharacterSettingsInput {
+  max_encumbrance: PositiveInt;
+  weight_tracking: boolean;
+  encumbrance_stat_name?: string | null;
+  encumbrance_stat_value?: PositiveInt | null;
+  encumbrance_stat_multiplier?: number | null;
+  bands?: readonly EncumbranceBandLike[];
+}
+
 export const updateCharacterSettings = async (
   db: AppDatabase,
   characterId: number,
-  values: { max_encumbrance: PositiveInt; weight_tracking: boolean },
+  values: UpdateCharacterSettingsInput,
 ): Promise<void> => {
-  await db
-    .update(charactersTable)
-    .set(values)
-    .where(eq(charactersTable.character_id, characterId));
+  await db.transaction((tx) => {
+    const { bands, ...characterFields } = values;
+    const set: Partial<typeof charactersTable.$inferInsert> = {
+      max_encumbrance: characterFields.max_encumbrance,
+      weight_tracking: characterFields.weight_tracking,
+    };
+    if (characterFields.encumbrance_stat_name !== undefined) {
+      set.encumbrance_stat_name = characterFields.encumbrance_stat_name;
+    }
+    if (characterFields.encumbrance_stat_value !== undefined) {
+      set.encumbrance_stat_value = characterFields.encumbrance_stat_value;
+    }
+    if (characterFields.encumbrance_stat_multiplier !== undefined) {
+      set.encumbrance_stat_multiplier =
+        characterFields.encumbrance_stat_multiplier;
+    }
+
+    tx.update(charactersTable)
+      .set(set)
+      .where(eq(charactersTable.character_id, characterId))
+      .run();
+
+    if (bands !== undefined) {
+      replaceCharacterEncumbranceBandsInTx(tx, characterId, bands);
+    }
+  });
 };
