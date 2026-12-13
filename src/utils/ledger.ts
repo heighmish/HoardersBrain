@@ -74,26 +74,8 @@ const formatLedgerDayHeading = (date: Date, reference: Date): string => {
 
 const UNKNOWN_DAY_KEY = "unknown";
 
-interface LedgerTimestampInfo {
-  parsed: Date | null;
-  dayKey: string;
-  timeLabel: string;
-}
-
 const toDayKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-const describeTimestamp = (timestamp: string | null): LedgerTimestampInfo => {
-  const parsed = parseLedgerTimestamp(timestamp);
-  if (parsed === null) {
-    return { parsed, dayKey: UNKNOWN_DAY_KEY, timeLabel: "" };
-  }
-  return {
-    parsed,
-    dayKey: toDayKey(parsed),
-    timeLabel: TIME_FORMATTER.format(parsed),
-  };
-};
 
 interface LedgerGroupEntry {
   entry: LedgerEntry;
@@ -117,19 +99,24 @@ const groupLedgerEntriesByDay = (
   const groups = new Map<string, LedgerGroup>();
 
   for (const entry of entries) {
-    const info = describeTimestamp(entry.timestamp);
-    const existing = groups.get(info.dayKey);
+    const parsed = parseLedgerTimestamp(entry.timestamp);
+    const groupKey = parsed === null ? UNKNOWN_DAY_KEY : toDayKey(parsed);
+    const item: LedgerGroupEntry = {
+      entry,
+      timeLabel: parsed === null ? "" : TIME_FORMATTER.format(parsed),
+    };
+    const existing = groups.get(groupKey);
     if (existing !== undefined) {
-      existing.entries.push({ entry, timeLabel: info.timeLabel });
+      existing.entries.push(item);
       continue;
     }
-    groups.set(info.dayKey, {
-      groupKey: info.dayKey,
+    groups.set(groupKey, {
+      groupKey,
       title:
-        info.parsed === null
+        parsed === null
           ? EARLIER_TITLE
-          : formatLedgerDayHeading(info.parsed, reference),
-      entries: [{ entry, timeLabel: info.timeLabel }],
+          : formatLedgerDayHeading(parsed, reference),
+      entries: [item],
     });
   }
 
@@ -156,67 +143,72 @@ const formatSessionHeading = (
   return `${startDay} · ${startTime} – ${endTime}`;
 };
 
-interface OpenSession {
-  group: LedgerGroup;
+interface SessionRun {
+  entries: LedgerGroupEntry[];
   minDate: Date;
   maxDate: Date;
   lastDate: Date;
+  minLedgerId: number;
 }
 
 const groupLedgerEntriesBySession = (
   entries: readonly LedgerEntry[],
   reference: Date,
 ): LedgerGroup[] => {
-  const groups: LedgerGroup[] = [];
-  let earlier: LedgerGroup | null = null;
-  let session: OpenSession | null = null;
-
-  const closeSession = () => {
-    if (session !== null) {
-      session.group.title = formatSessionHeading(
-        session.minDate,
-        session.maxDate,
-        reference,
-      );
-      session = null;
-    }
-  };
+  const runs: SessionRun[] = [];
+  const earlier: LedgerGroupEntry[] = [];
+  let earlierFirst = false;
 
   for (const entry of entries) {
-    const { parsed, dayKey, timeLabel } = describeTimestamp(entry.timestamp);
-    const groupEntry = { entry, timeLabel };
-
+    const parsed = parseLedgerTimestamp(entry.timestamp);
     if (parsed === null) {
-      closeSession();
-      if (earlier === null) {
-        earlier = { groupKey: dayKey, title: EARLIER_TITLE, entries: [] };
-        groups.push(earlier);
-      }
-      earlier.entries.push(groupEntry);
+      if (runs.length === 0) earlierFirst = true;
+      earlier.push({ entry, timeLabel: "" });
       continue;
     }
 
-    if (
-      session !== null &&
-      Math.abs(parsed.getTime() - session.lastDate.getTime()) <= SESSION_GAP_MS
-    ) {
-      session.group.entries.push(groupEntry);
-      session.lastDate = parsed;
-      if (parsed < session.minDate) session.minDate = parsed;
-      if (parsed > session.maxDate) session.maxDate = parsed;
-      continue;
-    }
-
-    closeSession();
-    const group: LedgerGroup = {
-      groupKey: String(entry.ledger_id),
-      title: "",
-      entries: [groupEntry],
+    const item: LedgerGroupEntry = {
+      entry,
+      timeLabel: TIME_FORMATTER.format(parsed),
     };
-    groups.push(group);
-    session = { group, minDate: parsed, maxDate: parsed, lastDate: parsed };
+    const current = runs.at(-1);
+    if (
+      current !== undefined &&
+      Math.abs(parsed.getTime() - current.lastDate.getTime()) <= SESSION_GAP_MS
+    ) {
+      current.entries.push(item);
+      current.lastDate = parsed;
+      if (parsed < current.minDate) current.minDate = parsed;
+      if (parsed > current.maxDate) current.maxDate = parsed;
+      if (entry.ledger_id < current.minLedgerId) {
+        current.minLedgerId = entry.ledger_id;
+      }
+      continue;
+    }
+
+    runs.push({
+      entries: [item],
+      minDate: parsed,
+      maxDate: parsed,
+      lastDate: parsed,
+      minLedgerId: entry.ledger_id,
+    });
   }
-  closeSession();
+
+  const groups: LedgerGroup[] = runs.map((run) => ({
+    groupKey: String(run.minLedgerId),
+    title: formatSessionHeading(run.minDate, run.maxDate, reference),
+    entries: run.entries,
+  }));
+
+  if (earlier.length > 0) {
+    const earlierGroup: LedgerGroup = {
+      groupKey: UNKNOWN_DAY_KEY,
+      title: EARLIER_TITLE,
+      entries: earlier,
+    };
+    return earlierFirst ? [earlierGroup, ...groups] : [...groups, earlierGroup];
+  }
 
   return groups;
 };
@@ -245,7 +237,7 @@ export const buildLedgerRows = (
   entries: readonly LedgerEntry[],
   /** Null while currencies load; delta labels stay empty until then. */
   system: CurrencySystem | null,
-  groupBy: LedgerGroupBy = "day",
+  groupBy: LedgerGroupBy,
 ): LedgerRow[] => {
   const rows: LedgerRow[] = [];
   const reference = new Date();
