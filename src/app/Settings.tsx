@@ -54,6 +54,9 @@ const Settings = () => {
             {linkRow("tag", "Tags", "settings-tags-row", () =>
               router.push("/TagSettings"),
             )}
+            {linkRow("sliders", "Attributes", "settings-attributes-row", () =>
+              router.push("/AttributeSettings"),
+            )}
             {linkRow("wallet", "Currencies", "settings-currencies-row", () =>
               router.push("/CurrencySettings"),
             )}
