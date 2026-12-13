@@ -1,52 +1,44 @@
+import { DEFAULT_ENCUMBRANCE_BANDS } from "@/constants/encumbrance";
 import { encumbranceBandsTable } from "@/db/schema";
-import {
-  DEFAULT_ENCUMBRANCE_BANDS,
-  type EncumbranceBandLike,
-  validateEncumbranceBands,
+import type {
+  EncumbranceBandLike,
+  ValidatedEncumbranceBands,
 } from "@/utils/encumbrance";
 import { eq } from "drizzle-orm";
 import type { RepositoryTransaction } from "./txHelpers";
 
-export const seedDefaultEncumbranceBandsInTx = (
+const insertBandsInTx = (
   tx: RepositoryTransaction,
   characterId: number,
+  bands: readonly EncumbranceBandLike[],
 ): void => {
   tx.insert(encumbranceBandsTable)
     .values(
-      DEFAULT_ENCUMBRANCE_BANDS.map((band) => ({
+      bands.map((band) => ({
         character_id: characterId,
         label: band.label,
         threshold_ratio: band.threshold_ratio,
         tone: band.tone,
-        sort_order: band.sort_order,
       })),
     )
     .run();
 };
 
+export const seedDefaultEncumbranceBandsInTx = (
+  tx: RepositoryTransaction,
+  characterId: number,
+): void => {
+  insertBandsInTx(tx, characterId, DEFAULT_ENCUMBRANCE_BANDS);
+};
+
 export const replaceCharacterEncumbranceBandsInTx = (
   tx: RepositoryTransaction,
   characterId: number,
-  bands: readonly EncumbranceBandLike[],
+  bands: ValidatedEncumbranceBands,
 ): void => {
-  const result = validateEncumbranceBands(bands);
-  if (!result.ok) {
-    throw new Error(result.error);
-  }
-
   tx.delete(encumbranceBandsTable)
     .where(eq(encumbranceBandsTable.character_id, characterId))
     .run();
 
-  tx.insert(encumbranceBandsTable)
-    .values(
-      result.bands.map((band) => ({
-        character_id: characterId,
-        label: band.label,
-        threshold_ratio: band.threshold_ratio,
-        tone: band.tone,
-        sort_order: band.sort_order,
-      })),
-    )
-    .run();
+  insertBandsInTx(tx, characterId, bands);
 };

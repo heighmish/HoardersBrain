@@ -1,4 +1,7 @@
-import type { EncumbranceTone } from "@/db/schema";
+import {
+  EncumbranceToneArray,
+  type EncumbranceTone,
+} from "@/constants/databaseTypes";
 import { formatDecimal, PositiveInt } from "@/utils/numbers";
 
 export interface EncumbranceBandLike {
@@ -7,41 +10,28 @@ export interface EncumbranceBandLike {
   tone: EncumbranceTone;
 }
 
-export interface NormalizedEncumbranceBand extends EncumbranceBandLike {
-  sort_order: number;
-}
+declare const validatedBandsBrand: unique symbol;
 
-const BASE_DEFAULT_BAND: NormalizedEncumbranceBand = {
-  label: "Normal",
-  threshold_ratio: 0,
-  tone: "success",
-  sort_order: 0,
+export type ValidatedEncumbranceBands = readonly EncumbranceBandLike[] & {
+  readonly [validatedBandsBrand]: true;
 };
 
-export const DEFAULT_ENCUMBRANCE_BANDS: readonly NormalizedEncumbranceBand[] = [
-  BASE_DEFAULT_BAND,
-  { label: "Encumbered", threshold_ratio: 1, tone: "warning", sort_order: 1 },
-  { label: "Overloaded", threshold_ratio: 1.5, tone: "error", sort_order: 2 },
-];
+const ENCUMBRANCE_TONE_LABELS: Record<EncumbranceTone, string> = {
+  success: "Safe",
+  warning: "Warning",
+  error: "Danger",
+  accent: "Accent",
+};
 
 export const ENCUMBRANCE_TONE_OPTIONS: readonly {
   value: EncumbranceTone;
   label: string;
-}[] = [
-  { value: "success", label: "Safe" },
-  { value: "warning", label: "Warning" },
-  { value: "error", label: "Danger" },
-  { value: "accent", label: "Accent" },
-];
+}[] = EncumbranceToneArray.map((value) => ({
+  value,
+  label: ENCUMBRANCE_TONE_LABELS[value],
+}));
 
 export const MAX_ENCUMBRANCE_BANDS = 6;
-
-const VALID_ENCUMBRANCE_TONES = new Set<EncumbranceTone>([
-  "success",
-  "warning",
-  "error",
-  "accent",
-]);
 
 const THRESHOLD_DUPLICATE_EPSILON = 1e-6;
 const WEIGHT_EPSILON = 1e-9;
@@ -75,14 +65,15 @@ interface ResolvedEncumbranceBand {
 const resolveEncumbranceBand = (
   carrying: number,
   maxEncumbrance: number,
-  bands?: readonly EncumbranceBandLike[],
+  bands: readonly EncumbranceBandLike[],
 ): ResolvedEncumbranceBand => {
-  const source =
-    bands !== undefined && bands.length > 0 ? bands : DEFAULT_ENCUMBRANCE_BANDS;
-  const sorted = [...source].sort(
+  const sorted = [...bands].sort(
     (a, b) => a.threshold_ratio - b.threshold_ratio,
   );
-  const firstBand = sorted[0] ?? BASE_DEFAULT_BAND;
+  const firstBand = sorted[0];
+  if (firstBand === undefined) {
+    throw new Error("At least one encumbrance band is required.");
+  }
 
   let matchedIndex = 0;
   if (maxEncumbrance <= 0) {
@@ -113,8 +104,7 @@ const resolveEncumbranceBand = (
 };
 
 type EncumbranceBandsValidationResult =
-  | { ok: true; bands: NormalizedEncumbranceBand[] }
-  | { ok: false; error: string };
+  { ok: true; bands: ValidatedEncumbranceBands } | { ok: false; error: string };
 
 export const validateEncumbranceBands = (
   drafts: readonly EncumbranceBandLike[],
@@ -138,7 +128,7 @@ export const validateEncumbranceBands = (
     if (!Number.isFinite(draft.threshold_ratio) || draft.threshold_ratio < 0) {
       return { ok: false, error: "Band thresholds must be 0 or greater." };
     }
-    if (!VALID_ENCUMBRANCE_TONES.has(draft.tone)) {
+    if (!EncumbranceToneArray.includes(draft.tone)) {
       return { ok: false, error: "Select a valid band tone." };
     }
     cleaned.push({
@@ -170,10 +160,7 @@ export const validateEncumbranceBands = (
 
   return {
     ok: true,
-    bands: cleaned.map((band, index) => ({
-      ...band,
-      sort_order: index,
-    })),
+    bands: cleaned as unknown as ValidatedEncumbranceBands,
   };
 };
 
@@ -191,11 +178,7 @@ export const summarizeContainerCapacity = (
   contentsWeight: number,
   maxCapacity: number | null,
 ): ContainerCapacitySummary | null => {
-  if (
-    maxCapacity === null ||
-    !Number.isFinite(maxCapacity) ||
-    maxCapacity <= 0
-  ) {
+  if (maxCapacity === null || maxCapacity <= 0) {
     return null;
   }
   const used = Math.max(0, contentsWeight);
@@ -278,7 +261,7 @@ export const summarizeEncumbrance = (
   items: readonly EncumbranceItemLike[],
   containers: readonly EncumbranceContainerLike[],
   maxEncumbrance: number,
-  bands?: readonly EncumbranceBandLike[],
+  bands: readonly EncumbranceBandLike[],
 ): EncumbranceSummary => {
   const carried = sumCarriedWeight(items, containers);
   const resolved = resolveEncumbranceBand(carried, maxEncumbrance, bands);

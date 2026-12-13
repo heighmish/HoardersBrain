@@ -19,6 +19,7 @@ import {
   formatBaseInPrimary,
   sumItemBaseValue,
 } from "@/utils/currency";
+import { summarizeContainerCapacity } from "@/utils/encumbrance";
 import { itemMatchesFilter } from "@/utils/inventoryFilter";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type { InventorySortState } from "@/utils/inventorySort";
@@ -140,7 +141,10 @@ const buildInventoryRows = ({
       (sum, item) => sum + item.weight * item.quantity,
       0,
     );
-    const contentsWeight = totalContentsWeightByContainer.get(storageId) ?? 0;
+    const capacity = summarizeContainerCapacity(
+      totalContentsWeightByContainer.get(storageId) ?? 0,
+      storage.max_capacity,
+    );
     const effectiveWeight = storage.is_fixed_weight
       ? storage.weight
       : storage.weight + filteredContentsWeight;
@@ -150,7 +154,7 @@ const buildInventoryRows = ({
       type: "container-header",
       storage,
       itemCount: items.length,
-      contentsWeight,
+      capacity,
       effectiveWeight,
       valueLabel: headerValueLabel(currencySystem, items),
       isCollapsed,

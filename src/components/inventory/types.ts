@@ -1,4 +1,5 @@
 import type { Item, Storage } from "@/db/schema";
+import type { ContainerCapacitySummary } from "@/utils/encumbrance";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 
 export type InventoryRow =
@@ -13,7 +14,7 @@ export type InventoryRow =
       type: "container-header";
       storage: Storage;
       itemCount: number;
-      contentsWeight: number;
+      capacity: ContainerCapacitySummary | null;
       effectiveWeight: number;
       valueLabel: string | null;
       isCollapsed: boolean;

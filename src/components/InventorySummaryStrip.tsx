@@ -132,7 +132,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   const character = useCharacter(characterId);
   const bands = useCharacterEncumbranceBands(characterId);
 
-  if (character.status === "error") {
+  if (character.status === "error" || bands.error !== undefined) {
     return (
       <View
         style={[styles.errorShell, { backgroundColor: theme.colors.surface }]}
@@ -152,9 +152,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   const currencyAccessibilityLabel = `Currency, ${primaryValue.toFixed(2)} ${system.primaryDenomination}, ${formatPurseSummary(system, purse)}`;
 
   const showEncumbrance =
-    character.data.weight_tracking &&
-    encumbranceReady &&
-    (bands.isReady || bands.error !== undefined);
+    character.data.weight_tracking && encumbranceReady && bands.isReady;
   const summary = showEncumbrance
     ? summarizeEncumbrance(
         items,

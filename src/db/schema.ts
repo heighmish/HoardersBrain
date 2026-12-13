@@ -1,4 +1,4 @@
-import { Rarity } from "@/constants/databaseTypes";
+import { EncumbranceTone, Rarity } from "@/constants/databaseTypes";
 import { sql } from "drizzle-orm/sql";
 import {
   AnySQLiteColumn,
@@ -11,8 +11,6 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-
-export type EncumbranceTone = "success" | "warning" | "error" | "accent";
 
 export const charactersTable = sqliteTable("characters", {
   character_id: integer("character_id").primaryKey(),
@@ -109,7 +107,6 @@ export const encumbranceBandsTable = sqliteTable(
     label: text("label").notNull(),
     threshold_ratio: real("threshold_ratio").notNull(),
     tone: text("tone").$type<EncumbranceTone>().notNull(),
-    sort_order: integer("sort_order").default(0).notNull(),
   },
   (table) => [
     index("idx_encumbrance_bands_char").on(table.character_id),
@@ -249,10 +246,14 @@ export const tagsTable = sqliteTable(
     index("idx_tags_parent").on(table.parent_tag_id),
     uniqueIndex("uq_tags_char_name_active")
       .on(table.character_id, sql`lower(${table.name})`)
-      .where(sql`${table.character_id} IS NOT NULL AND ${table.deleted_at} IS NULL`),
+      .where(
+        sql`${table.character_id} IS NOT NULL AND ${table.deleted_at} IS NULL`,
+      ),
     uniqueIndex("uq_tags_global_name_active")
       .on(sql`lower(${table.name})`)
-      .where(sql`${table.character_id} IS NULL AND ${table.deleted_at} IS NULL`),
+      .where(
+        sql`${table.character_id} IS NULL AND ${table.deleted_at} IS NULL`,
+      ),
     check(
       "tags_no_self_parent",
       sql`${table.parent_tag_id} IS NULL OR ${table.parent_tag_id} != ${table.tag_id}`,

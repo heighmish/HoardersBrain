@@ -6,8 +6,8 @@ import { Item, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import {
+  type ContainerCapacitySummary,
   formatWeight,
-  summarizeContainerCapacity,
 } from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { openAddItemFlow } from "@/utils/navigation";
@@ -86,7 +86,7 @@ const HeaderCard: React.FC<{
 export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
-  contentsWeight: number;
+  capacity: ContainerCapacitySummary | null;
   effectiveWeight: number;
   valueLabel: string | null;
   isCollapsed: boolean;
@@ -98,7 +98,7 @@ export interface StorageContainerHeaderProps {
 export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
-  contentsWeight,
+  capacity,
   effectiveWeight,
   valueLabel,
   isCollapsed,
@@ -110,10 +110,6 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   const db = useDatabase();
   const { prefs } = useInventoryDisplay();
 
-  const capacity = summarizeContainerCapacity(
-    contentsWeight,
-    storage.max_capacity,
-  );
   const isOverCapacity = prefs.showWeight && capacity?.isOverLimit === true;
 
   const metaParts: string[] = [];

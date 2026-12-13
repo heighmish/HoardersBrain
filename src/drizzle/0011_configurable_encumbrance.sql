@@ -4,7 +4,6 @@ CREATE TABLE `encumbrance_bands` (
 	`label` text NOT NULL,
 	`threshold_ratio` real NOT NULL,
 	`tone` text NOT NULL,
-	`sort_order` integer DEFAULT 0 NOT NULL,
 	FOREIGN KEY (`character_id`) REFERENCES `characters`(`character_id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "encumbrance_bands_threshold_nonnegative" CHECK("encumbrance_bands"."threshold_ratio" >= 0),
 	CONSTRAINT "encumbrance_bands_tone_valid" CHECK("encumbrance_bands"."tone" IN ('success', 'warning', 'error', 'accent'))
@@ -38,19 +37,16 @@ DROP TABLE `storage_locations`;--> statement-breakpoint
 ALTER TABLE `__new_storage_locations` RENAME TO `storage_locations`;--> statement-breakpoint
 PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE INDEX `idx_storage_char` ON `storage_locations` (`character_id`);--> statement-breakpoint
--- Data migration: seed the 3 default encumbrance bands for every existing
--- character that has no bands yet (soft-deleted ones too, so nothing is lost).
--- Guarded so a re-run never duplicates rows.
-INSERT INTO `encumbrance_bands` (`character_id`, `label`, `threshold_ratio`, `tone`, `sort_order`)
-SELECT c.`character_id`, d.`label`, d.`threshold_ratio`, d.`tone`, d.`sort_order`
+INSERT INTO `encumbrance_bands` (`character_id`, `label`, `threshold_ratio`, `tone`)
+SELECT c.`character_id`, d.`label`, d.`threshold_ratio`, d.`tone`
 FROM `characters` c
 CROSS JOIN (
-	SELECT 'Normal' AS `label`, 0.0 AS `threshold_ratio`, 'success' AS `tone`, 0 AS `sort_order`
-	UNION ALL SELECT 'Encumbered', 1.0, 'warning', 1
-	UNION ALL SELECT 'Overloaded', 1.5, 'error', 2
+	SELECT 'Normal' AS `label`, 0.0 AS `threshold_ratio`, 'success' AS `tone`
+	UNION ALL SELECT 'Encumbered', 1.0, 'warning'
+	UNION ALL SELECT 'Overloaded', 1.5, 'error'
 ) d
 WHERE NOT EXISTS (
 	SELECT 1 FROM `encumbrance_bands` x
 	WHERE x.`character_id` = c.`character_id`
 )
-ORDER BY c.`character_id`, d.`sort_order`;
+ORDER BY c.`character_id`, d.`threshold_ratio`;

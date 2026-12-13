@@ -43,7 +43,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
         <StorageContainerHeader
           storage={row.storage}
           itemCount={row.itemCount}
-          contentsWeight={row.contentsWeight}
+          capacity={row.capacity}
           effectiveWeight={row.effectiveWeight}
           valueLabel={row.valueLabel}
           isCollapsed={row.isCollapsed}

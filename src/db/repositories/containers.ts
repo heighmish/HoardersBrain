@@ -3,31 +3,16 @@ import type { Storage } from "@/db/schema";
 import { storageLocationsTable } from "@/db/schema";
 import { NonNegativeNumber } from "@/utils/numbers";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import {
-  insertLedgerEntryInTx,
-  type LedgerEntryInput,
-} from "./ledger";
-import {
-  findActiveCharacterInTx,
-  findActiveContainerInTx,
-} from "./txHelpers";
+import { insertLedgerEntryInTx, type LedgerEntryInput } from "./ledger";
+import { findActiveCharacterInTx, findActiveContainerInTx } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
 export const DEFAULT_CONTAINER_NAME = "Equipped";
 
 export type StorageInput = Omit<
   Storage,
-  "storage_location_id" | "weight" | "deleted_at" | "max_capacity"
-> & {
-  max_capacity?: number | null;
-};
-
-const normalizeMaxCapacity = (
-  value: number | null | undefined,
-): number | null =>
-  value !== undefined && value !== null && Number.isFinite(value) && value > 0
-    ? value
-    : null;
+  "storage_location_id" | "weight" | "deleted_at"
+>;
 
 const DEFAULT_CONTAINER_VALUES = {
   name: DEFAULT_CONTAINER_NAME,
@@ -96,10 +81,7 @@ export const createStorageContainer = async (
   values: StorageInput & { weight: NonNegativeNumber },
 ): Promise<Storage> =>
   db.transaction((tx) => {
-    const storage = insertContainerInTx(tx, {
-      ...values,
-      max_capacity: normalizeMaxCapacity(values.max_capacity),
-    });
+    const storage = insertContainerInTx(tx, values);
 
     insertContainerLedgerInTx(tx, storage, "container_created", "Created");
 
@@ -113,10 +95,7 @@ export const updateStorageContainer = async (
 ): Promise<void> => {
   await db
     .update(storageLocationsTable)
-    .set({
-      ...values,
-      max_capacity: normalizeMaxCapacity(values.max_capacity),
-    })
+    .set(values)
     .where(eq(storageLocationsTable.storage_location_id, storageId));
 };
 

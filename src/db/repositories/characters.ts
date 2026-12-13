@@ -1,7 +1,7 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
-import type { EncumbranceBandLike } from "@/utils/encumbrance";
+import type { ValidatedEncumbranceBands } from "@/utils/encumbrance";
 import { insertDefaultContainerInTx } from "./containers";
 import { seedDefaultCurrenciesInTx } from "./currencies";
 import {
@@ -107,10 +107,10 @@ export const softDeleteCharacter = async (
 interface UpdateCharacterSettingsInput {
   max_encumbrance: PositiveInt;
   weight_tracking: boolean;
-  encumbrance_stat_name?: string | null;
-  encumbrance_stat_value?: PositiveInt | null;
-  encumbrance_stat_multiplier?: number | null;
-  bands?: readonly EncumbranceBandLike[];
+  encumbrance_stat_name: string | null;
+  encumbrance_stat_value: PositiveInt | null;
+  encumbrance_stat_multiplier: number | null;
+  bands: ValidatedEncumbranceBands;
 }
 
 export const updateCharacterSettings = async (
@@ -120,28 +120,12 @@ export const updateCharacterSettings = async (
 ): Promise<void> => {
   await db.transaction((tx) => {
     const { bands, ...characterFields } = values;
-    const set: Partial<typeof charactersTable.$inferInsert> = {
-      max_encumbrance: characterFields.max_encumbrance,
-      weight_tracking: characterFields.weight_tracking,
-    };
-    if (characterFields.encumbrance_stat_name !== undefined) {
-      set.encumbrance_stat_name = characterFields.encumbrance_stat_name;
-    }
-    if (characterFields.encumbrance_stat_value !== undefined) {
-      set.encumbrance_stat_value = characterFields.encumbrance_stat_value;
-    }
-    if (characterFields.encumbrance_stat_multiplier !== undefined) {
-      set.encumbrance_stat_multiplier =
-        characterFields.encumbrance_stat_multiplier;
-    }
 
     tx.update(charactersTable)
-      .set(set)
+      .set(characterFields)
       .where(eq(charactersTable.character_id, characterId))
       .run();
 
-    if (bands !== undefined) {
-      replaceCharacterEncumbranceBandsInTx(tx, characterId, bands);
-    }
+    replaceCharacterEncumbranceBandsInTx(tx, characterId, bands);
   });
 };

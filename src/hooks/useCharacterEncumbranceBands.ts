@@ -14,8 +14,8 @@ export const useCharacterEncumbranceBands = (
       db.query.encumbranceBandsTable.findMany({
         where: eq(encumbranceBandsTable.character_id, characterId),
         orderBy: [
-          asc(encumbranceBandsTable.sort_order),
           asc(encumbranceBandsTable.threshold_ratio),
+          asc(encumbranceBandsTable.band_id),
         ],
       }),
     initialData: EMPTY_BANDS,
