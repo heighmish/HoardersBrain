@@ -1,83 +1,37 @@
-import type { LedgerEventType, LedgerKind, Tag } from "@/db/schema";
-import type { CurrencySystem } from "@/utils/currency";
+import {
+  baseToLedgerCopper,
+  itemStackBase,
+  type CurrencySystem,
+} from "@/utils/currency";
 import { parseLedgerTimestamp, toDayKey } from "@/utils/ledger";
 
-export type WealthTimeRange = "7d" | "30d" | "all";
-export type WealthChartMode = "purse" | "cashflow";
-
-export interface WealthDayBucket {
-  dayKey: string;
-  label: string;
-  endPurseUnits: number;
-  earnedUnits: number;
-  spentUnits: number;
-  purseNormalized: number;
-  earnedNormalized: number;
-  spentNormalized: number;
+export interface NetWorthLedgerEntry {
+  timestamp: string | null;
+  value_delta: number | null;
+  quantity_delta: number | null;
+  item_value: number | null;
+  item_value_currency: string | null;
 }
 
-export interface SpendingCategorySummary {
+interface NetWorthPoint {
   key: string;
   label: string;
-  spentUnits: number;
-  share: number;
-  entryCount: number;
+  units: number;
 }
 
-export interface WealthHistorySummary {
-  currentPurseUnits: number;
-  currentGearUnits: number;
+export interface NetWorthSeries {
+  points: readonly NetWorthPoint[];
+  axisMaxUnits: number;
+  ticks: readonly number[];
+}
+
+interface NetWorthSeriesInput {
+  system: CurrencySystem;
+  entries: readonly NetWorthLedgerEntry[];
   currentNetWorthUnits: number;
-  periodEarnedUnits: number;
-  periodSpentUnits: number;
-  periodNetUnits: number;
-  buckets: readonly WealthDayBucket[];
-  spendingCategories: readonly SpendingCategorySummary[];
-  hasActivity: boolean;
 }
 
-export interface WealthLedgerEntry {
-  timestamp: string | null;
-  kind: LedgerKind;
-  event_type: LedgerEventType | null;
-  item_id: number | null;
-  value_delta: number | null;
-}
-
-type WealthItemTag = Pick<
-  Tag,
-  "tag_id" | "name" | "parent_tag_id" | "sort_order"
->;
-
-interface WealthHistoryInput {
-  ledgerEntries: readonly WealthLedgerEntry[];
-  currentPurseUnits: number;
-  currentGearUnits: number;
-  tagsByItemId: ReadonlyMap<number, readonly WealthItemTag[]>;
-  range: WealthTimeRange;
-  referenceDate?: Date;
-}
-
-export const WEALTH_TIME_RANGE_OPTIONS: readonly {
-  value: WealthTimeRange;
-  label: string;
-}[] = [
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "all", label: "All time" },
-];
-
-export const WEALTH_CHART_MODE_OPTIONS: readonly {
-  value: WealthChartMode;
-  label: string;
-}[] = [
-  { value: "purse", label: "Purse" },
-  { value: "cashflow", label: "Cash flow" },
-];
-
-const MAX_CHART_BUCKETS = 30;
-
-const BUCKET_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
 });
@@ -118,257 +72,144 @@ export const formatLedgerUnitsInPrimary = (
   return `${normalized} ${system.primaryDenomination}`;
 };
 
-const pickPrimaryTag = (
-  tags: readonly WealthItemTag[],
-): WealthItemTag | undefined => {
-  let bestTopLevel: WealthItemTag | undefined;
-  let bestAny: WealthItemTag | undefined;
+const NICE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10] as const;
 
-  for (const tag of tags) {
-    if (
-      bestAny === undefined ||
-      tag.sort_order < bestAny.sort_order ||
-      (tag.sort_order === bestAny.sort_order && tag.tag_id < bestAny.tag_id)
-    ) {
-      bestAny = tag;
-    }
-    if (tag.parent_tag_id === null) {
-      if (
-        bestTopLevel === undefined ||
-        tag.sort_order < bestTopLevel.sort_order ||
-        (tag.sort_order === bestTopLevel.sort_order &&
-          tag.tag_id < bestTopLevel.tag_id)
-      ) {
-        bestTopLevel = tag;
-      }
-    }
+const niceCeiling = (value: number): number => {
+  if (!Number.isFinite(value) || value <= 0) {
+    return 1;
   }
-
-  return bestTopLevel ?? bestAny;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  const normalized = value / magnitude;
+  const step = NICE_STEPS.find((candidate) => normalized <= candidate) ?? 10;
+  return step * magnitude;
 };
 
-const cutoffDayKeyFor = (
-  range: WealthTimeRange,
-  referenceDate: Date,
-): string | null => {
-  if (range === "all") {
-    return null;
+const gearDeltaUnitsFor = (
+  system: CurrencySystem,
+  entry: NetWorthLedgerEntry,
+): number => {
+  if (
+    entry.quantity_delta === null ||
+    entry.quantity_delta === 0 ||
+    entry.item_value === null ||
+    entry.item_value_currency === null
+  ) {
+    return 0;
   }
-  const spanDays = range === "7d" ? 7 : 30;
-  const cutoff = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate() - (spanDays - 1),
-  );
-  return toDayKey(cutoff);
+  const stackBase = itemStackBase(system, {
+    value: entry.item_value,
+    value_currency: entry.item_value_currency,
+    quantity: Math.abs(entry.quantity_delta),
+  });
+  if (stackBase === 0) {
+    return 0;
+  }
+  const units = baseToLedgerCopper(system, stackBase);
+  return entry.quantity_delta > 0 ? units : -units;
 };
 
 interface DayAccumulator {
   dayKey: string;
   date: Date;
-  netUnits: number;
-  earnedUnits: number;
-  spentUnits: number;
+  netDelta: number;
 }
 
-interface ParsedDeltaEntry {
-  dayKey: string;
-  entry: WealthLedgerEntry;
-  delta: number;
-}
-
-export const computeWealthHistory = (
-  input: WealthHistoryInput,
-): WealthHistorySummary => {
-  const currentPurseUnits = Math.max(
+export const computeNetWorthSeries = ({
+  system,
+  entries,
+  currentNetWorthUnits,
+}: NetWorthSeriesInput): NetWorthSeries => {
+  const current = Math.max(
     0,
-    Number.isFinite(input.currentPurseUnits)
-      ? Math.round(input.currentPurseUnits)
+    Number.isFinite(currentNetWorthUnits)
+      ? Math.round(currentNetWorthUnits)
       : 0,
   );
-  const currentGearUnits = Math.max(
-    0,
-    Number.isFinite(input.currentGearUnits)
-      ? Math.round(input.currentGearUnits)
-      : 0,
-  );
-  const currentNetWorthUnits = currentPurseUnits + currentGearUnits;
-  const referenceDate = input.referenceDate ?? new Date();
-  const cutoffDayKey = cutoffDayKeyFor(input.range, referenceDate);
-
   const dayMap = new Map<string, DayAccumulator>();
-  const parsedEntries: ParsedDeltaEntry[] = [];
 
-  for (const entry of input.ledgerEntries) {
-    if (entry.value_delta === null || !Number.isFinite(entry.value_delta)) {
+  for (const entry of entries) {
+    const purseDelta =
+      entry.value_delta !== null && Number.isFinite(entry.value_delta)
+        ? Math.round(entry.value_delta)
+        : 0;
+    const gearDelta = gearDeltaUnitsFor(system, entry);
+    if (purseDelta === 0 && gearDelta === 0) {
       continue;
     }
-    const delta = Math.round(entry.value_delta);
-    if (delta === 0) {
-      continue;
-    }
+
     const parsed = parseLedgerTimestamp(entry.timestamp);
     if (parsed === null) {
       continue;
     }
+
     const dayKey = toDayKey(parsed);
-    parsedEntries.push({ dayKey, entry, delta });
-
-    let acc = dayMap.get(dayKey);
-    if (acc === undefined) {
-      acc = {
-        dayKey,
-        date: new Date(
-          parsed.getFullYear(),
-          parsed.getMonth(),
-          parsed.getDate(),
-        ),
-        netUnits: 0,
-        earnedUnits: 0,
-        spentUnits: 0,
-      };
-      dayMap.set(dayKey, acc);
+    const existing = dayMap.get(dayKey);
+    if (existing !== undefined) {
+      existing.netDelta += purseDelta + gearDelta;
+      continue;
     }
-
-    acc.netUnits += delta;
-    if (delta > 0) {
-      acc.earnedUnits += delta;
-    } else {
-      acc.spentUnits += Math.abs(delta);
-    }
+    dayMap.set(dayKey, {
+      dayKey,
+      date: new Date(
+        parsed.getFullYear(),
+        parsed.getMonth(),
+        parsed.getDate(),
+      ),
+      netDelta: purseDelta + gearDelta,
+    });
   }
 
-  const allDaysAsc = [...dayMap.values()].sort((a, b) =>
+  const daysAsc = [...dayMap.values()].sort((a, b) =>
     a.dayKey.localeCompare(b.dayKey),
   );
 
-  const endPurseByDay = new Map<string, number>();
-  let runningPurse = currentPurseUnits;
-  for (let index = allDaysAsc.length - 1; index >= 0; index -= 1) {
-    const day = allDaysAsc[index];
-    if (day === undefined) {
-      continue;
-    }
-    endPurseByDay.set(day.dayKey, Math.max(0, runningPurse));
-    runningPurse -= day.netUnits;
+  if (daysAsc.length === 0) {
+    return { points: [], axisMaxUnits: 0, ticks: [] };
   }
 
-  const windowDays =
-    cutoffDayKey === null
-      ? allDaysAsc
-      : allDaysAsc.filter((day) => day.dayKey >= cutoffDayKey);
-
-  let periodEarnedUnits = 0;
-  let periodSpentUnits = 0;
-  for (const day of windowDays) {
-    periodEarnedUnits += day.earnedUnits;
-    periodSpentUnits += day.spentUnits;
-  }
-  const periodNetUnits = periodEarnedUnits - periodSpentUnits;
-
-  const chartDays =
-    windowDays.length > MAX_CHART_BUCKETS
-      ? windowDays.slice(-MAX_CHART_BUCKETS)
-      : windowDays;
-
-  let maxPurse = 0;
-  let maxCashflow = 0;
-  for (const day of chartDays) {
-    const endPurse = endPurseByDay.get(day.dayKey) ?? 0;
-    if (endPurse > maxPurse) {
-      maxPurse = endPurse;
-    }
-    if (day.earnedUnits > maxCashflow) {
-      maxCashflow = day.earnedUnits;
-    }
-    if (day.spentUnits > maxCashflow) {
-      maxCashflow = day.spentUnits;
-    }
+  const endUnits = Array.from({ length: daysAsc.length }, () => 0);
+  let running = current;
+  for (let i = daysAsc.length - 1; i >= 0; i -= 1) {
+    const day = daysAsc[i];
+    if (day === undefined) continue;
+    endUnits[i] = Math.max(0, running);
+    running -= day.netDelta;
   }
 
-  const buckets: WealthDayBucket[] = chartDays.map((day) => {
-    const endPurseUnits = endPurseByDay.get(day.dayKey) ?? 0;
-    return {
-      dayKey: day.dayKey,
-      label: BUCKET_DATE_FORMATTER.format(day.date),
-      endPurseUnits,
-      earnedUnits: day.earnedUnits,
-      spentUnits: day.spentUnits,
-      purseNormalized: maxPurse > 0 ? endPurseUnits / maxPurse : 0,
-      earnedNormalized: maxCashflow > 0 ? day.earnedUnits / maxCashflow : 0,
-      spentNormalized: maxCashflow > 0 ? day.spentUnits / maxCashflow : 0,
-    };
-  });
+  const points: NetWorthPoint[] = daysAsc.map((day, index) => ({
+    key: day.dayKey,
+    label: DATE_FORMATTER.format(day.date),
+    units: endUnits[index] ?? 0,
+  }));
 
-  const categoryMap = new Map<
-    string,
-    { key: string; label: string; spentUnits: number; entryCount: number }
-  >();
-
-  for (const { dayKey, entry, delta } of parsedEntries) {
-    if (delta >= 0) {
-      continue;
-    }
-    if (cutoffDayKey !== null && dayKey < cutoffDayKey) {
-      continue;
-    }
-
-    let key: string;
-    let label: string;
-    if (entry.kind === "currency") {
-      key = "services";
-      label = "Services & Currency";
-    } else {
-      const itemTags =
-        entry.item_id !== null
-          ? input.tagsByItemId.get(entry.item_id)
-          : undefined;
-      const primaryTag =
-        itemTags !== undefined ? pickPrimaryTag(itemTags) : undefined;
-      if (primaryTag !== undefined) {
-        key = `tag:${primaryTag.tag_id}`;
-        label = primaryTag.name;
-      } else {
-        key = "untagged";
-        label = "Other items";
-      }
-    }
-
-    const spent = Math.abs(delta);
-    const existing = categoryMap.get(key);
-    if (existing !== undefined) {
-      existing.spentUnits += spent;
-      existing.entryCount += 1;
-    } else {
-      categoryMap.set(key, {
-        key,
-        label,
-        spentUnits: spent,
-        entryCount: 1,
+  if (points.length === 1) {
+    const first = daysAsc[0];
+    const end = points[0];
+    if (first !== undefined && end !== undefined) {
+      points.unshift({
+        key: "start",
+        label: "Start",
+        units: Math.max(0, end.units - first.netDelta),
       });
     }
   }
 
-  const spendingCategories: SpendingCategorySummary[] = [
-    ...categoryMap.values(),
-  ]
-    .map((category) => ({
-      ...category,
-      share: periodSpentUnits > 0 ? category.spentUnits / periodSpentUnits : 0,
-    }))
-    .sort(
-      (a, b) => b.spentUnits - a.spentUnits || a.label.localeCompare(b.label),
-    );
+  let peakUnits = 0;
+  for (const point of points) {
+    if (point.units > peakUnits) {
+      peakUnits = point.units;
+    }
+  }
+
+  const unitValue = primaryUnitValue(system);
+  const axisMaxUnits = Math.max(
+    unitValue,
+    Math.round(niceCeiling(peakUnits / unitValue) * unitValue),
+  );
 
   return {
-    currentPurseUnits,
-    currentGearUnits,
-    currentNetWorthUnits,
-    periodEarnedUnits,
-    periodSpentUnits,
-    periodNetUnits,
-    buckets,
-    spendingCategories,
-    hasActivity: buckets.length > 0,
+    points,
+    axisMaxUnits,
+    ticks: [axisMaxUnits, Math.round(axisMaxUnits / 2), 0],
   };
 };

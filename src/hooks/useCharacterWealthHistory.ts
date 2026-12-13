@@ -1,35 +1,30 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
-import type { Tag } from "@/db/schema";
-import { ledgerTable } from "@/db/schema";
+import { itemsTable, ledgerTable } from "@/db/schema";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterGearValue } from "@/hooks/useCharacterGearValue";
-import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
-import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useWatchedQuery } from "@/hooks/useWatchedQuery";
 import {
   baseToLedgerCopper,
   purseToBase,
   type CurrencySystem,
 } from "@/utils/currency";
-import type { WealthLedgerEntry } from "@/utils/wealthHistory";
-import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import type { NetWorthLedgerEntry } from "@/utils/wealthHistory";
+import { and, desc, eq, isNotNull, ne, or } from "drizzle-orm";
 
 interface LoadedWealthLedger {
   characterId: number;
-  entries: WealthLedgerEntry[];
+  entries: NetWorthLedgerEntry[];
 }
 
 interface CharacterWealthHistoryResult {
   isReady: boolean;
   error: Error | undefined;
   system: CurrencySystem;
-  entries: readonly WealthLedgerEntry[];
-  currentPurseUnits: number;
-  currentGearUnits: number;
-  tagsByItemId: ReadonlyMap<number, readonly Tag[]>;
+  entries: readonly NetWorthLedgerEntry[];
+  currentNetWorthUnits: number;
 }
 
-const EMPTY_ENTRIES: readonly WealthLedgerEntry[] = [];
+const EMPTY_ENTRIES: readonly NetWorthLedgerEntry[] = [];
 const EMPTY_LOADED: LoadedWealthLedger = {
   characterId: -1,
   entries: [],
@@ -38,21 +33,27 @@ const EMPTY_LOADED: LoadedWealthLedger = {
 const queryWealthLedger = (
   db: AppDatabase,
   characterId: number,
-): Promise<WealthLedgerEntry[]> =>
+): Promise<NetWorthLedgerEntry[]> =>
   db
     .select({
       timestamp: ledgerTable.timestamp,
-      kind: ledgerTable.kind,
-      event_type: ledgerTable.event_type,
-      item_id: ledgerTable.item_id,
       value_delta: ledgerTable.value_delta,
+      quantity_delta: ledgerTable.quantity_delta,
+      item_value: itemsTable.value,
+      item_value_currency: itemsTable.value_currency,
     })
     .from(ledgerTable)
+    .leftJoin(itemsTable, eq(ledgerTable.item_id, itemsTable.item_id))
     .where(
       and(
         eq(ledgerTable.character_id, characterId),
-        isNotNull(ledgerTable.value_delta),
-        ne(ledgerTable.value_delta, 0),
+        or(
+          and(isNotNull(ledgerTable.value_delta), ne(ledgerTable.value_delta, 0)),
+          and(
+            isNotNull(ledgerTable.quantity_delta),
+            ne(ledgerTable.quantity_delta, 0),
+          ),
+        ),
       ),
     )
     .orderBy(desc(ledgerTable.timestamp), desc(ledgerTable.ledger_id));
@@ -62,11 +63,9 @@ export const useCharacterWealthHistory = (
 ): CharacterWealthHistoryResult => {
   const currencies = useCharacterCurrencies(characterId);
   const gearValue = useCharacterGearValue(characterId, currencies);
-  const characterTags = useCharacterTags(characterId);
-  const tagsByItemId = useCharacterItemTags(characterId, characterTags);
 
   const ledgerQuery = useWatchedQuery<LoadedWealthLedger>({
-    tables: ["ledger"],
+    tables: ["ledger", "items"],
     queryFn: (db) =>
       queryWealthLedger(db, characterId).then((entries) => ({
         characterId,
@@ -98,8 +97,6 @@ export const useCharacterWealthHistory = (
     error: currencies.error ?? gearValue.error ?? ledgerQuery.error,
     system: currencies.system,
     entries,
-    currentPurseUnits,
-    currentGearUnits,
-    tagsByItemId,
+    currentNetWorthUnits: currentPurseUnits + currentGearUnits,
   };
 };

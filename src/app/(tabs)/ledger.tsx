@@ -124,7 +124,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           headerRight: () => (
             <View style={styles.headerActions}>
               <HeaderIconButton
-                accessibilityLabel="Wealth history"
+                accessibilityLabel="Net worth"
                 testID="ledger-wealth-button"
                 onPress={() => {
                   router.push("/WealthHistory");
