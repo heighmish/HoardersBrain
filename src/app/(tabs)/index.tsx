@@ -7,6 +7,7 @@ import InventorySearchDock from "@/components/inventory/InventorySearchDock";
 import type { InventoryRow } from "@/components/inventory/types";
 import InventorySummaryStrip from "@/components/InventorySummaryStrip";
 import { CharacterSwitcherButton } from "@/components/TabHeaderActions";
+import { useCharacterAttributes } from "@/hooks/useCharacterAttributes";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
@@ -52,6 +53,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const storageLocations = useCharacterContainers(character.id);
   const allItems = useCharacterItems(character.id);
   const allTags = useCharacterTags(character.id);
+  const allAttributes = useCharacterAttributes(character.id);
   const tagsByItemId = useCharacterItemTags(character.id, allTags);
   const currencies = useCharacterCurrencies(character.id);
 
@@ -71,6 +73,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     storageLocations,
     allItems,
     allTags,
+    allAttributes,
     tagsByItemId,
     currencySystem: currencies.system,
   });

@@ -7,7 +7,7 @@ import {
   INVENTORY_COLUMNS_BY_KEY,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
-import type { Item, Storage, Tag } from "@/db/schema";
+import type { AttributeDefinition, Item, Storage, Tag } from "@/db/schema";
 import type { LiveListResult } from "@/hooks/queryState";
 import type {
   ContainerScopeState,
@@ -19,7 +19,10 @@ import {
   formatBaseInPrimary,
   sumItemBaseValue,
 } from "@/utils/currency";
-import { itemMatchesFilter } from "@/utils/inventoryFilter";
+import {
+  itemMatchesFilter,
+  parseAttributeFilterToken,
+} from "@/utils/inventoryFilter";
 import type { TagFilterToken } from "@/utils/inventoryFilter";
 import type { InventorySortState } from "@/utils/inventorySort";
 import { sortInventoryItems } from "@/utils/inventorySort";
@@ -37,6 +40,7 @@ interface InventoryViewInput {
   storageLocations: LiveListResult<Storage>;
   allItems: LiveListResult<Item>;
   allTags: readonly Tag[];
+  allAttributes: readonly AttributeDefinition[];
   tagsByItemId: ReadonlyMap<number, Tag[]>;
   currencySystem: CurrencySystem;
 }
@@ -193,6 +197,7 @@ const buildInventoryRows = ({
 const buildActiveTagChips = (
   tagFilters: readonly TagFilterToken[],
   tagById: ReadonlyMap<number, Tag>,
+  attributeById: ReadonlyMap<number, AttributeDefinition>,
 ): ActiveTagChip[] => {
   const chips: ActiveTagChip[] = [];
   for (const token of tagFilters) {
@@ -200,15 +205,27 @@ const buildActiveTagChips = (
       chips.push({ token, label: "Usable" });
       continue;
     }
-    const tag = tagById.get(token);
-    if (tag !== undefined) {
-      chips.push({ token, label: tag.name });
+    if (typeof token === "number") {
+      const tag = tagById.get(token);
+      if (tag !== undefined) {
+        chips.push({ token, label: tag.name });
+      }
+      continue;
+    }
+    const attributeId = parseAttributeFilterToken(token);
+    const attribute =
+      attributeId === null ? undefined : attributeById.get(attributeId);
+    if (attribute !== undefined) {
+      chips.push({ token, label: attribute.name });
     }
   }
   return chips;
 };
 
-const buildTagFilterChips = (allTags: readonly Tag[]): TagFilterChip[] => [
+const buildTagFilterChips = (
+  allTags: readonly Tag[],
+  allAttributes: readonly AttributeDefinition[],
+): TagFilterChip[] => [
   {
     key: "filter-tag-usable",
     label: "Usable",
@@ -220,6 +237,12 @@ const buildTagFilterChips = (allTags: readonly Tag[]): TagFilterChip[] => [
     label: tag.name,
     testID: `filter-tag-${testIDSlug(tag.name)}`,
     value: tag.tag_id,
+  })),
+  ...allAttributes.map((attribute) => ({
+    key: `filter-attr-${attribute.attribute_id}`,
+    label: attribute.name,
+    testID: `filter-attr-${testIDSlug(attribute.name)}`,
+    value: `attr:${attribute.attribute_id}` as const,
   })),
 ];
 
@@ -236,6 +259,7 @@ export const useInventoryView = ({
   storageLocations,
   allItems,
   allTags,
+  allAttributes,
   tagsByItemId,
   currencySystem,
 }: InventoryViewInput): InventoryViewModel => {
@@ -244,18 +268,32 @@ export const useInventoryView = ({
   "use memo";
 
   const tagById = new Map(allTags.map((tag) => [tag.tag_id, tag]));
-
-  // Ignore tag filters for tags that were deleted in settings.
-  const effectiveTagFilters = tagFilters.filter(
-    (token) => token === "usable" || tagById.has(token),
+  const attributeById = new Map(
+    allAttributes.map((attribute) => [attribute.attribute_id, attribute]),
   );
+
+  // Ignore filters for tags or attributes that were deleted in settings.
+  const effectiveTagFilters = tagFilters.filter((token) => {
+    if (token === "usable") {
+      return true;
+    }
+    if (typeof token === "number") {
+      return tagById.has(token);
+    }
+    const attributeId = parseAttributeFilterToken(token);
+    return attributeId !== null && attributeById.has(attributeId);
+  });
 
   const isFiltering =
     effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
   const scope: InventoryViewScope = isFiltering ? "filter" : "browse";
 
-  const activeTagChips = buildActiveTagChips(effectiveTagFilters, tagById);
-  const tagFilterChips = buildTagFilterChips(allTags);
+  const activeTagChips = buildActiveTagChips(
+    effectiveTagFilters,
+    tagById,
+    attributeById,
+  );
+  const tagFilterChips = buildTagFilterChips(allTags, allAttributes);
 
   // Drop active sort when its column is hidden so rows never stay sorted by an
   // invisible criterion with no indicator.
@@ -280,10 +318,16 @@ export const useInventoryView = ({
   const filteredItems = !isFiltering
     ? activeItems
     : activeItems.filter((item) =>
-        itemMatchesFilter(item, tagsByItemId.get(item.item_id) ?? [], tagById, {
-          query: effectiveQuery,
-          tagFilters: effectiveTagFilters,
-        }),
+        itemMatchesFilter(
+          item,
+          tagsByItemId.get(item.item_id) ?? [],
+          tagById,
+          {
+            query: effectiveQuery,
+            tagFilters: effectiveTagFilters,
+          },
+          allAttributes,
+        ),
       );
 
   const itemsByContainer = new Map<number, Item[]>();

@@ -1,6 +1,10 @@
-import type { Item, Tag } from "@/db/schema";
+import type { AttributeDefinition, Item, Tag } from "@/db/schema";
+import {
+  getItemAttributeValue,
+  itemHasActiveAttribute,
+} from "@/utils/attributes";
 
-export type TagFilterToken = "usable" | number;
+export type TagFilterToken = "usable" | number | `attr:${number}`;
 
 interface InventoryFilterCriteria {
   query: string;
@@ -8,8 +12,19 @@ interface InventoryFilterCriteria {
 }
 
 const USABLE_TAG_TOKEN = "usable";
+const ATTR_TOKEN_PREFIX = "attr:";
 // Same minimum as "common": 3-letter "usa" would match every usable item.
 const MIN_USABLE_QUERY_LENGTH = 4;
+
+export const parseAttributeFilterToken = (
+  token: TagFilterToken,
+): number | null => {
+  if (typeof token !== "string" || !token.startsWith(ATTR_TOKEN_PREFIX)) {
+    return null;
+  }
+  const id = Number(token.slice(ATTR_TOKEN_PREFIX.length));
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 const isItemUsable = (itemTags: readonly Tag[]): boolean =>
   itemTags.some((tag) => tag.is_usable);
@@ -24,15 +39,29 @@ const matchesUsableKeyword = (
   isItemUsable(itemTags);
 
 export const itemMatchesFilter = (
-  item: Pick<Item, "name" | "description" | "rarity">,
+  item: Pick<Item, "name" | "description" | "rarity" | "properties">,
   itemTags: readonly Tag[],
   tagById: ReadonlyMap<number, Tag>,
   criteria: InventoryFilterCriteria,
+  allAttributes: readonly AttributeDefinition[] = [],
 ): boolean => {
-  // AND semantics: every selected tag token must match the item.
+  // AND semantics: every selected tag or attribute token must match the item.
   const matchesTagToken = (token: TagFilterToken): boolean => {
     if (token === USABLE_TAG_TOKEN) {
       return isItemUsable(itemTags);
+    }
+    if (typeof token === "string") {
+      const attributeId = parseAttributeFilterToken(token);
+      if (attributeId === null) {
+        return false;
+      }
+      const definition = allAttributes.find(
+        (attribute) => attribute.attribute_id === attributeId,
+      );
+      return (
+        definition !== undefined &&
+        itemHasActiveAttribute(item.properties, definition)
+      );
     }
     return itemTags.some(
       (tag) => tag.tag_id === token || tag.parent_tag_id === token,
@@ -66,7 +95,7 @@ export const itemMatchesFilter = (
   if (item.description?.toLowerCase().includes(normalizedQuery)) {
     return true;
   }
-  return itemTags.some((tag) => {
+  const tagMatch = itemTags.some((tag) => {
     if (tag.name.toLowerCase().includes(normalizedQuery)) {
       return true;
     }
@@ -75,6 +104,36 @@ export const itemMatchesFilter = (
       if (parent?.name.toLowerCase().includes(normalizedQuery)) {
         return true;
       }
+    }
+    return false;
+  });
+  if (tagMatch) {
+    return true;
+  }
+
+  if (allAttributes.length === 0 || item.properties == null) {
+    return false;
+  }
+
+  return allAttributes.some((definition) => {
+    const value = getItemAttributeValue(item.properties, definition);
+    if (value === null) {
+      return false;
+    }
+    if (definition.name.toLowerCase().includes(normalizedQuery)) {
+      return true;
+    }
+    if (
+      typeof value === "string" &&
+      value.toLowerCase().includes(normalizedQuery)
+    ) {
+      return true;
+    }
+    if (
+      typeof value === "number" &&
+      String(value).toLowerCase().includes(normalizedQuery)
+    ) {
+      return true;
     }
     return false;
   });
