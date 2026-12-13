@@ -5,6 +5,7 @@ import { layout, radius, spacing } from "@/constants/theme";
 import type { Item, Storage } from "@/db/schema";
 import { useCharacter } from "@/hooks/useCharacter";
 import type { CharacterCurrencies } from "@/hooks/useCharacterCurrencies";
+import { useCharacterEncumbranceBands } from "@/hooks/useCharacterEncumbranceBands";
 import { useLayout } from "@/hooks/useLayout";
 import { useTheme } from "@/stores/ThemeContext";
 import {
@@ -129,6 +130,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   const theme = useTheme();
   const { shouldStack: stackTiles } = useLayout();
   const character = useCharacter(characterId);
+  const bands = useCharacterEncumbranceBands(characterId);
 
   if (character.status === "error") {
     return (
@@ -149,9 +151,17 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   const compactPurse = formatCompactPurse(system, purse);
   const currencyAccessibilityLabel = `Currency, ${primaryValue.toFixed(2)} ${system.primaryDenomination}, ${formatPurseSummary(system, purse)}`;
 
-  const showEncumbrance = character.data.weight_tracking && encumbranceReady;
+  const showEncumbrance =
+    character.data.weight_tracking &&
+    encumbranceReady &&
+    (bands.isReady || bands.error !== undefined);
   const summary = showEncumbrance
-    ? summarizeEncumbrance(items, containers, character.data.max_encumbrance)
+    ? summarizeEncumbrance(
+        items,
+        containers,
+        character.data.max_encumbrance,
+        bands.data,
+      )
     : null;
   const encumbrance =
     summary !== null ? { ...summary, color: theme.colors[summary.tone] } : null;
@@ -236,7 +246,7 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
                   numberOfLines={1}
                   style={styles.shrink}
                 >
-                  {encumbrance.tone === "success"
+                  {encumbrance.isBaseBand
                     ? `${encumbrance.percent}% load`
                     : `${encumbrance.percent}% load · ${encumbrance.statusLabel}`}
                 </ThemedText>
