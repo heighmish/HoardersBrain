@@ -38,7 +38,7 @@ const DAY_OTHER_YEAR_FORMATTER = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 
-const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
+export const parseLedgerTimestamp = (timestamp: string | null): Date | null => {
   if (timestamp === null || timestamp.length === 0) {
     return null;
   }
@@ -87,7 +87,7 @@ const formatDayRangeHeading = (
 
 const UNKNOWN_DAY_KEY = "unknown";
 
-const toDayKey = (date: Date): string =>
+export const toDayKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 interface LedgerDayGroupEntry {
