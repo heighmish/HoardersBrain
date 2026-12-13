@@ -3,6 +3,7 @@ import {
   AttributeDefinition,
   attributeDefinitionsTable,
   AttributeValueType,
+  charactersTable,
 } from "@/db/schema";
 import {
   AttributeValue,
@@ -10,7 +11,7 @@ import {
   ItemAttributeValues,
   parseItemProperties,
 } from "@/utils/attributes";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import type { RepositoryTransaction } from "./txHelpers";
 
 const DEFAULT_ATTRIBUTE_NAME = "Attunement";
@@ -37,10 +38,47 @@ const activeAttributeScope = (characterId: number) =>
     isNull(attributeDefinitionsTable.deleted_at),
   );
 
+const loadAllActiveAttributesInTx = (
+  tx: RepositoryTransaction,
+): AttributeDefinition[] =>
+  tx
+    .select({ definition: attributeDefinitionsTable })
+    .from(attributeDefinitionsTable)
+    .leftJoin(
+      charactersTable,
+      eq(attributeDefinitionsTable.character_id, charactersTable.character_id),
+    )
+    .where(
+      and(
+        isNull(attributeDefinitionsTable.deleted_at),
+        or(
+          isNull(attributeDefinitionsTable.character_id),
+          isNull(charactersTable.deleted_at),
+        ),
+      ),
+    )
+    .all()
+    .map((row) => row.definition);
+
 export const seedDefaultAttributesInTx = (
   tx: RepositoryTransaction,
   characterId: number,
 ): void => {
+  const existingGlobal = tx
+    .select({ attribute_id: attributeDefinitionsTable.attribute_id })
+    .from(attributeDefinitionsTable)
+    .where(
+      and(
+        isNull(attributeDefinitionsTable.character_id),
+        isNull(attributeDefinitionsTable.deleted_at),
+        sql`lower(${attributeDefinitionsTable.name}) = ${DEFAULT_ATTRIBUTE_NAME.toLowerCase()}`,
+      ),
+    )
+    .get();
+  if (existingGlobal !== undefined) {
+    return;
+  }
+
   tx.insert(attributeDefinitionsTable)
     .values({
       character_id: characterId,
@@ -83,9 +121,12 @@ export const createAttributeDefinition = async (
 
   return db.transaction((tx) => {
     const visible = loadActiveAttributesInTx(tx, input.characterId);
+    const candidates = input.isGlobal
+      ? loadAllActiveAttributesInTx(tx)
+      : visible;
     const lowerName = trimmed.toLowerCase();
 
-    if (visible.some((attr) => attr.name.toLowerCase() === lowerName)) {
+    if (candidates.some((attr) => attr.name.toLowerCase() === lowerName)) {
       throw new AttributeValidationError(
         `An attribute named "${trimmed}" already exists`,
       );
@@ -142,19 +183,9 @@ export const updateAttributeDefinition = async (
     }
 
     const targetCharacterId = input.isGlobal ? null : ownerCharacterId;
-    const scopeCandidates =
-      ownerCharacterId !== null
-        ? loadActiveAttributesInTx(tx, ownerCharacterId)
-        : tx
-            .select()
-            .from(attributeDefinitionsTable)
-            .where(
-              and(
-                isNull(attributeDefinitionsTable.character_id),
-                isNull(attributeDefinitionsTable.deleted_at),
-              ),
-            )
-            .all();
+    const scopeCandidates = input.isGlobal
+      ? loadAllActiveAttributesInTx(tx)
+      : loadActiveAttributesInTx(tx, ownerCharacterId!);
 
     const lowerName = trimmed.toLowerCase();
     const collision = scopeCandidates.some(

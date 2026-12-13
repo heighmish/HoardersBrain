@@ -45,7 +45,6 @@ export const itemMatchesFilter = (
   criteria: InventoryFilterCriteria,
   allAttributes: readonly AttributeDefinition[] = [],
 ): boolean => {
-  // AND semantics: every selected tag or attribute token must match the item.
   const matchesTagToken = (token: TagFilterToken): boolean => {
     if (token === USABLE_TAG_TOKEN) {
       return isItemUsable(itemTags);

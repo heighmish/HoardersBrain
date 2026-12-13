@@ -272,8 +272,7 @@ export const useInventoryView = ({
     allAttributes.map((attribute) => [attribute.attribute_id, attribute]),
   );
 
-  // Ignore filters for tags or attributes that were deleted in settings.
-  const effectiveTagFilters = tagFilters.filter((token) => {
+  const activeFilterTokens = tagFilters.filter((token) => {
     if (token === "usable") {
       return true;
     }
@@ -285,11 +284,11 @@ export const useInventoryView = ({
   });
 
   const isFiltering =
-    effectiveQuery.trim().length > 0 || effectiveTagFilters.length > 0;
+    effectiveQuery.trim().length > 0 || activeFilterTokens.length > 0;
   const scope: InventoryViewScope = isFiltering ? "filter" : "browse";
 
   const activeTagChips = buildActiveTagChips(
-    effectiveTagFilters,
+    activeFilterTokens,
     tagById,
     attributeById,
   );
@@ -324,7 +323,7 @@ export const useInventoryView = ({
           tagById,
           {
             query: effectiveQuery,
-            tagFilters: effectiveTagFilters,
+            tagFilters: activeFilterTokens,
           },
           allAttributes,
         ),

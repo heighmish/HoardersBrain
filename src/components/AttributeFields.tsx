@@ -50,7 +50,6 @@ const NumberAttributeField = ({
     }
 
     setDraftText(text);
-    onChange(definition.attribute_id, null);
   };
 
   return (
