@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useIsFocused } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import React, { useDeferredValue, useRef, useState } from "react";
 import { AccessibilityInfo, FlatList, StyleSheet, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
@@ -14,6 +14,7 @@ import FloatingSearchDock, {
 import LedgerRowItem from "@/components/ledger/LedgerRowItem";
 import {
   CharacterSwitcherButton,
+  HeaderIconButton,
   SettingsHeaderButton,
 } from "@/components/TabHeaderActions";
 import { layout, spacing } from "@/constants/theme";
@@ -121,7 +122,22 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           ),
           headerTitle: () => <></>,
           headerRight: () => (
-            <SettingsHeaderButton testID="ledger-settings-button" />
+            <View style={styles.headerActions}>
+              <HeaderIconButton
+                accessibilityLabel="Wealth history"
+                testID="ledger-wealth-button"
+                onPress={() => {
+                  router.push("/WealthHistory");
+                }}
+              >
+                <Ionicons
+                  name="stats-chart-outline"
+                  size={22}
+                  color={theme.colors.accent}
+                />
+              </HeaderIconButton>
+              <SettingsHeaderButton testID="ledger-settings-button" />
+            </View>
           ),
         }}
       />
@@ -235,6 +251,11 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
   },
   errorText: {
     paddingHorizontal: spacing.md,
