@@ -4,6 +4,7 @@ import {
   Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
+import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
@@ -23,7 +24,9 @@ import { useContainer } from "@/hooks/useContainer";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { returnToInventory } from "@/utils/navigation";
 import {
+  formatDecimal,
   parseNonNegative,
+  parsePositiveNumber,
   stepDecimalText,
   type NonNegativeNumber,
 } from "@/utils/numbers";
@@ -104,6 +107,12 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
   const [weightText, setWeightText] = useState(
     initialStorage === null ? "0" : String(initialStorage.weight),
   );
+  const [capacityText, setCapacityText] = useState(
+    initialStorage?.max_capacity !== null &&
+      initialStorage?.max_capacity !== undefined
+      ? formatDecimal(initialStorage.max_capacity)
+      : "",
+  );
   const [rarityExpanded, setRarityExpanded] = useState(false);
 
   const patch = (next: Partial<StorageDraft>) =>
@@ -116,19 +125,25 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
   const normalizedDescription = trimmedOrNull(draft.description);
   const initialDescription = trimmedOrNull(initialStorage?.description);
   const parsedWeight = parseNonNegative(weightText);
+  const capacityTrimmed = capacityText.trim();
+  const parsedCapacity =
+    capacityTrimmed.length === 0 ? null : parsePositiveNumber(capacityTrimmed);
+  const capacityInvalid =
+    capacityTrimmed.length > 0 && parsedCapacity === null;
 
   const isDirty =
     initialStorage !== null &&
     (draft.name.trim() !== initialStorage.name ||
       normalizedDescription !== initialDescription ||
       parsedWeight !== initialStorage.weight ||
+      parsedCapacity !== (initialStorage.max_capacity ?? null) ||
       draft.carrying !== initialStorage.carrying ||
       draft.is_fixed_weight !== initialStorage.is_fixed_weight ||
       draft.rarity !== initialStorage.rarity);
 
   const submit = () => {
     const trimmedName = draft.name.trim();
-    if (trimmedName.length === 0 || (isEditing && !isDirty)) {
+    if (trimmedName.length === 0 || capacityInvalid || (isEditing && !isDirty)) {
       return;
     }
 
@@ -139,6 +154,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
       name: trimmedName,
       description: normalizedDescription,
       weight: parsedWeight,
+      max_capacity: parsedCapacity,
       character_id: initialStorage?.character_id ?? character.id,
       properties: initialStorage?.properties ?? null,
     };
@@ -168,6 +184,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           disabled={
             submitting ||
             draft.name.trim().length === 0 ||
+            capacityInvalid ||
             (isEditing && !isDirty)
           }
           fullWidth
@@ -190,6 +207,21 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           onChangeText={setWeightText}
           buttonDecrement={() => adjustWeight(-0.5)}
           buttonIncrement={() => adjustWeight(0.5)}
+        />
+      </Section>
+
+      <Section label="Capacity limit">
+        <Input
+          keyboardType="decimal-pad"
+          value={capacityText}
+          onChangeText={setCapacityText}
+          placeholder="No limit"
+          accessibilityLabel="Capacity limit"
+          testID="storage-capacity-input"
+        />
+        <InlineError
+          message={capacityInvalid ? "Enter a number greater than 0" : null}
+          testID="storage-capacity-error"
         />
       </Section>
 

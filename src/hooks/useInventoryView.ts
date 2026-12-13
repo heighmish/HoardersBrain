@@ -147,6 +147,7 @@ const buildInventoryRows = ({
       type: "container-header",
       storage,
       itemCount: items.length,
+      contentsWeight,
       effectiveWeight,
       valueLabel: headerValueLabel(currencySystem, items),
       isCollapsed,

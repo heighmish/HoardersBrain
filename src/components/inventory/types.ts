@@ -13,6 +13,7 @@ export type InventoryRow =
       type: "container-header";
       storage: Storage;
       itemCount: number;
+      contentsWeight: number;
       effectiveWeight: number;
       valueLabel: string | null;
       isCollapsed: boolean;

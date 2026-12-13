@@ -5,7 +5,10 @@ import { useDatabase } from "@/db/DatabaseProvider";
 import { Item, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { formatWeight } from "@/utils/encumbrance";
+import {
+  formatWeight,
+  summarizeContainerCapacity,
+} from "@/utils/encumbrance";
 import { InventorySortKey, InventorySortState } from "@/utils/inventorySort";
 import { openAddItemFlow } from "@/utils/navigation";
 import { formatCount } from "@/utils/text";
@@ -83,6 +86,7 @@ const HeaderCard: React.FC<{
 export interface StorageContainerHeaderProps {
   storage: Storage;
   itemCount: number;
+  contentsWeight: number;
   effectiveWeight: number;
   valueLabel: string | null;
   isCollapsed: boolean;
@@ -94,6 +98,7 @@ export interface StorageContainerHeaderProps {
 export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   storage,
   itemCount,
+  contentsWeight,
   effectiveWeight,
   valueLabel,
   isCollapsed,
@@ -105,9 +110,20 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
   const db = useDatabase();
   const { prefs } = useInventoryDisplay();
 
+  const capacity = summarizeContainerCapacity(
+    contentsWeight,
+    storage.max_capacity,
+  );
+  const isOverCapacity = prefs.showWeight && capacity?.isOverLimit === true;
+
   const metaParts: string[] = [];
   if (prefs.showWeight) {
     metaParts.push(`Weight ${formatWeight(effectiveWeight)}`);
+    if (capacity !== null) {
+      metaParts.push(
+        `Capacity ${capacity.usedFormatted}/${capacity.limitFormatted}`,
+      );
+    }
   }
   if (storage.is_fixed_weight) {
     metaParts.push("Fixed");
@@ -119,6 +135,10 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
     metaParts.push(valueLabel);
   }
   metaParts.push(formatCount(itemCount, "item"));
+
+  const accessibilityParts = isOverCapacity
+    ? [...metaParts, "Over capacity"]
+    : metaParts;
 
   const isStandaloneCard = isCollapsed || itemCount === 0;
 
@@ -154,7 +174,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: !isCollapsed }}
-          accessibilityLabel={`${storage.name}, ${metaParts.join(", ")}`}
+          accessibilityLabel={`${storage.name}, ${accessibilityParts.join(", ")}`}
           onPress={onToggleCollapse}
           style={({ pressed }) => [
             styles.collapseButton,
@@ -174,6 +194,15 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
             <ThemedText variant="caption" tabularNums>
               {metaParts.join(" · ")}
             </ThemedText>
+            {isOverCapacity ? (
+              <ThemedText
+                variant="caption"
+                style={[styles.overLimitLabel, { color: theme.colors.error }]}
+                testID={`container-over-capacity-${storage.storage_location_id}`}
+              >
+                Over limit
+              </ThemedText>
+            ) : null}
           </View>
         </Pressable>
         <IconButton
@@ -381,6 +410,9 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: spacing.xs,
+  },
+  overLimitLabel: {
+    fontWeight: "600",
   },
   emptyRow: {
     flexDirection: "row",
