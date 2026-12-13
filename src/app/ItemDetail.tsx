@@ -220,7 +220,7 @@ const ItemDetailFields = ({
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
     { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
-    { compareWeight: showWeight, availableTags: allTags },
+    { compareWeight: showWeight, availableTags: allTags, currencySystem },
   );
   const inLibraryTemplate =
     templates.isReady && templateStatus === "synced"

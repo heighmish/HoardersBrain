@@ -36,10 +36,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   const theme = useTheme();
   const price =
     currencySystem === undefined
-      ? {
-          value: template.value,
-          value_currency: template.value_currency,
-        }
+      ? template
       : resolveItemPriceForSystem(template, currencySystem);
   const metadata = [
     showWeight ? `Weight ${formatWeight(template.weight)}` : "",

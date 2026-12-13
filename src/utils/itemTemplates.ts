@@ -1,6 +1,10 @@
 import type { Rarity } from "@/constants/databaseTypes";
 import type { ItemTemplate, Tag } from "@/db/schema";
-import type { CoinDenomination } from "@/utils/currency";
+import {
+  type CoinDenomination,
+  type CurrencySystem,
+  resolveItemPriceForSystem,
+} from "@/utils/currency";
 import { trimmedOrNull } from "@/utils/text";
 
 const normalizeName = (name: string): string => name.trim().toLowerCase();
@@ -112,9 +116,18 @@ interface TemplateDraft {
 export const getTemplateMatchStatus = (
   template: ItemTemplate | undefined,
   draft: TemplateDraft,
-  options?: { compareWeight?: boolean; availableTags?: readonly Tag[] },
+  options?: {
+    compareWeight?: boolean;
+    availableTags?: readonly Tag[];
+    currencySystem?: CurrencySystem;
+  },
 ): TemplateMatchStatus => {
   if (template === undefined) return "none";
+
+  const templatePrice =
+    options?.currencySystem === undefined
+      ? template
+      : resolveItemPriceForSystem(template, options.currencySystem);
 
   const availableLower =
     options?.availableTags === undefined
@@ -132,10 +145,10 @@ export const getTemplateMatchStatus = (
   const weightMatches =
     options?.compareWeight === false || template.weight === draft.weight;
   const rarityMatches = template.rarity === draft.rarity;
-  const valueMatches = (template.value ?? null) === (draft.value ?? null);
+  const valueMatches = (templatePrice.value ?? null) === (draft.value ?? null);
   const currencyMatches =
     draft.value === null ||
-    (template.value_currency ?? null) === (draft.value_currency ?? null);
+    (templatePrice.value_currency ?? null) === (draft.value_currency ?? null);
   const tagsMatch = tagSetsEqual(templateTagNames, draft.tagNames);
 
   return descriptionMatches &&

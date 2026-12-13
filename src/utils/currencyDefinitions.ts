@@ -4,7 +4,7 @@
  * a transaction; nothing here touches the database.
  */
 
-import type { CoinPurse } from "@/utils/currency";
+import type { CoinPurse, PricedItemLike } from "@/utils/currency";
 import { formatDecimal, gcd } from "@/utils/numbers";
 
 export const MAX_CURRENCIES = 6;
@@ -65,7 +65,19 @@ export interface CurrencyWritePlan {
   targetUnitValue: number;
   name: string;
   abbreviation: string;
+  /** Set when an edited coin's value changes relative to the rescaled set. */
+  revaluation: { unitValueDelta: number; rateLabel: string } | null;
 }
+
+export const formatCoinRate = (
+  abbreviation: string,
+  direction: RateDirection,
+  count: number,
+  referenceAbbreviation: string,
+): string =>
+  direction === "each"
+    ? `1 ${abbreviation} = ${count} ${referenceAbbreviation}`
+    : `${count} ${abbreviation} = 1 ${referenceAbbreviation}`;
 
 export interface CurrencyDeletionPlan {
   /** currency_id -> new amount for remaining coins that change. */
@@ -87,11 +99,6 @@ const sortByValueDesc = <T extends { unit_value: number; currency_id: number }>(
 
 const normalizeAbbreviation = (abbreviation: string): string =>
   abbreviation.trim().toLowerCase();
-
-interface PricedItemLike {
-  value: number | null;
-  value_currency: string | null;
-}
 
 /** How many item stacks are priced in `abbreviation` (case-insensitive). */
 export const countItemsPricedIn = (
@@ -238,9 +245,31 @@ export const planCurrencyWrite = (
     return { ok: false, error: { code: "primary_required" } };
   }
 
+  const unitValueDelta =
+    target === undefined ? 0 : targetUnitValue - target.unit_value * factor;
+  const revaluation =
+    unitValueDelta !== 0 && reference !== undefined
+      ? {
+          unitValueDelta,
+          rateLabel: formatCoinRate(
+            abbreviation,
+            input.rate.direction,
+            count,
+            reference.abbreviation,
+          ),
+        }
+      : null;
+
   return {
     ok: true,
-    plan: { factor, unitValues, targetUnitValue, name, abbreviation },
+    plan: {
+      factor,
+      unitValues,
+      targetUnitValue,
+      name,
+      abbreviation,
+      revaluation,
+    },
   };
 };
 

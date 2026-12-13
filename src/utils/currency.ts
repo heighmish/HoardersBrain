@@ -183,9 +183,12 @@ export const amountToBase = (
   return found === undefined ? 0 : Math.round(amount * found.unitBase);
 };
 
-interface ItemValueLike {
+export interface PricedItemLike {
   value: number | null;
   value_currency: CoinDenomination | null;
+}
+
+interface ItemValueLike extends PricedItemLike {
   quantity: number;
 }
 
@@ -214,42 +217,24 @@ export const sumItemBaseValue = (
   items: readonly ItemValueLike[],
 ): number => items.reduce((sum, item) => sum + itemStackBase(system, item), 0);
 
-interface PricedItemLike {
-  value: number | null;
-  value_currency: CoinDenomination | null;
-}
-
-interface ResolvedItemPrice {
-  value: NonNegativeNumber | null;
-  value_currency: CoinDenomination | null;
-}
+type ResolvedItemPrice =
+  | { value: NonNegativeNumber; value_currency: CoinDenomination }
+  | { value: null; value_currency: null };
 
 const findSharedExchangeableDenomination = (
   source: CurrencySystem,
   target: CurrencySystem,
 ): { source: Denomination; target: Denomination } | null => {
-  const lookup = (
-    abbreviation: CoinDenomination,
-  ): { source: Denomination; target: Denomination } | null => {
+  const candidates = [
+    target.primaryDenomination,
+    source.primaryDenomination,
+    ...target.byValueDesc.map((coin) => coin.abbreviation),
+  ];
+  for (const abbreviation of candidates) {
     const sourceCoin = findDenomination(source, abbreviation);
     const targetCoin = findDenomination(target, abbreviation);
-    return sourceCoin === undefined || targetCoin === undefined
-      ? null
-      : { source: sourceCoin, target: targetCoin };
-  };
-
-  const primaryTarget = lookup(target.primaryDenomination);
-  if (primaryTarget !== null) {
-    return primaryTarget;
-  }
-  const primarySource = lookup(source.primaryDenomination);
-  if (primarySource !== null) {
-    return primarySource;
-  }
-  for (const coin of target.byValueDesc) {
-    const shared = lookup(coin.abbreviation);
-    if (shared !== null) {
-      return shared;
+    if (sourceCoin !== undefined && targetCoin !== undefined) {
+      return { source: sourceCoin, target: targetCoin };
     }
   }
   return null;
@@ -302,9 +287,9 @@ export const resolveItemPriceForSystem = (
   }
 
   const raw =
-    (price.value * sourceDenomination.unitValue * shared.target.unitValue) /
-    (shared.source.unitValue * destination.unitValue);
-  const places = Math.max(2, precisionFor(destination.unitValue));
+    (price.value * sourceDenomination.unitBase * shared.target.unitBase) /
+    (shared.source.unitBase * destination.unitBase);
+  const places = Math.max(2, precisionFor(destination.unitBase));
   const rounded = Number(raw.toFixed(places));
   return {
     value: toNonNegative(rounded),

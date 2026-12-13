@@ -11,6 +11,7 @@ import { useTheme } from "@/stores/ThemeContext";
 import {
   CURRENCY_LOAD_ERROR,
   describeCoinRate,
+  formatCoinRate,
   MAX_CURRENCIES,
 } from "@/utils/currencyDefinitions";
 import { router } from "expo-router";
@@ -50,7 +51,12 @@ const coinSubtitle = (
 
   const rate = describeCoinRate(definitions, definition.currency_id);
   return rate !== null && rate.direction === "each"
-    ? `1 ${definition.abbreviation} = ${rate.count} ${rate.referenceAbbreviation}`
+    ? formatCoinRate(
+        definition.abbreviation,
+        rate.direction,
+        rate.count,
+        rate.referenceAbbreviation,
+      )
     : undefined;
 };
 

@@ -241,9 +241,7 @@ const CreateItemBody = ({
         rarity: initialTemplate?.rarity ?? "Common",
         weightText: String(initialTemplate?.weight ?? 1),
         valueText:
-          initialPrice?.value == null || initialPrice.value_currency == null
-            ? ""
-            : String(initialPrice.value),
+          initialPrice?.value == null ? "" : String(initialPrice.value),
         valueCurrency:
           initialPrice?.value_currency ?? currencySystem.primaryDenomination,
       } satisfies ItemDraftText,
@@ -270,7 +268,7 @@ const CreateItemBody = ({
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
     { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
-    { compareWeight: weightTracking, availableTags: allTags },
+    { compareWeight: weightTracking, availableTags: allTags, currencySystem },
   );
   const libraryTarget = matchingTemplate?.template_id ?? "new";
   const saveToLibrary =

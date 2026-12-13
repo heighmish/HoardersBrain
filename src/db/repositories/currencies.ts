@@ -238,32 +238,18 @@ export const updateCurrency = async (
       is_primary: input.isPrimary,
     });
 
-    const oldUnitValueScaled = target.unit_value * plan.factor;
-    if (plan.targetUnitValue !== oldUnitValueScaled) {
+    if (plan.revaluation !== null) {
       const held = wallet.purse[target.abbreviation] ?? 0;
       const rawDelta = target.is_exchangeable
-        ? held * (plan.targetUnitValue - oldUnitValueScaled)
+        ? held * plan.revaluation.unitValueDelta
         : 0;
-      const reference = wallet.definitions.find(
-        (definition) =>
-          definition.currency_id === input.rate.referenceCurrencyId,
-      );
-      const rateLabel =
-        reference === undefined
-          ? null
-          : input.rate.direction === "each"
-            ? `1 ${plan.abbreviation} = ${input.rate.count} ${reference.abbreviation}`
-            : `${input.rate.count} ${plan.abbreviation} = 1 ${reference.abbreviation}`;
       insertLedgerEntryInTx(tx, {
         character_id: characterId,
         kind: "currency",
         event_type: "currency_adjusted",
         value_delta: ledgerValueDelta(rawDelta),
         note: null,
-        message:
-          rateLabel === null
-            ? `Revalued ${plan.name}`
-            : `Revalued ${plan.name} (${rateLabel})`,
+        message: `Revalued ${plan.name} (${plan.revaluation.rateLabel})`,
       });
     }
   });

@@ -19,6 +19,7 @@ import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { resolveContainerId } from "@/utils/containers";
+import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
 import {
   filterItemTemplates,
   findItemTemplateByName,
@@ -141,12 +142,16 @@ const AddFromLibraryBody = ({
     }, "Failed to add items.");
   };
 
-  if (templates.error !== undefined) {
+  if (templates.error !== undefined || currencies.error !== undefined) {
     return (
       <Page title="Add item">
         <ScreenState
           kind="message"
-          message="Failed to load templates"
+          message={
+            templates.error !== undefined
+              ? "Failed to load templates"
+              : CURRENCY_LOAD_ERROR
+          }
           actionLabel="Back"
           onAction={() => router.back()}
         />
@@ -154,7 +159,7 @@ const AddFromLibraryBody = ({
     );
   }
 
-  if (!templates.isReady) {
+  if (!templates.isReady || !currencies.isReady) {
     return (
       <Page title="Add item">
         <ScreenState kind="loading" />
@@ -229,9 +234,7 @@ const AddFromLibraryBody = ({
                       key={template.template_id}
                       template={template}
                       showWeight={weightTracking}
-                      currencySystem={
-                        currencies.isReady ? currencies.system : undefined
-                      }
+                      currencySystem={currencies.system}
                       testID={`library-pick-template-${template.template_id}`}
                       onPress={() => openTemplate(template)}
                       trailing={
