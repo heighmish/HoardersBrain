@@ -72,32 +72,34 @@ const formatLedgerDayHeading = (date: Date, reference: Date): string => {
   return formatter.format(date);
 };
 
-const UNKNOWN_DAY_KEY = "unknown";
+const formatDayRangeHeading = (
+  minDate: Date,
+  maxDate: Date,
+  reference: Date,
+): string => {
+  const day = formatLedgerDayHeading(minDate, reference);
+  const startTime = TIME_FORMATTER.format(minDate);
+  const endTime = TIME_FORMATTER.format(maxDate);
+  return startTime === endTime
+    ? `${day} · ${startTime}`
+    : `${day} · ${startTime} – ${endTime}`;
+};
 
-interface LedgerTimestampInfo {
-  parsed: Date | null;
-  dayKey: string;
-  timeLabel: string;
-}
+const UNKNOWN_DAY_KEY = "unknown";
 
 const toDayKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-const describeTimestamp = (timestamp: string | null): LedgerTimestampInfo => {
-  const parsed = parseLedgerTimestamp(timestamp);
-  if (parsed === null) {
-    return { parsed, dayKey: UNKNOWN_DAY_KEY, timeLabel: "" };
-  }
-  return {
-    parsed,
-    dayKey: toDayKey(parsed),
-    timeLabel: TIME_FORMATTER.format(parsed),
-  };
-};
-
 interface LedgerDayGroupEntry {
   entry: LedgerEntry;
   timeLabel: string;
+}
+
+interface DayBucket {
+  dayKey: string;
+  minDate: Date | null;
+  maxDate: Date | null;
+  entries: LedgerDayGroupEntry[];
 }
 
 interface LedgerDayGroup {
@@ -110,26 +112,44 @@ const groupLedgerEntriesByDay = (
   entries: readonly LedgerEntry[],
   reference: Date,
 ): LedgerDayGroup[] => {
-  const groups = new Map<string, LedgerDayGroup>();
+  const buckets = new Map<string, DayBucket>();
 
   for (const entry of entries) {
-    const info = describeTimestamp(entry.timestamp);
-    const existing = groups.get(info.dayKey);
+    const parsed = parseLedgerTimestamp(entry.timestamp);
+    const dayKey = parsed === null ? UNKNOWN_DAY_KEY : toDayKey(parsed);
+    const item: LedgerDayGroupEntry = {
+      entry,
+      timeLabel: parsed === null ? "" : TIME_FORMATTER.format(parsed),
+    };
+    const existing = buckets.get(dayKey);
     if (existing !== undefined) {
-      existing.entries.push({ entry, timeLabel: info.timeLabel });
+      existing.entries.push(item);
+      if (parsed !== null) {
+        if (existing.minDate === null || parsed < existing.minDate) {
+          existing.minDate = parsed;
+        }
+        if (existing.maxDate === null || parsed > existing.maxDate) {
+          existing.maxDate = parsed;
+        }
+      }
       continue;
     }
-    groups.set(info.dayKey, {
-      dayKey: info.dayKey,
-      title:
-        info.parsed === null
-          ? "Earlier"
-          : formatLedgerDayHeading(info.parsed, reference),
-      entries: [{ entry, timeLabel: info.timeLabel }],
+    buckets.set(dayKey, {
+      dayKey,
+      minDate: parsed,
+      maxDate: parsed,
+      entries: [item],
     });
   }
 
-  return [...groups.values()];
+  return [...buckets.values()].map((bucket) => ({
+    dayKey: bucket.dayKey,
+    title:
+      bucket.minDate === null || bucket.maxDate === null
+        ? "Earlier"
+        : formatDayRangeHeading(bucket.minDate, bucket.maxDate, reference),
+    entries: bucket.entries,
+  }));
 };
 
 export type LedgerRow =
