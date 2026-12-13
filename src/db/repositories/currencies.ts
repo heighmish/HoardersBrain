@@ -75,7 +75,7 @@ const updateDefinitionInTx = (
     .run();
 };
 
-const applyWritePlanInTx = (
+const rescaleDefinitionsAndExistingLedgerInTx = (
   tx: RepositoryTransaction,
   characterId: number,
   plan: CurrencyWritePlan,
@@ -158,7 +158,7 @@ export const addCurrency = async (
     const definitions = loadActiveDefinitionsInTx(tx, characterId);
     const plan = unwrapPlan(planCurrencyWrite(definitions, null, input));
 
-    applyWritePlanInTx(tx, characterId, plan);
+    rescaleDefinitionsAndExistingLedgerInTx(tx, characterId, plan);
 
     const isPrimary = input.isPrimary || definitions.length === 0;
     if (isPrimary) {
@@ -209,12 +209,14 @@ export const updateCurrency = async (
 ): Promise<void> => {
   await db.transaction((tx) => {
     requireActiveCharacterInTx(tx, characterId);
-    const definitions = loadActiveDefinitionsInTx(tx, characterId);
-    const target = requireDefinition(definitions, currencyId);
+    const wallet = loadWalletInTx(tx, characterId);
+    const target = requireDefinition(wallet.definitions, currencyId);
 
-    const plan = unwrapPlan(planCurrencyWrite(definitions, currencyId, input));
+    const plan = unwrapPlan(
+      planCurrencyWrite(wallet.definitions, currencyId, input),
+    );
 
-    applyWritePlanInTx(tx, characterId, plan);
+    rescaleDefinitionsAndExistingLedgerInTx(tx, characterId, plan);
 
     if (target.abbreviation !== plan.abbreviation) {
       rewriteItemCurrenciesInTx(
@@ -235,6 +237,35 @@ export const updateCurrency = async (
       unit_value: plan.targetUnitValue,
       is_primary: input.isPrimary,
     });
+
+    const oldUnitValueScaled = target.unit_value * plan.factor;
+    if (plan.targetUnitValue !== oldUnitValueScaled) {
+      const held = wallet.purse[target.abbreviation] ?? 0;
+      const rawDelta = target.is_exchangeable
+        ? held * (plan.targetUnitValue - oldUnitValueScaled)
+        : 0;
+      const reference = wallet.definitions.find(
+        (definition) =>
+          definition.currency_id === input.rate.referenceCurrencyId,
+      );
+      const rateLabel =
+        reference === undefined
+          ? null
+          : input.rate.direction === "each"
+            ? `1 ${plan.abbreviation} = ${input.rate.count} ${reference.abbreviation}`
+            : `${input.rate.count} ${plan.abbreviation} = 1 ${reference.abbreviation}`;
+      insertLedgerEntryInTx(tx, {
+        character_id: characterId,
+        kind: "currency",
+        event_type: "currency_adjusted",
+        value_delta: ledgerValueDelta(rawDelta),
+        note: null,
+        message:
+          rateLabel === null
+            ? `Revalued ${plan.name}`
+            : `Revalued ${plan.name} (${rateLabel})`,
+      });
+    }
   });
 };
 
