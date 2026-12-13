@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY_DEFINITIONS } from "@/constants/currencies";
 import {
   formatDecimal,
   gcd,
@@ -102,6 +103,10 @@ export const buildCurrencySystem = (
       DEFAULT_DENOMINATION,
   };
 };
+
+const DEFAULT_CURRENCY_SYSTEM = buildCurrencySystem(
+  DEFAULT_CURRENCY_DEFINITIONS,
+);
 
 /** Every definition, exchangeable or not; used for balance/coin handling. */
 const findDefinition = (
@@ -208,6 +213,104 @@ export const sumItemBaseValue = (
   system: CurrencySystem,
   items: readonly ItemValueLike[],
 ): number => items.reduce((sum, item) => sum + itemStackBase(system, item), 0);
+
+interface PricedItemLike {
+  value: number | null;
+  value_currency: CoinDenomination | null;
+}
+
+interface ResolvedItemPrice {
+  value: NonNegativeNumber | null;
+  value_currency: CoinDenomination | null;
+}
+
+const findSharedExchangeableDenomination = (
+  source: CurrencySystem,
+  target: CurrencySystem,
+): { source: Denomination; target: Denomination } | null => {
+  const lookup = (
+    abbreviation: CoinDenomination,
+  ): { source: Denomination; target: Denomination } | null => {
+    const sourceCoin = findDenomination(source, abbreviation);
+    const targetCoin = findDenomination(target, abbreviation);
+    return sourceCoin === undefined || targetCoin === undefined
+      ? null
+      : { source: sourceCoin, target: targetCoin };
+  };
+
+  const primaryTarget = lookup(target.primaryDenomination);
+  if (primaryTarget !== null) {
+    return primaryTarget;
+  }
+  const primarySource = lookup(source.primaryDenomination);
+  if (primarySource !== null) {
+    return primarySource;
+  }
+  for (const coin of target.byValueDesc) {
+    const shared = lookup(coin.abbreviation);
+    if (shared !== null) {
+      return shared;
+    }
+  }
+  return null;
+};
+
+/**
+ * Resolves an item or template price into `targetSystem`: a coin the target
+ * already carries keeps its amount, and any other coin converts through one
+ * exchangeable coin both sets share. A price in a coin the target cannot
+ * convert resolves to null instead of being relabelled into a coin it is not
+ * worth. Templates are app-global, so their source defaults to the default set.
+ */
+export const resolveItemPriceForSystem = (
+  price: PricedItemLike,
+  targetSystem: CurrencySystem,
+  sourceSystem: CurrencySystem = DEFAULT_CURRENCY_SYSTEM,
+): ResolvedItemPrice => {
+  const unpriced: ResolvedItemPrice = { value: null, value_currency: null };
+  if (
+    price.value === null ||
+    price.value_currency === null ||
+    !Number.isFinite(price.value) ||
+    price.value < 0
+  ) {
+    return unpriced;
+  }
+
+  const activeDefinition = findDefinition(targetSystem, price.value_currency);
+  if (activeDefinition !== undefined) {
+    return {
+      value: toNonNegative(price.value),
+      value_currency: activeDefinition.abbreviation,
+    };
+  }
+
+  const sourceDenomination = findDenomination(
+    sourceSystem,
+    price.value_currency,
+  );
+  const destination =
+    findDenomination(targetSystem, targetSystem.primaryDenomination) ??
+    targetSystem.byValueDesc[0];
+  const shared = findSharedExchangeableDenomination(sourceSystem, targetSystem);
+  if (
+    sourceDenomination === undefined ||
+    destination === undefined ||
+    shared === null
+  ) {
+    return unpriced;
+  }
+
+  const raw =
+    (price.value * sourceDenomination.unitValue * shared.target.unitValue) /
+    (shared.source.unitValue * destination.unitValue);
+  const places = Math.max(2, precisionFor(destination.unitValue));
+  const rounded = Number(raw.toFixed(places));
+  return {
+    value: toNonNegative(rounded),
+    value_currency: destination.abbreviation,
+  };
+};
 
 type PurseDeductionResult =
   | { status: "exact"; nextPurse: CoinPurse }

@@ -3,6 +3,7 @@ import { getRarityToken } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
 import type { ItemTemplate } from "@/db/schema";
 import { useTheme } from "@/stores/ThemeContext";
+import { CurrencySystem, resolveItemPriceForSystem } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import { AntDesign } from "@expo/vector-icons";
 import type { ReactNode } from "react";
@@ -19,6 +20,8 @@ interface LibraryTemplateRowProps {
   showChevron?: boolean;
   trailing?: ReactNode;
   testID?: string;
+  /** Price target character's coin set; omitted rows show the template's stored coin. */
+  currencySystem?: CurrencySystem;
 }
 
 const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
@@ -28,12 +31,20 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   showChevron = false,
   trailing,
   testID,
+  currencySystem,
 }) => {
   const theme = useTheme();
+  const price =
+    currencySystem === undefined
+      ? {
+          value: template.value,
+          value_currency: template.value_currency,
+        }
+      : resolveItemPriceForSystem(template, currencySystem);
   const metadata = [
     showWeight ? `Weight ${formatWeight(template.weight)}` : "",
-    template.value !== null && template.value_currency !== null
-      ? `${template.value} ${template.value_currency}`
+    price.value !== null && price.value_currency !== null
+      ? `${price.value} ${price.value_currency}`
       : "",
   ]
     .filter((part) => part.length > 0)

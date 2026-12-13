@@ -1,7 +1,11 @@
 import type { Rarity } from "@/constants/databaseTypes";
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { ItemTemplate, itemTemplatesTable, itemsTable } from "@/db/schema";
-import { CoinDenomination } from "@/utils/currency";
+import {
+  buildCurrencySystem,
+  CoinDenomination,
+  resolveItemPriceForSystem,
+} from "@/utils/currency";
 import {
   normalizeTemplateTagNames,
   preserveUnavailableTemplateTags,
@@ -11,6 +15,7 @@ import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { trimmedOrNull } from "@/utils/text";
 import { eq, sql } from "drizzle-orm";
 import { formatItemQty, insertItemLedgerInTx } from "./ledger";
+import { loadActiveDefinitionsInTx } from "./purse";
 import { loadActiveTagsInTx, setItemTagsInTx } from "./tags";
 import {
   requireActiveCharacterInTx,
@@ -153,6 +158,9 @@ export const addTemplatesToContainer = async (
       params.storageLocationId,
       params.characterId,
     );
+    const targetSystem = buildCurrencySystem(
+      loadActiveDefinitionsInTx(tx, params.characterId),
+    );
     const activeTags = loadActiveTagsInTx(tx, params.characterId);
     for (const entry of params.entries) {
       const template = tx
@@ -167,6 +175,7 @@ export const addTemplatesToContainer = async (
         template.default_tags,
         activeTags,
       );
+      const price = resolveItemPriceForSystem(template, targetSystem);
       const created = tx
         .insert(itemsTable)
         .values({
@@ -178,8 +187,8 @@ export const addTemplatesToContainer = async (
           rarity: template.rarity,
           properties: null,
           quantity: entry.quantity,
-          value: template.value,
-          value_currency: template.value_currency,
+          value: price.value,
+          value_currency: price.value_currency,
         })
         .returning()
         .get();

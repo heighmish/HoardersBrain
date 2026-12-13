@@ -15,6 +15,7 @@ import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
+import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { resolveContainerId } from "@/utils/containers";
@@ -57,6 +58,7 @@ const AddFromLibraryBody = ({
   const db = useDatabase();
 
   const templates = useItemTemplates();
+  const currencies = useCharacterCurrencies(characterId);
   const containerList = useCharacterContainers(characterId).data;
   const characterQuery = useCharacter(characterId);
   const weightTracking =
@@ -227,6 +229,9 @@ const AddFromLibraryBody = ({
                       key={template.template_id}
                       template={template}
                       showWeight={weightTracking}
+                      currencySystem={
+                        currencies.isReady ? currencies.system : undefined
+                      }
                       testID={`library-pick-template-${template.template_id}`}
                       onPress={() => openTemplate(template)}
                       trailing={

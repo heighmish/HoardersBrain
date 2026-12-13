@@ -9,7 +9,11 @@ import {
   ledgerValueDelta,
   tryCoalesceItemUseInTx,
 } from "./ledger";
-import { loadWalletInTx, movePurseInTx } from "./purse";
+import {
+  loadActiveDefinitionsInTx,
+  loadWalletInTx,
+  movePurseInTx,
+} from "./purse";
 import {
   loadActiveTagsInTx,
   loadItemTagIdsInTx,
@@ -25,9 +29,11 @@ import {
 import type { RepositoryTransaction } from "./txHelpers";
 import {
   amountToBase,
+  buildCurrencySystem,
   CoinDenomination,
   CurrencySystem,
   formatBaseInDenomination,
+  resolveItemPriceForSystem,
 } from "@/utils/currency";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
 import { trimmedOrNull } from "@/utils/text";
@@ -522,10 +528,19 @@ export const transferItemToCharacter = async (
       throw new Error("Character not found");
     }
     const onPerson = findOrCreateCarryingStorageInTx(tx, targetCharacterId);
+    const sourceSystem = buildCurrencySystem(
+      loadActiveDefinitionsInTx(tx, item.character_id),
+    );
+    const targetSystem = buildCurrencySystem(
+      loadActiveDefinitionsInTx(tx, targetCharacterId),
+    );
+    const price = resolveItemPriceForSystem(item, targetSystem, sourceSystem);
     tx.update(itemsTable)
       .set({
         character_id: targetCharacterId,
         storage_location_id: onPerson.storage_location_id,
+        value: price.value,
+        value_currency: price.value_currency,
       })
       .where(eq(itemsTable.item_id, itemId))
       .run();

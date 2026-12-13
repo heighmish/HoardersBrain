@@ -37,10 +37,10 @@ import {
   type AcquisitionState,
 } from "@/utils/acquisition";
 import { resolveContainerId } from "@/utils/containers";
-import type {
-  CoinDenomination,
+import {
   CoinPurse,
   CurrencySystem,
+  resolveItemPriceForSystem,
 } from "@/utils/currency";
 import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
 import {
@@ -80,23 +80,6 @@ interface CreateItemBodyProps extends DraftBodyProps {
   storageId?: number;
   purse: CoinPurse;
 }
-
-// A template priced in a coin this character doesn't have keeps no price:
-// relabelling the number with another coin would misstate it.
-const findActiveCurrency = (
-  template: ItemTemplate | null,
-  system: CurrencySystem,
-): CoinDenomination | null => {
-  const templateCurrency = template?.value_currency;
-  if (templateCurrency === null || templateCurrency === undefined) {
-    return null;
-  }
-  const active = system.definitions.find(
-    (definition) =>
-      definition.abbreviation.toLowerCase() === templateCurrency.toLowerCase(),
-  );
-  return active?.abbreviation ?? null;
-};
 
 const CreateItemForm = () => {
   const character = useSelectedCharacter();
@@ -245,7 +228,10 @@ const CreateItemBody = ({
     initialTemplate === null
       ? []
       : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
-  const activeCurrency = findActiveCurrency(initialTemplate, currencySystem);
+  const initialPrice =
+    initialTemplate === null
+      ? null
+      : resolveItemPriceForSystem(initialTemplate, currencySystem);
 
   const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
     useItemDraft({
@@ -255,10 +241,11 @@ const CreateItemBody = ({
         rarity: initialTemplate?.rarity ?? "Common",
         weightText: String(initialTemplate?.weight ?? 1),
         valueText:
-          initialTemplate?.value == null || activeCurrency === null
+          initialPrice?.value == null || initialPrice.value_currency == null
             ? ""
-            : String(initialTemplate.value),
-        valueCurrency: activeCurrency ?? currencySystem.primaryDenomination,
+            : String(initialPrice.value),
+        valueCurrency:
+          initialPrice?.value_currency ?? currencySystem.primaryDenomination,
       } satisfies ItemDraftText,
       allTags,
       defaultTagIds,
