@@ -18,7 +18,7 @@ Inventory & encumbrance tracker for tabletop RPGs (d20 fantasy systems and frien
 - Theme presets + System/Light/Dark mode, sample data fixture, SQLite migrations, `expo-sqlite/kv-store` preferences, Maestro E2E coverage, and committed WebP UI reference snapshots (`docs/ui-reference/` via `npm run screenshots`).
 
 **Next up / missing:**
-- Phase 6 polish: currency conversion on library adds/transfers, coin-revalue ledger entries, currency icons.
+- Phase 6 polish: currency icons.
 - Deep homebrew customization: data-driven rarities (Phase 7), custom attributes (Phase 8), configurable encumbrance (Phase 9), and campaigns & creation presets (Phase 10).
 
 ---
@@ -122,8 +122,6 @@ Currencies become data instead of hardcoded columns (`pp/gp/sp/cp`).
 - [x] New characters get the default set seeded
 - [x] Currency management UI (Settings → Currencies): add custom (e.g. electrum at 1 ep = 5 sp), rename, revalue, remove defaults, choose the primary coin
 - [x] Wire Currency tile, Spend/Receive/Edit sheet, item values, and Buy/Sell flows to N currency definitions
-- [ ] Library adds and character transfers: convert item prices in a coin the receiving character doesn't have (currently shown as unpriced)
-- [ ] Ledger entry when a coin's value changes
 - [ ] Currency icons
 
 ### Phase 7 — Data-driven rarities *(M)*
@@ -191,6 +189,7 @@ Uncommitted ideas worth revisiting at the right checkpoint — not locked into a
 
 ## Decisions
 
+- **No cross-character currency conversion or coin-revalue ledger entries** (Dec 2026) — separate characters can use unrelated coin systems with no valid exchange rate, so library adds or transfers in an unknown coin stay unpriced rather than guessing conversions; editing a coin's rate in Settings is setup/rules tuning rather than an in-game transaction, so it does not write Ledger entries.
 - **Tappable column sorting & unified search dock** (Dec 2026) — sorting lives directly on every visible column header (`Name`, `Qty`, `Weight`, `Value`, driven from one `INVENTORY_COLUMNS` descriptor) with no extra sort bar; rarity sort and rarity dock chips are skipped; multi-tag filtering stays unified inside the Floating Search Dock rather than adding a second filter surface.
 - **In-memory inventory sorting vs. SQLite aggregation** (Dec 2026) — measured on real Drizzle SQLite fixtures (25–5,000 items): sorting stays in memory with a hoisted `Intl.Collator` and precomputed keys (~1.8–2.8 ms at 5k items vs. ~6.6–8.0 ms SQLite re-query + RN bridge re-hydration, keeping a single live subscription and Phase 6 currency-table compatibility; revisit SQL `ORDER BY` only if per-character inventories exceed ~2k items or a paginated cross-character library view lands). Single-scalar aggregates (`UpdateCurrencySheet` Gear value) run in SQLite (`useCharacterGearValue`, ~4.6× faster and transfers 1 integer instead of hydrating all rows).
 - **Inventory value placement** (Dec 2026) — container subtitles show container value when the `Value` column is enabled (matching `Weight`), and `UpdateCurrencySheet` displays the Purse / Gear / Net worth breakdown without crowding the summary tiles.
