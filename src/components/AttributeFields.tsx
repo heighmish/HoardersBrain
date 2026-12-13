@@ -10,9 +10,8 @@ import { spacing } from "@/constants/theme";
 import type { AttributeDefinition } from "@/db/schema";
 import {
   AttributeValue,
-  buildItemPropertiesPayload,
+  coerceAttributeValue,
   formatAttributesSummary,
-  itemHasActiveAttribute,
 } from "@/utils/attributes";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -41,15 +40,13 @@ const NumberAttributeField = ({
       return;
     }
 
-    const parsed = Number(trimmed);
-    if (Number.isFinite(parsed)) {
-      const normalized = parsed === 0 ? 0 : parsed;
-      setDraftText(String(normalized) === text ? null : text);
-      onChange(definition.attribute_id, normalized);
-      return;
+    const parsed = coerceAttributeValue("number", Number(trimmed));
+    // Keep partial input such as "-" or "5.." as draft text without clearing
+    // the stored value.
+    setDraftText(parsed === null || String(parsed) !== text ? text : null);
+    if (parsed !== null) {
+      onChange(definition.attribute_id, parsed);
     }
-
-    setDraftText(text);
   };
 
   return (
@@ -84,17 +81,19 @@ const AttributeFields = ({
   isOpen,
   onToggle,
 }: AttributeFieldsProps) => {
-  const payload = buildItemPropertiesPayload(values, definitions);
-  const summary = formatAttributesSummary(payload, definitions);
-  const highlighted = definitions.some((definition) =>
-    itemHasActiveAttribute(payload, definition),
-  );
+  const active = definitions.flatMap((definition) => {
+    const value = coerceAttributeValue(
+      definition.value_type,
+      values[definition.attribute_id],
+    );
+    return value === null ? [] : [{ definition, value }];
+  });
 
   return (
     <Disclosure
       label="Attributes"
-      summary={summary}
-      highlighted={highlighted}
+      summary={formatAttributesSummary(active)}
+      highlighted={active.length > 0}
       isOpen={isOpen}
       onToggle={onToggle}
       testID="item-attributes-row"

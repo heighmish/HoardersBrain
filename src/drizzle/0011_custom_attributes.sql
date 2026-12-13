@@ -12,8 +12,6 @@ CREATE TABLE `attribute_definitions` (
 CREATE INDEX `idx_attribute_definitions_char` ON `attribute_definitions` (`character_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `uq_attribute_definitions_char_name_active` ON `attribute_definitions` (`character_id`,lower("name")) WHERE "attribute_definitions"."character_id" IS NOT NULL AND "attribute_definitions"."deleted_at" IS NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX `uq_attribute_definitions_global_name_active` ON `attribute_definitions` (lower("name")) WHERE "attribute_definitions"."character_id" IS NULL AND "attribute_definitions"."deleted_at" IS NULL;--> statement-breakpoint
--- Data migration: seed default Attunement attribute for every existing character
--- that does not already have an active or deleted Attunement attribute.
 INSERT INTO `attribute_definitions` (`character_id`, `name`, `value_type`, `sort_order`)
 SELECT c.`character_id`, 'Attunement', 'boolean', 0
 FROM `characters` c

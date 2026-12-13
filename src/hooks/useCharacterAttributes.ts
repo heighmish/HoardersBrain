@@ -1,22 +1,11 @@
-import { AttributeDefinition, attributeDefinitionsTable } from "@/db/schema";
+import {
+  activeCharacterAttributesWhere,
+  ATTRIBUTE_ORDER_BY,
+} from "@/db/repositories/attributes";
+import type { AttributeDefinition } from "@/db/schema";
 import { useWatchedQuery } from "@/hooks/useWatchedQuery";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
 
 const EMPTY_ATTRIBUTES: AttributeDefinition[] = [];
-
-const activeCharacterAttributesQuery = (characterId: number) => ({
-  where: and(
-    or(
-      eq(attributeDefinitionsTable.character_id, characterId),
-      isNull(attributeDefinitionsTable.character_id),
-    ),
-    isNull(attributeDefinitionsTable.deleted_at),
-  ),
-  orderBy: [
-    asc(attributeDefinitionsTable.sort_order),
-    asc(attributeDefinitionsTable.name),
-  ],
-});
 
 export const useCharacterAttributes = (
   characterId: number,
@@ -24,9 +13,10 @@ export const useCharacterAttributes = (
   const query = useWatchedQuery({
     tables: ["attribute_definitions"],
     queryFn: (queryDb) =>
-      queryDb.query.attributeDefinitionsTable.findMany(
-        activeCharacterAttributesQuery(characterId),
-      ),
+      queryDb.query.attributeDefinitionsTable.findMany({
+        where: activeCharacterAttributesWhere(characterId),
+        orderBy: ATTRIBUTE_ORDER_BY,
+      }),
     initialData: EMPTY_ATTRIBUTES,
     deps: [characterId],
   });

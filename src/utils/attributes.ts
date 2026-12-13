@@ -2,155 +2,101 @@ import type { AttributeDefinition, AttributeValueType } from "@/db/schema";
 
 export type AttributeValue = boolean | number | string;
 
+/** Stored `items.properties`: attribute id (as a string key) to value. */
 export type ItemAttributeValues = Readonly<Record<string, AttributeValue>>;
 
-export const ATTRIBUTE_VALUE_TYPE_OPTIONS: readonly {
-  value: AttributeValueType;
-  label: string;
-}[] = [
-  { value: "boolean", label: "Yes / No" },
-  { value: "number", label: "Number" },
-  { value: "text", label: "Text" },
-];
+type AttributeRef = Pick<AttributeDefinition, "attribute_id" | "value_type">;
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
-export const parseItemProperties = (
-  raw: unknown,
-): Record<string, AttributeValue> => {
-  let candidate: unknown = raw;
-  if (typeof candidate === "string") {
-    try {
-      candidate = JSON.parse(candidate);
-    } catch {
-      return {};
-    }
-  }
-  if (!isPlainObject(candidate)) {
-    return {};
-  }
-
-  const parsed: Record<string, AttributeValue> = {};
-  for (const [key, value] of Object.entries(candidate)) {
-    if (typeof value === "boolean" || typeof value === "string") {
-      parsed[key] = value;
-    } else if (typeof value === "number" && Number.isFinite(value)) {
-      parsed[key] = value === 0 ? 0 : value;
-    }
-  }
-  return parsed;
+export const ATTRIBUTE_VALUE_TYPE_LABELS: Record<AttributeValueType, string> = {
+  boolean: "Yes / No",
+  number: "Number",
+  text: "Text",
 };
 
-export const getItemAttributeValue = (
-  rawProperties: unknown,
-  definition: Pick<AttributeDefinition, "attribute_id" | "value_type">,
-): AttributeValue | null => {
-  const parsed = parseItemProperties(rawProperties);
-  const value = parsed[String(definition.attribute_id)];
+export const ATTRIBUTE_VALUE_TYPE_OPTIONS = (
+  Object.keys(ATTRIBUTE_VALUE_TYPE_LABELS) as AttributeValueType[]
+).map((value) => ({ value, label: ATTRIBUTE_VALUE_TYPE_LABELS[value] }));
 
-  switch (definition.value_type) {
+/**
+ * The value an attribute of `valueType` holds for `raw`, or `null` when it is
+ * unset: booleans only count when `true`, numbers must be finite (`-0` becomes
+ * `0`), and text is trimmed and must be non-empty.
+ */
+export const coerceAttributeValue = (
+  valueType: AttributeValueType,
+  raw: unknown,
+): AttributeValue | null => {
+  switch (valueType) {
     case "boolean":
-      return value === true ? true : null;
+      return raw === true ? true : null;
     case "number":
-      return typeof value === "number" && Number.isFinite(value)
-        ? value === 0
+      return typeof raw === "number" && Number.isFinite(raw)
+        ? raw === 0
           ? 0
-          : value
+          : raw
         : null;
     case "text": {
-      if (typeof value !== "string") {
-        return null;
-      }
-      const trimmed = value.trim();
+      const trimmed = typeof raw === "string" ? raw.trim() : "";
       return trimmed.length > 0 ? trimmed : null;
     }
   }
 };
 
+export const getItemAttributeValue = (
+  properties: ItemAttributeValues | null | undefined,
+  definition: AttributeRef,
+): AttributeValue | null =>
+  coerceAttributeValue(
+    definition.value_type,
+    properties?.[String(definition.attribute_id)],
+  );
+
+/**
+ * Writes the draft value of every given definition over `existing`, keeping
+ * keys for attributes not in `definitions` untouched.
+ */
 export const buildItemPropertiesPayload = (
   draftValues: Readonly<Record<number, AttributeValue | null>>,
-  definitions: readonly AttributeDefinition[],
-  existingRaw?: unknown,
-): Record<string, AttributeValue> | null => {
-  const result = parseItemProperties(existingRaw);
-
+  definitions: readonly AttributeRef[],
+  existing?: ItemAttributeValues | null,
+): ItemAttributeValues | null => {
+  const result: Record<string, AttributeValue> = { ...existing };
   for (const definition of definitions) {
     const key = String(definition.attribute_id);
     delete result[key];
-
-    const draft = draftValues[definition.attribute_id];
-    switch (definition.value_type) {
-      case "boolean":
-        if (draft === true) {
-          result[key] = true;
-        }
-        break;
-      case "number":
-        if (typeof draft === "number" && Number.isFinite(draft)) {
-          result[key] = draft === 0 ? 0 : draft;
-        }
-        break;
-      case "text":
-        if (typeof draft === "string") {
-          const trimmed = draft.trim();
-          if (trimmed.length > 0) {
-            result[key] = trimmed;
-          }
-        }
-        break;
+    const value = coerceAttributeValue(
+      definition.value_type,
+      draftValues[definition.attribute_id],
+    );
+    if (value !== null) {
+      result[key] = value;
     }
   }
-
   return Object.keys(result).length === 0 ? null : result;
 };
 
-export const itemHasActiveAttribute = (
-  rawProperties: unknown,
-  definition: Pick<AttributeDefinition, "attribute_id" | "value_type">,
-): boolean => getItemAttributeValue(rawProperties, definition) !== null;
-
 export const formatAttributesSummary = (
-  rawProperties: unknown,
-  definitions: readonly AttributeDefinition[],
+  active: readonly { definition: AttributeDefinition; value: AttributeValue }[],
 ): string => {
-  const active: { definition: AttributeDefinition; value: AttributeValue }[] =
-    [];
-
-  for (const definition of definitions) {
-    const value = getItemAttributeValue(rawProperties, definition);
-    if (value !== null) {
-      active.push({ definition, value });
-    }
-  }
-
-  if (active.length === 0) {
+  const [first] = active;
+  if (first === undefined) {
     return "Add";
   }
-
-  const first = active[0];
-  if (active.length === 1 && first !== undefined) {
-    return first.definition.value_type === "boolean"
-      ? first.definition.name
-      : `${first.definition.name}: ${first.value}`;
+  if (active.length > 1) {
+    return `${active.length} set`;
   }
-
-  return `${active.length} set`;
+  return first.definition.value_type === "boolean"
+    ? first.definition.name
+    : `${first.definition.name}: ${first.value}`;
 };
 
-export const itemPropertiesEqual = (a: unknown, b: unknown): boolean => {
-  const parsedA = parseItemProperties(a);
-  const parsedB = parseItemProperties(b);
-  const keysA = Object.keys(parsedA);
-  const keysB = Object.keys(parsedB);
-
-  if (keysA.length !== keysB.length) {
-    return false;
-  }
-
-  return keysA.every(
-    (key) =>
-      Object.prototype.hasOwnProperty.call(parsedB, key) &&
-      parsedA[key] === parsedB[key],
+export const itemPropertiesEqual = (
+  a: ItemAttributeValues | null | undefined,
+  b: ItemAttributeValues | null | undefined,
+): boolean => {
+  const keysA = Object.keys(a ?? {});
+  return (
+    keysA.length === Object.keys(b ?? {}).length &&
+    keysA.every((key) => a?.[key] === b?.[key])
   );
 };

@@ -9,9 +9,9 @@ import {
   AttributeValue,
   getItemAttributeValue,
   ItemAttributeValues,
-  parseItemProperties,
 } from "@/utils/attributes";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { nextSortOrder } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
 const DEFAULT_ATTRIBUTE_NAME = "Attunement";
@@ -23,13 +23,8 @@ export class AttributeValidationError extends Error {
   }
 }
 
-const nextSortOrder = (
-  definitions: readonly { sort_order: number }[],
-): number =>
-  definitions.reduce((max, definition) => Math.max(max, definition.sort_order), -1) +
-  1;
-
-const activeAttributeScope = (characterId: number) =>
+/** Active attributes visible to a character: its own plus global ones. */
+export const activeCharacterAttributesWhere = (characterId: number) =>
   and(
     or(
       eq(attributeDefinitionsTable.character_id, characterId),
@@ -38,6 +33,12 @@ const activeAttributeScope = (characterId: number) =>
     isNull(attributeDefinitionsTable.deleted_at),
   );
 
+export const ATTRIBUTE_ORDER_BY = [
+  asc(attributeDefinitionsTable.sort_order),
+  asc(attributeDefinitionsTable.name),
+];
+
+/** Every active attribute across all active characters, plus globals. */
 const loadAllActiveAttributesInTx = (
   tx: RepositoryTransaction,
 ): AttributeDefinition[] =>
@@ -59,6 +60,54 @@ const loadAllActiveAttributesInTx = (
     )
     .all()
     .map((row) => row.definition);
+
+const loadActiveAttributesInTx = (
+  tx: RepositoryTransaction,
+  characterId: number,
+): AttributeDefinition[] =>
+  tx
+    .select()
+    .from(attributeDefinitionsTable)
+    .where(activeCharacterAttributesWhere(characterId))
+    .orderBy(...ATTRIBUTE_ORDER_BY)
+    .all();
+
+/**
+ * Trims `rawName` and checks it is free in the target scope: a global name
+ * must not collide with any active character's attribute, a character-scoped
+ * one only with that character's visible attributes.
+ */
+const assertAttributeNameAvailableInTx = (
+  tx: RepositoryTransaction,
+  rawName: string,
+  scope: {
+    isGlobal: boolean;
+    characterId: number;
+    excludeAttributeId?: number;
+  },
+): string => {
+  const trimmed = rawName.trim();
+  if (trimmed.length === 0) {
+    throw new AttributeValidationError("Attribute name cannot be empty");
+  }
+
+  const candidates = scope.isGlobal
+    ? loadAllActiveAttributesInTx(tx)
+    : loadActiveAttributesInTx(tx, scope.characterId);
+  const lowerName = trimmed.toLowerCase();
+  if (
+    candidates.some(
+      (attr) =>
+        attr.attribute_id !== scope.excludeAttributeId &&
+        attr.name.toLowerCase() === lowerName,
+    )
+  ) {
+    throw new AttributeValidationError(
+      `An attribute named "${trimmed}" already exists`,
+    );
+  }
+  return trimmed;
+};
 
 export const seedDefaultAttributesInTx = (
   tx: RepositoryTransaction,
@@ -89,20 +138,6 @@ export const seedDefaultAttributesInTx = (
     .run();
 };
 
-const loadActiveAttributesInTx = (
-  tx: RepositoryTransaction,
-  characterId: number,
-): AttributeDefinition[] =>
-  tx
-    .select()
-    .from(attributeDefinitionsTable)
-    .where(activeAttributeScope(characterId))
-    .orderBy(
-      asc(attributeDefinitionsTable.sort_order),
-      asc(attributeDefinitionsTable.name),
-    )
-    .all();
-
 interface CreateAttributeDefinitionInput {
   characterId: number;
   name: string;
@@ -113,55 +148,37 @@ interface CreateAttributeDefinitionInput {
 export const createAttributeDefinition = async (
   db: AppDatabase,
   input: CreateAttributeDefinitionInput,
-): Promise<AttributeDefinition> => {
-  const trimmed = input.name.trim();
-  if (trimmed.length === 0) {
-    throw new AttributeValidationError("Attribute name cannot be empty");
-  }
-
-  return db.transaction((tx) => {
-    const visible = loadActiveAttributesInTx(tx, input.characterId);
-    const candidates = input.isGlobal
-      ? loadAllActiveAttributesInTx(tx)
-      : visible;
-    const lowerName = trimmed.toLowerCase();
-
-    if (candidates.some((attr) => attr.name.toLowerCase() === lowerName)) {
-      throw new AttributeValidationError(
-        `An attribute named "${trimmed}" already exists`,
-      );
-    }
+): Promise<AttributeDefinition> =>
+  db.transaction((tx) => {
+    const name = assertAttributeNameAvailableInTx(tx, input.name, input);
 
     return tx
       .insert(attributeDefinitionsTable)
       .values({
         character_id: input.isGlobal ? null : input.characterId,
-        name: trimmed,
+        name,
         value_type: input.valueType,
-        sort_order: nextSortOrder(visible),
+        sort_order: nextSortOrder(
+          loadActiveAttributesInTx(tx, input.characterId),
+        ),
       })
       .returning()
       .get();
   });
-};
 
 interface UpdateAttributeDefinitionInput {
   name: string;
   isGlobal: boolean;
-  characterId?: number;
+  /** The character editing it; becomes the owner when a global is scoped down. */
+  characterId: number;
 }
 
 export const updateAttributeDefinition = async (
   db: AppDatabase,
   attributeId: number,
   input: UpdateAttributeDefinitionInput,
-): Promise<AttributeDefinition> => {
-  const trimmed = input.name.trim();
-  if (trimmed.length === 0) {
-    throw new AttributeValidationError("Attribute name cannot be empty");
-  }
-
-  return db.transaction((tx) => {
+): Promise<AttributeDefinition> =>
+  db.transaction((tx) => {
     const existing = tx
       .select()
       .from(attributeDefinitionsTable)
@@ -172,44 +189,27 @@ export const updateAttributeDefinition = async (
         ),
       )
       .get();
-
     if (existing === undefined) {
       throw new Error("Attribute not found");
     }
 
-    const ownerCharacterId = existing.character_id ?? input.characterId ?? null;
-    if (!input.isGlobal && ownerCharacterId === null) {
-      throw new Error("Character is required for character-scoped attribute");
-    }
-
-    const targetCharacterId = input.isGlobal ? null : ownerCharacterId;
-    const scopeCandidates = input.isGlobal
-      ? loadAllActiveAttributesInTx(tx)
-      : loadActiveAttributesInTx(tx, ownerCharacterId!);
-
-    const lowerName = trimmed.toLowerCase();
-    const collision = scopeCandidates.some(
-      (attr) =>
-        attr.attribute_id !== attributeId &&
-        attr.name.toLowerCase() === lowerName,
-    );
-    if (collision) {
-      throw new AttributeValidationError(
-        `An attribute named "${trimmed}" already exists`,
-      );
-    }
+    const ownerCharacterId = existing.character_id ?? input.characterId;
+    const name = assertAttributeNameAvailableInTx(tx, input.name, {
+      isGlobal: input.isGlobal,
+      characterId: ownerCharacterId,
+      excludeAttributeId: attributeId,
+    });
 
     return tx
       .update(attributeDefinitionsTable)
       .set({
-        name: trimmed,
-        character_id: targetCharacterId,
+        name,
+        character_id: input.isGlobal ? null : ownerCharacterId,
       })
       .where(eq(attributeDefinitionsTable.attribute_id, attributeId))
       .returning()
       .get();
   });
-};
 
 export const softDeleteAttributeDefinition = async (
   db: AppDatabase,
@@ -221,59 +221,41 @@ export const softDeleteAttributeDefinition = async (
     .where(eq(attributeDefinitionsTable.attribute_id, attributeId));
 };
 
+const attributeMatchKey = (
+  definition: Pick<AttributeDefinition, "name" | "value_type">,
+): string => `${definition.name.toLowerCase()}\0${definition.value_type}`;
+
+/**
+ * Rewrites item properties for a transfer: global attributes keep their ids,
+ * character-scoped ones move to the target attribute with the same name and
+ * type, and values with no match are dropped.
+ */
 export const remapItemPropertiesInTx = (
   tx: RepositoryTransaction,
-  rawProperties: unknown,
+  properties: ItemAttributeValues | null,
   sourceCharacterId: number,
   targetCharacterId: number,
 ): ItemAttributeValues | null => {
-  const parsed = parseItemProperties(rawProperties);
-  const entries = Object.entries(parsed);
-  if (entries.length === 0) {
+  if (properties === null) {
     return null;
   }
 
-  const sourceAttributes = loadActiveAttributesInTx(tx, sourceCharacterId);
-  const targetAttributes = loadActiveAttributesInTx(tx, targetCharacterId);
-
-  const sourceById = new Map(
-    sourceAttributes.map((attr) => [attr.attribute_id, attr]),
-  );
-  const targetByNameAndType = new Map(
-    targetAttributes.map((attr) => [
-      `${attr.name.toLowerCase()}\0${attr.value_type}`,
-      attr,
+  const targetByMatchKey = new Map(
+    loadActiveAttributesInTx(tx, targetCharacterId).map((attr) => [
+      attributeMatchKey(attr),
+      attr.attribute_id,
     ]),
   );
 
   const remapped: Record<string, AttributeValue> = {};
-
-  for (const [key] of entries) {
-    const attributeId = Number(key);
-    if (!Number.isInteger(attributeId) || attributeId <= 0) {
-      continue;
-    }
-
-    const sourceDef = sourceById.get(attributeId);
-    if (sourceDef === undefined) {
-      continue;
-    }
-
-    const validValue = getItemAttributeValue(parsed, sourceDef);
-    if (validValue === null) {
-      continue;
-    }
-
-    if (sourceDef.character_id === null) {
-      remapped[key] = validValue;
-      continue;
-    }
-
-    const targetMatch = targetByNameAndType.get(
-      `${sourceDef.name.toLowerCase()}\0${sourceDef.value_type}`,
-    );
-    if (targetMatch !== undefined) {
-      remapped[String(targetMatch.attribute_id)] = validValue;
+  for (const source of loadActiveAttributesInTx(tx, sourceCharacterId)) {
+    const value = getItemAttributeValue(properties, source);
+    const targetId =
+      source.character_id === null
+        ? source.attribute_id
+        : targetByMatchKey.get(attributeMatchKey(source));
+    if (value !== null && targetId !== undefined) {
+      remapped[String(targetId)] = value;
     }
   }
 

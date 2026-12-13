@@ -1,4 +1,5 @@
 import { Rarity } from "@/constants/databaseTypes";
+import type { ItemAttributeValues } from "@/utils/attributes";
 import { sql } from "drizzle-orm/sql";
 import {
   AnySQLiteColumn,
@@ -36,7 +37,7 @@ export const itemsTable = sqliteTable(
     description: text("description"),
     weight: real("weight").notNull(),
     rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
-    properties: text("properties", { mode: "json" }),
+    properties: text("properties", { mode: "json" }).$type<ItemAttributeValues>(),
     quantity: integer("quantity").default(1).notNull(),
     value: real("value"),
     value_currency: text("value_currency"),

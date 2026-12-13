@@ -1,4 +1,4 @@
-import type { TagFilterToken } from "@/utils/inventoryFilter";
+import type { InventoryFilterToken } from "@/utils/inventoryFilter";
 import type {
   InventorySortKey,
   InventorySortState,
@@ -23,7 +23,7 @@ const EMPTY_SCOPE: ContainerScopeState = {
 export interface InventoryUiState {
   query: string;
   focused: boolean;
-  tagFilters: TagFilterToken[];
+  tagFilters: InventoryFilterToken[];
   containers: Record<InventoryViewScope, ContainerScopeState>;
   sort: InventorySortState | null;
 }
@@ -31,8 +31,8 @@ export interface InventoryUiState {
 export type InventoryUiAction =
   | { type: "SET_QUERY"; query: string }
   | { type: "SET_FOCUSED"; focused: boolean }
-  | { type: "TOGGLE_TAG"; tag: TagFilterToken }
-  | { type: "REMOVE_TAG"; tag: TagFilterToken }
+  | { type: "TOGGLE_TAG"; tag: InventoryFilterToken }
+  | { type: "REMOVE_TAG"; tag: InventoryFilterToken }
   | { type: "CLEAR_ALL" }
   | {
       type: "TOGGLE_COLLAPSE";

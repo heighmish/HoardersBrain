@@ -1,5 +1,5 @@
 import type { Item, Storage } from "@/db/schema";
-import type { TagFilterToken } from "@/utils/inventoryFilter";
+import type { InventoryFilterToken } from "@/utils/inventoryFilter";
 
 export type InventoryRow =
   | {
@@ -34,7 +34,7 @@ export type InventoryRow =
     };
 
 export interface ActiveTagChip {
-  token: TagFilterToken;
+  token: InventoryFilterToken;
   label: string;
 }
 
@@ -42,5 +42,5 @@ export interface TagFilterChip {
   key: string;
   label: string;
   testID: string;
-  value: TagFilterToken;
+  value: InventoryFilterToken;
 }

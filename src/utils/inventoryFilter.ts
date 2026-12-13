@@ -1,30 +1,24 @@
 import type { AttributeDefinition, Item, Tag } from "@/db/schema";
-import {
-  getItemAttributeValue,
-  itemHasActiveAttribute,
-} from "@/utils/attributes";
+import { getItemAttributeValue } from "@/utils/attributes";
 
-export type TagFilterToken = "usable" | number | `attr:${number}`;
+export type InventoryFilterToken = "usable" | number | `attr:${number}`;
 
-interface InventoryFilterCriteria {
-  query: string;
-  tagFilters: readonly TagFilterToken[];
+type FilterableItem = Pick<
+  Item,
+  "name" | "description" | "rarity" | "properties"
+>;
+
+/** A filter token resolved against live tags and attributes. */
+export interface ResolvedInventoryFilter {
+  token: InventoryFilterToken;
+  label: string;
+  matches: (item: FilterableItem, itemTags: readonly Tag[]) => boolean;
 }
 
 const USABLE_TAG_TOKEN = "usable";
 const ATTR_TOKEN_PREFIX = "attr:";
 // Same minimum as "common": 3-letter "usa" would match every usable item.
 const MIN_USABLE_QUERY_LENGTH = 4;
-
-export const parseAttributeFilterToken = (
-  token: TagFilterToken,
-): number | null => {
-  if (typeof token !== "string" || !token.startsWith(ATTR_TOKEN_PREFIX)) {
-    return null;
-  }
-  const id = Number(token.slice(ATTR_TOKEN_PREFIX.length));
-  return Number.isInteger(id) && id > 0 ? id : null;
-};
 
 const isItemUsable = (itemTags: readonly Tag[]): boolean =>
   itemTags.some((tag) => tag.is_usable);
@@ -38,35 +32,54 @@ const matchesUsableKeyword = (
   USABLE_TAG_TOKEN.startsWith(normalizedQuery) &&
   isItemUsable(itemTags);
 
+/** `null` when the token's tag or attribute is no longer active. */
+export const resolveFilterToken = (
+  token: InventoryFilterToken,
+  tagById: ReadonlyMap<number, Tag>,
+  attributeById: ReadonlyMap<number, AttributeDefinition>,
+): ResolvedInventoryFilter | null => {
+  if (token === USABLE_TAG_TOKEN) {
+    return {
+      token,
+      label: "Usable",
+      matches: (_item, itemTags) => isItemUsable(itemTags),
+    };
+  }
+  if (typeof token === "number") {
+    const tag = tagById.get(token);
+    return tag === undefined
+      ? null
+      : {
+          token,
+          label: tag.name,
+          matches: (_item, itemTags) =>
+            itemTags.some(
+              (itemTag) =>
+                itemTag.tag_id === token || itemTag.parent_tag_id === token,
+            ),
+        };
+  }
+  const attribute = attributeById.get(
+    Number(token.slice(ATTR_TOKEN_PREFIX.length)),
+  );
+  return attribute === undefined
+    ? null
+    : {
+        token,
+        label: attribute.name,
+        matches: (item) =>
+          getItemAttributeValue(item.properties, attribute) !== null,
+      };
+};
+
 export const itemMatchesFilter = (
-  item: Pick<Item, "name" | "description" | "rarity" | "properties">,
+  item: FilterableItem,
   itemTags: readonly Tag[],
   tagById: ReadonlyMap<number, Tag>,
-  criteria: InventoryFilterCriteria,
-  allAttributes: readonly AttributeDefinition[] = [],
+  criteria: { query: string; filters: readonly ResolvedInventoryFilter[] },
+  allAttributes: readonly AttributeDefinition[],
 ): boolean => {
-  const matchesTagToken = (token: TagFilterToken): boolean => {
-    if (token === USABLE_TAG_TOKEN) {
-      return isItemUsable(itemTags);
-    }
-    if (typeof token === "string") {
-      const attributeId = parseAttributeFilterToken(token);
-      if (attributeId === null) {
-        return false;
-      }
-      const definition = allAttributes.find(
-        (attribute) => attribute.attribute_id === attributeId,
-      );
-      return (
-        definition !== undefined &&
-        itemHasActiveAttribute(item.properties, definition)
-      );
-    }
-    return itemTags.some(
-      (tag) => tag.tag_id === token || tag.parent_tag_id === token,
-    );
-  };
-  if (!criteria.tagFilters.every(matchesTagToken)) {
+  if (!criteria.filters.every((filter) => filter.matches(item, itemTags))) {
     return false;
   }
 
@@ -110,30 +123,13 @@ export const itemMatchesFilter = (
     return true;
   }
 
-  if (allAttributes.length === 0 || item.properties == null) {
-    return false;
-  }
-
   return allAttributes.some((definition) => {
     const value = getItemAttributeValue(item.properties, definition);
-    if (value === null) {
-      return false;
-    }
-    if (definition.name.toLowerCase().includes(normalizedQuery)) {
-      return true;
-    }
-    if (
-      typeof value === "string" &&
-      value.toLowerCase().includes(normalizedQuery)
-    ) {
-      return true;
-    }
-    if (
-      typeof value === "number" &&
-      String(value).toLowerCase().includes(normalizedQuery)
-    ) {
-      return true;
-    }
-    return false;
+    return (
+      value !== null &&
+      (definition.name.toLowerCase().includes(normalizedQuery) ||
+        (typeof value !== "boolean" &&
+          String(value).toLowerCase().includes(normalizedQuery)))
+    );
   });
 };

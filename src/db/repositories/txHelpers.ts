@@ -7,6 +7,11 @@ export type RepositoryTransaction = Parameters<
   Parameters<AppDatabase["transaction"]>[0]
 >[0];
 
+/** The sort order one past the highest among `rows` (0 when empty). */
+export const nextSortOrder = (
+  rows: readonly { sort_order: number }[],
+): number => rows.reduce((max, row) => Math.max(max, row.sort_order), -1) + 1;
+
 /** Active (not soft-deleted) character with this id. */
 export const activeCharacterWhere = (characterId: number) =>
   and(

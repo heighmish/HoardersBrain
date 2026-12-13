@@ -43,12 +43,7 @@ import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
-import {
-  AttributeValue,
-  buildItemPropertiesPayload,
-  getItemAttributeValue,
-  itemPropertiesEqual,
-} from "@/utils/attributes";
+import { itemPropertiesEqual } from "@/utils/attributes";
 import type { CoinPurse, CurrencySystem } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import {
@@ -178,9 +173,6 @@ const ItemDetailFields = ({
   const [editedQuantityText, setEditedQuantityText] = useState<string | null>(
     null,
   );
-  const [attributeEdits, setAttributeEdits] = useState<
-    Record<number, AttributeValue | null>
-  >({});
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
@@ -199,20 +191,29 @@ const ItemDetailFields = ({
     (character) => character.character_id !== item.character_id,
   );
 
-  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
-    useItemDraft({
-      initialDraft: {
-        name: item.name,
-        description: item.description ?? "",
-        weightText: String(item.weight),
-        valueText: item.value === null ? "" : String(item.value),
-        valueCurrency:
-          item.value_currency ?? currencySystem.primaryDenomination,
-        rarity: item.rarity,
-      },
-      allTags,
-      defaultTagIds: initialTagIds,
-    });
+  const {
+    draft,
+    patch,
+    parsed,
+    selectedTagIds,
+    selectedTags,
+    toggleTag,
+    attributeValues,
+    setAttribute,
+  } = useItemDraft({
+    initialDraft: {
+      name: item.name,
+      description: item.description ?? "",
+      weightText: String(item.weight),
+      valueText: item.value === null ? "" : String(item.value),
+      valueCurrency: item.value_currency ?? currencySystem.primaryDenomination,
+      rarity: item.rarity,
+    },
+    allTags,
+    defaultTagIds: initialTagIds,
+    allAttributes,
+    initialProperties: item.properties,
+  });
 
   // A "synced" quantity mirrors the live item row, so use/partial sell/split
   // updates land without an effect or a second render pass.
@@ -251,32 +252,6 @@ const ItemDetailFields = ({
       (id, index) => id !== sortedSelectedTagIds[index],
     );
 
-  const attributeValues: Record<number, AttributeValue | null> = {};
-  for (const definition of allAttributes) {
-    const edited = attributeEdits[definition.attribute_id];
-    attributeValues[definition.attribute_id] =
-      edited !== undefined
-        ? edited
-        : getItemAttributeValue(item.properties, definition);
-  }
-  const hasAttributeEdits = Object.keys(attributeEdits).length > 0;
-  const nextProperties = hasAttributeEdits
-    ? buildItemPropertiesPayload(attributeValues, allAttributes, item.properties)
-    : item.properties;
-  const attributesDirty =
-    hasAttributeEdits && !itemPropertiesEqual(nextProperties, item.properties);
-
-  const handleAttributeChange = (
-    attributeId: number,
-    value: AttributeValue | null,
-  ) =>
-    setAttributeEdits((prev) =>
-      Object.prototype.hasOwnProperty.call(prev, attributeId) &&
-      prev[attributeId] === value
-        ? prev
-        : { ...prev, [attributeId]: value },
-    );
-
   const isDirty =
     parsed.name !== item.name ||
     parsed.description !== trimmedOrNull(item.description) ||
@@ -288,7 +263,7 @@ const ItemDetailFields = ({
       parsed.value_currency !==
         (item.value_currency ?? currencySystem.primaryDenomination)) ||
     tagsDirty ||
-    attributesDirty;
+    !itemPropertiesEqual(parsed.properties, item.properties);
 
   const canUse = selectedTags.some((tag) => tag.is_usable);
   const canSave = !busy && parsed.name.length > 0;
@@ -331,7 +306,6 @@ const ItemDetailFields = ({
           {
             ...parsed,
             quantity: parsedQuantity,
-            properties: nextProperties,
           },
           selectedTagIds,
         );
@@ -618,7 +592,7 @@ const ItemDetailFields = ({
             <AttributeFields
               definitions={allAttributes}
               values={attributeValues}
-              onChange={handleAttributeChange}
+              onChange={setAttribute}
               isOpen={expanded === "attributes"}
               onToggle={() => toggleSection("attributes")}
             />

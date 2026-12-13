@@ -1,7 +1,7 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { itemTagsTable, Tag, tagsTable } from "@/db/schema";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
-import { findActiveCharacterInTx } from "./txHelpers";
+import { findActiveCharacterInTx, nextSortOrder } from "./txHelpers";
 import type { RepositoryTransaction } from "./txHelpers";
 
 type DefaultTagSeed = {
@@ -30,9 +30,6 @@ const DEFAULT_TAG_TREE: readonly DefaultTagSeed[] = [
 ];
 
 const ensuredCharacterTagIds = new Set<number>();
-
-const nextSortOrder = (tags: readonly { sort_order: number }[]): number =>
-  tags.reduce((max, tag) => Math.max(max, tag.sort_order), -1) + 1;
 
 const insertSeedTag = (
   tx: RepositoryTransaction,

@@ -24,90 +24,91 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterAttributes } from "@/hooks/useCharacterAttributes";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
-import { ATTRIBUTE_VALUE_TYPE_OPTIONS } from "@/utils/attributes";
+import {
+  ATTRIBUTE_VALUE_TYPE_LABELS,
+  ATTRIBUTE_VALUE_TYPE_OPTIONS,
+} from "@/utils/attributes";
 import { AntDesign } from "@expo/vector-icons";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-const valueTypeLabel = (valueType: AttributeValueType): string =>
-  ATTRIBUTE_VALUE_TYPE_OPTIONS.find((option) => option.value === valueType)
-    ?.label ?? valueType;
+const saveErrorMessage = (fallback: string) => (err: unknown) =>
+  err instanceof AttributeValidationError ? err.message : fallback;
 
-interface AttributeEditorProps {
-  characterId: number;
-  initialAttribute: AttributeDefinition | null;
-  onFinishEdit: () => void;
+interface AttributeNameAndScopeFieldsProps {
+  name: string;
+  onChangeName: (name: string) => void;
+  isGlobal: boolean;
+  onChangeGlobal: (isGlobal: boolean) => void;
+  onSubmit: () => void;
+  /** Type field, rendered between the name and the scope toggle. */
+  children: ReactNode;
 }
 
-const AttributeEditor = ({
-  characterId,
-  initialAttribute,
-  onFinishEdit,
-}: AttributeEditorProps) => {
-  const db = useDatabase();
-  const isEditing = initialAttribute !== null;
+const AttributeNameAndScopeFields = ({
+  name,
+  onChangeName,
+  isGlobal,
+  onChangeGlobal,
+  onSubmit,
+  children,
+}: AttributeNameAndScopeFieldsProps) => (
+  <>
+    <Input
+      placeholder="Attribute name"
+      value={name}
+      onChangeText={onChangeName}
+      returnKeyType="done"
+      onSubmitEditing={onSubmit}
+      testID="attribute-name-input"
+    />
+    {children}
+    <DisclosureCard>
+      <SwitchRow
+        label="All characters"
+        description="Available across all characters"
+        value={isGlobal}
+        onValueChange={onChangeGlobal}
+        testID="attribute-global-toggle"
+      />
+    </DisclosureCard>
+  </>
+);
 
-  const [name, setName] = useState(initialAttribute?.name ?? "");
-  const [valueType, setValueType] = useState<AttributeValueType>(
-    initialAttribute?.value_type ?? "boolean",
-  );
-  const [isGlobal, setIsGlobal] = useState(
-    initialAttribute !== null ? initialAttribute.character_id === null : false,
-  );
+const CreateAttributePanel = ({ characterId }: { characterId: number }) => {
+  const db = useDatabase();
+  const [name, setName] = useState("");
+  const [valueType, setValueType] = useState<AttributeValueType>("boolean");
+  const [isGlobal, setIsGlobal] = useState(false);
   const saveAction = useAsyncAction();
+  const trimmed = name.trim();
 
   const handleSave = () => {
-    const trimmed = name.trim();
     if (trimmed.length === 0) {
       return;
     }
-
-    void saveAction.run(
-      async () => {
-        if (initialAttribute !== null) {
-          await updateAttributeDefinition(db, initialAttribute.attribute_id, {
-            characterId,
-            name: trimmed,
-            isGlobal,
-          });
-          onFinishEdit();
-        } else {
-          await createAttributeDefinition(db, {
-            characterId,
-            name: trimmed,
-            valueType,
-            isGlobal,
-          });
-          setName("");
-          setValueType("boolean");
-          setIsGlobal(false);
-        }
-      },
-      (err) =>
-        err instanceof AttributeValidationError
-          ? err.message
-          : isEditing
-            ? "Failed to update attribute."
-            : "Failed to create attribute.",
-    );
+    void saveAction.run(async () => {
+      await createAttributeDefinition(db, {
+        characterId,
+        name: trimmed,
+        valueType,
+        isGlobal,
+      });
+      setName("");
+      setValueType("boolean");
+      setIsGlobal(false);
+    }, saveErrorMessage("Failed to create attribute."));
   };
 
   return (
-    <Section label={isEditing ? "Edit attribute" : "New attribute"} gap="sm">
-      <Input
-        placeholder="Attribute name"
-        value={name}
-        onChangeText={setName}
-        returnKeyType="done"
-        onSubmitEditing={handleSave}
-        testID="attribute-name-input"
-      />
-
-      {isEditing ? (
-        <ThemedText variant="caption">
-          Type: {valueTypeLabel(initialAttribute.value_type)}
-        </ThemedText>
-      ) : (
+    <Section label="New attribute" gap="sm">
+      <AttributeNameAndScopeFields
+        name={name}
+        onChangeName={setName}
+        isGlobal={isGlobal}
+        onChangeGlobal={setIsGlobal}
+        onSubmit={handleSave}
+      >
         <View style={styles.typeGroup}>
           <ThemedText variant="caption">Type</ThemedText>
           <ChipRadioGroup
@@ -118,39 +119,81 @@ const AttributeEditor = ({
             testIdPrefix="attribute-type"
           />
         </View>
-      )}
-
-      <DisclosureCard>
-        <SwitchRow
-          label="All characters"
-          description="Available across all characters"
-          value={isGlobal}
-          onValueChange={setIsGlobal}
-          testID="attribute-global-toggle"
-        />
-      </DisclosureCard>
-
+      </AttributeNameAndScopeFields>
       <InlineError message={saveAction.error} />
-
       <Button
-        title={isEditing ? "Save" : "Add Attribute"}
+        title="Add Attribute"
         onPress={handleSave}
         loading={saveAction.submitting}
-        disabled={saveAction.submitting || name.trim().length === 0}
+        disabled={saveAction.submitting || trimmed.length === 0}
         testID="attribute-save-button"
         fullWidth
       />
+    </Section>
+  );
+};
 
-      {isEditing ? (
-        <Button
-          title="Cancel"
-          variant="secondary"
-          onPress={onFinishEdit}
-          disabled={saveAction.submitting}
-          testID="attribute-cancel-button"
-          fullWidth
-        />
-      ) : null}
+interface EditAttributePanelProps {
+  characterId: number;
+  attribute: AttributeDefinition;
+  onFinish: () => void;
+}
+
+const EditAttributePanel = ({
+  characterId,
+  attribute,
+  onFinish,
+}: EditAttributePanelProps) => {
+  const db = useDatabase();
+  const [name, setName] = useState(attribute.name);
+  const [isGlobal, setIsGlobal] = useState(attribute.character_id === null);
+  const saveAction = useAsyncAction();
+  const trimmed = name.trim();
+
+  const handleSave = () => {
+    if (trimmed.length === 0) {
+      return;
+    }
+    void saveAction.run(async () => {
+      await updateAttributeDefinition(db, attribute.attribute_id, {
+        characterId,
+        name: trimmed,
+        isGlobal,
+      });
+      onFinish();
+    }, saveErrorMessage("Failed to update attribute."));
+  };
+
+  return (
+    <Section label="Edit attribute" gap="sm">
+      <AttributeNameAndScopeFields
+        name={name}
+        onChangeName={setName}
+        isGlobal={isGlobal}
+        onChangeGlobal={setIsGlobal}
+        onSubmit={handleSave}
+      >
+        <ThemedText variant="caption">
+          Type: {ATTRIBUTE_VALUE_TYPE_LABELS[attribute.value_type]}
+        </ThemedText>
+      </AttributeNameAndScopeFields>
+      <InlineError message={saveAction.error} />
+      <Button
+        title="Save"
+        onPress={handleSave}
+        loading={saveAction.submitting}
+        disabled={saveAction.submitting || trimmed.length === 0}
+        testID="attribute-save-button"
+        fullWidth
+      />
+      <Button
+        title="Cancel"
+        variant="secondary"
+        onPress={onFinish}
+        disabled={saveAction.submitting}
+        testID="attribute-cancel-button"
+        fullWidth
+      />
     </Section>
   );
 };
@@ -181,16 +224,16 @@ const AttributeSettingsBody = ({ characterId }: { characterId: number }) => {
 
   return (
     <PageScroll gap="lg">
-      <AttributeEditor
-        key={
-          editingAttribute !== null
-            ? `edit-${editingAttribute.attribute_id}`
-            : "create"
-        }
-        characterId={characterId}
-        initialAttribute={editingAttribute}
-        onFinishEdit={() => setEditingAttributeId(null)}
-      />
+      {editingAttribute === null ? (
+        <CreateAttributePanel characterId={characterId} />
+      ) : (
+        <EditAttributePanel
+          key={editingAttribute.attribute_id}
+          characterId={characterId}
+          attribute={editingAttribute}
+          onFinish={() => setEditingAttributeId(null)}
+        />
+      )}
 
       <Section label="Attributes" gap="xs">
         {attributes.length === 0 ? (
@@ -198,7 +241,7 @@ const AttributeSettingsBody = ({ characterId }: { characterId: number }) => {
         ) : (
           <DisclosureCard divided>
             {attributes.map((attr) => {
-              const typeText = valueTypeLabel(attr.value_type);
+              const typeText = ATTRIBUTE_VALUE_TYPE_LABELS[attr.value_type];
               const subtitle =
                 attr.character_id === null
                   ? `${typeText} · All characters`

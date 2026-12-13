@@ -38,10 +38,6 @@ import {
   toItemAcquisition,
   type AcquisitionState,
 } from "@/utils/acquisition";
-import {
-  AttributeValue,
-  buildItemPropertiesPayload,
-} from "@/utils/attributes";
 import { resolveContainerId } from "@/utils/containers";
 import type {
   CoinDenomination,
@@ -254,22 +250,31 @@ const CreateItemBody = ({
       : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
   const activeCurrency = findActiveCurrency(initialTemplate, currencySystem);
 
-  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
-    useItemDraft({
-      initialDraft: {
-        name: initialTemplate?.name ?? initialName,
-        description: initialTemplate?.description ?? "",
-        rarity: initialTemplate?.rarity ?? "Common",
-        weightText: String(initialTemplate?.weight ?? 1),
-        valueText:
-          initialTemplate?.value == null || activeCurrency === null
-            ? ""
-            : String(initialTemplate.value),
-        valueCurrency: activeCurrency ?? currencySystem.primaryDenomination,
-      } satisfies ItemDraftText,
-      allTags,
-      defaultTagIds,
-    });
+  const {
+    draft,
+    patch,
+    parsed,
+    selectedTagIds,
+    selectedTags,
+    toggleTag,
+    attributeValues,
+    setAttribute,
+  } = useItemDraft({
+    initialDraft: {
+      name: initialTemplate?.name ?? initialName,
+      description: initialTemplate?.description ?? "",
+      rarity: initialTemplate?.rarity ?? "Common",
+      weightText: String(initialTemplate?.weight ?? 1),
+      valueText:
+        initialTemplate?.value == null || activeCurrency === null
+          ? ""
+          : String(initialTemplate.value),
+      valueCurrency: activeCurrency ?? currencySystem.primaryDenomination,
+    } satisfies ItemDraftText,
+    allTags,
+    defaultTagIds,
+    allAttributes,
+  });
 
   const [quantityText, setQuantityText] = useState("1");
   // The template the toggle was switched on for ("new" = create one), so a name
@@ -281,9 +286,6 @@ const CreateItemBody = ({
     storageId ?? null,
   );
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
-  const [attributeValues, setAttributeValues] = useState<
-    Record<number, AttributeValue | null>
-  >({});
   const [acquisition, setAcquisition] = useState<AcquisitionState>(
     initialAcquisitionState,
   );
@@ -318,10 +320,7 @@ const CreateItemBody = ({
           description: parsed.description,
           rarity: parsed.rarity,
           character_id: characterId,
-          properties: buildItemPropertiesPayload(
-            attributeValues,
-            allAttributes,
-          ),
+          properties: parsed.properties,
           quantity: parseClampedPositiveInt(quantityText),
           storage_location_id: containerId,
           weight: weightTracking ? parsed.weight : ZERO,
@@ -335,14 +334,6 @@ const CreateItemBody = ({
       dismissToInventory();
     }, "Failed to save item.");
   };
-
-  const handleAttributeChange = (
-    attributeId: number,
-    value: AttributeValue | null,
-  ) =>
-    setAttributeValues((prev) =>
-      prev[attributeId] === value ? prev : { ...prev, [attributeId]: value },
-    );
 
   const toggle = (section: Exclude<ExpandedSection, null>) =>
     setExpanded((prev) => (prev === section ? null : section));
@@ -443,7 +434,7 @@ const CreateItemBody = ({
           <AttributeFields
             definitions={allAttributes}
             values={attributeValues}
-            onChange={handleAttributeChange}
+            onChange={setAttribute}
             isOpen={expanded === "attributes"}
             onToggle={() => toggle("attributes")}
           />
