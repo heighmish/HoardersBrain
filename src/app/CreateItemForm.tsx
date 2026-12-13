@@ -8,6 +8,7 @@ import {
 import { Page, PageScroll } from "@/components/Basic/Page";
 import ScreenState, { QueryScreenState } from "@/components/Basic/ScreenState";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
+import AttributeFields from "@/components/AttributeFields";
 import ContainerPicker from "@/components/ContainerPicker";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import { NameDescriptionFields } from "@/components/NameDescriptionFields";
@@ -24,6 +25,7 @@ import {
 import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
+import { useCharacterAttributes } from "@/hooks/useCharacterAttributes";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
@@ -36,6 +38,10 @@ import {
   toItemAcquisition,
   type AcquisitionState,
 } from "@/utils/acquisition";
+import {
+  AttributeValue,
+  buildItemPropertiesPayload,
+} from "@/utils/attributes";
 import { resolveContainerId } from "@/utils/containers";
 import type {
   CoinDenomination,
@@ -59,7 +65,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Keyboard } from "react-native";
 
-type ExpandedSection = "value" | "acquisition" | "rarity" | null;
+type ExpandedSection = "value" | "acquisition" | "rarity" | "attributes" | null;
 
 interface FormTargetProps {
   characterId: number;
@@ -240,6 +246,7 @@ const CreateItemBody = ({
       : true;
 
   const allTags = useCharacterTags(characterId);
+  const allAttributes = useCharacterAttributes(characterId);
   const templates = useItemTemplates();
   const defaultTagIds =
     initialTemplate === null
@@ -274,6 +281,9 @@ const CreateItemBody = ({
     storageId ?? null,
   );
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
+  const [attributeValues, setAttributeValues] = useState<
+    Record<number, AttributeValue | null>
+  >({});
   const [acquisition, setAcquisition] = useState<AcquisitionState>(
     initialAcquisitionState,
   );
@@ -308,7 +318,10 @@ const CreateItemBody = ({
           description: parsed.description,
           rarity: parsed.rarity,
           character_id: characterId,
-          properties: null,
+          properties: buildItemPropertiesPayload(
+            attributeValues,
+            allAttributes,
+          ),
           quantity: parseClampedPositiveInt(quantityText),
           storage_location_id: containerId,
           weight: weightTracking ? parsed.weight : ZERO,
@@ -322,6 +335,14 @@ const CreateItemBody = ({
       dismissToInventory();
     }, "Failed to save item.");
   };
+
+  const handleAttributeChange = (
+    attributeId: number,
+    value: AttributeValue | null,
+  ) =>
+    setAttributeValues((prev) =>
+      prev[attributeId] === value ? prev : { ...prev, [attributeId]: value },
+    );
 
   const toggle = (section: Exclude<ExpandedSection, null>) =>
     setExpanded((prev) => (prev === section ? null : section));
@@ -418,6 +439,13 @@ const CreateItemBody = ({
             onToggle={() => toggle("rarity")}
             rowTestID="item-rarity-row"
             testIdPrefix="item-rarity"
+          />
+          <AttributeFields
+            definitions={allAttributes}
+            values={attributeValues}
+            onChange={handleAttributeChange}
+            isOpen={expanded === "attributes"}
+            onToggle={() => toggle("attributes")}
           />
         </DisclosureCard>
       </Section>

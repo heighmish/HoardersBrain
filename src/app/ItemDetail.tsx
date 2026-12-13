@@ -9,6 +9,7 @@ import Input from "@/components/Basic/Input";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
 import { InlineError } from "@/components/Basic/ThemedText";
+import AttributeFields from "@/components/AttributeFields";
 import ItemQuantityWeightRow from "@/components/ItemQuantityWeightRow";
 import { RarityDisclosure } from "@/components/RarityPicker";
 import TagPicker from "@/components/TagPicker";
@@ -33,6 +34,7 @@ import { Item } from "@/db/schema";
 import { useActiveCharacters } from "@/hooks/useActiveCharacters";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
+import { useCharacterAttributes } from "@/hooks/useCharacterAttributes";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
@@ -41,6 +43,12 @@ import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemTagLinks } from "@/hooks/useItemTagLinks";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useTheme } from "@/stores/ThemeContext";
+import {
+  AttributeValue,
+  buildItemPropertiesPayload,
+  getItemAttributeValue,
+  itemPropertiesEqual,
+} from "@/utils/attributes";
 import type { CoinPurse, CurrencySystem } from "@/utils/currency";
 import { formatWeight } from "@/utils/encumbrance";
 import {
@@ -56,7 +64,7 @@ import { useState } from "react";
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from "react-native";
 
 type ExpandedSection =
-  "container" | "tags" | "value" | "rarity" | "remove" | null;
+  "container" | "tags" | "attributes" | "value" | "rarity" | "remove" | null;
 
 type ActionKind =
   | "save"
@@ -170,10 +178,14 @@ const ItemDetailFields = ({
   const [editedQuantityText, setEditedQuantityText] = useState<string | null>(
     null,
   );
+  const [attributeEdits, setAttributeEdits] = useState<
+    Record<number, AttributeValue | null>
+  >({});
 
   const characterQuery = useCharacter(item.character_id);
   const containers = useCharacterContainers(item.character_id);
   const allTags = useCharacterTags(item.character_id);
+  const allAttributes = useCharacterAttributes(item.character_id);
   const characters = useActiveCharacters();
   const templates = useItemTemplates();
 
@@ -239,6 +251,32 @@ const ItemDetailFields = ({
       (id, index) => id !== sortedSelectedTagIds[index],
     );
 
+  const attributeValues: Record<number, AttributeValue | null> = {};
+  for (const definition of allAttributes) {
+    const edited = attributeEdits[definition.attribute_id];
+    attributeValues[definition.attribute_id] =
+      edited !== undefined
+        ? edited
+        : getItemAttributeValue(item.properties, definition);
+  }
+  const hasAttributeEdits = Object.keys(attributeEdits).length > 0;
+  const nextProperties = hasAttributeEdits
+    ? buildItemPropertiesPayload(attributeValues, allAttributes, item.properties)
+    : item.properties;
+  const attributesDirty =
+    hasAttributeEdits && !itemPropertiesEqual(nextProperties, item.properties);
+
+  const handleAttributeChange = (
+    attributeId: number,
+    value: AttributeValue | null,
+  ) =>
+    setAttributeEdits((prev) =>
+      Object.prototype.hasOwnProperty.call(prev, attributeId) &&
+      prev[attributeId] === value
+        ? prev
+        : { ...prev, [attributeId]: value },
+    );
+
   const isDirty =
     parsed.name !== item.name ||
     parsed.description !== trimmedOrNull(item.description) ||
@@ -249,7 +287,8 @@ const ItemDetailFields = ({
     (parsed.value !== null &&
       parsed.value_currency !==
         (item.value_currency ?? currencySystem.primaryDenomination)) ||
-    tagsDirty;
+    tagsDirty ||
+    attributesDirty;
 
   const canUse = selectedTags.some((tag) => tag.is_usable);
   const canSave = !busy && parsed.name.length > 0;
@@ -292,7 +331,7 @@ const ItemDetailFields = ({
           {
             ...parsed,
             quantity: parsedQuantity,
-            properties: item.properties,
+            properties: nextProperties,
           },
           selectedTagIds,
         );
@@ -575,6 +614,13 @@ const ItemDetailFields = ({
               onToggle={() => toggleSection("rarity")}
               rowTestID="item-rarity-row"
               testIdPrefix="item-rarity"
+            />
+            <AttributeFields
+              definitions={allAttributes}
+              values={attributeValues}
+              onChange={handleAttributeChange}
+              isOpen={expanded === "attributes"}
+              onToggle={() => toggleSection("attributes")}
             />
           </DisclosureCard>
         </Section>
