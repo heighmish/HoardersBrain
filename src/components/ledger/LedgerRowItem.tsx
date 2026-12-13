@@ -19,13 +19,13 @@ const ENTRY_ICON: Record<
   container: "briefcase-outline",
 };
 
-const LedgerSectionHeader = memo(function LedgerSectionHeader({
+const LedgerDayHeader = memo(function LedgerDayHeader({
   title,
 }: {
   title: string;
 }) {
   return (
-    <View style={styles.sectionHeader}>
+    <View style={styles.dayHeader}>
       <SectionLabel label={title} />
     </View>
   );
@@ -35,8 +35,8 @@ interface LedgerEntryRowProps {
   entry: LedgerEntry;
   timeLabel: string;
   deltaLabel: string;
-  isFirstInGroup: boolean;
-  isLastInGroup: boolean;
+  isFirstInDay: boolean;
+  isLastInDay: boolean;
   restoring: boolean;
   onRestore: (entry: LedgerEntry) => void;
 }
@@ -45,8 +45,8 @@ const LedgerEntryRow = memo(function LedgerEntryRow({
   entry,
   timeLabel,
   deltaLabel,
-  isFirstInGroup,
-  isLastInGroup,
+  isFirstInDay,
+  isLastInDay,
   restoring,
   onRestore,
 }: LedgerEntryRowProps) {
@@ -119,8 +119,8 @@ const LedgerEntryRow = memo(function LedgerEntryRow({
           backgroundColor: theme.colors.surface,
           borderColor: theme.colors.border,
         },
-        isFirstInGroup && styles.rowFirst,
-        isLastInGroup && styles.rowLast,
+        isFirstInDay && styles.rowFirst,
+        isLastInDay && styles.rowLast,
       ]}
     >
       <View style={styles.rowInner}>
@@ -160,8 +160,8 @@ interface LedgerRowItemProps {
 }
 
 const LedgerRowItem = ({ row, restoring, onRestore }: LedgerRowItemProps) => {
-  if (row.type === "section") {
-    return <LedgerSectionHeader title={row.title} />;
+  if (row.type === "day") {
+    return <LedgerDayHeader title={row.title} />;
   }
 
   return (
@@ -169,8 +169,8 @@ const LedgerRowItem = ({ row, restoring, onRestore }: LedgerRowItemProps) => {
       entry={row.entry}
       timeLabel={row.timeLabel}
       deltaLabel={row.deltaLabel}
-      isFirstInGroup={row.isFirstInGroup}
-      isLastInGroup={row.isLastInGroup}
+      isFirstInDay={row.isFirstInDay}
+      isLastInDay={row.isLastInDay}
       restoring={restoring && row.entry.restoreTarget !== null}
       onRestore={onRestore}
     />
@@ -178,7 +178,7 @@ const LedgerRowItem = ({ row, restoring, onRestore }: LedgerRowItemProps) => {
 };
 
 const styles = StyleSheet.create({
-  sectionHeader: {
+  dayHeader: {
     paddingHorizontal: spacing.xs,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
