@@ -43,7 +43,7 @@ import { router } from "expo-router";
 import React, { useReducer, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-const PERCENT_INPUT_WIDTH = 92; // Compact percentage box beside suffix and weight preview
+const PERCENT_INPUT_WIDTH = 92;
 const DEFAULT_STAT_VALUE = "10";
 const DEFAULT_STAT_MULTIPLIER = "15";
 
@@ -77,6 +77,9 @@ const parsePercentInput = (raw: string): number | null => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
 
+const formatExactPercent = (ratio: number): string =>
+  String(Number((ratio * 100).toPrecision(12)));
+
 const toBandDrafts = (source: readonly EncumbranceBandLike[]): BandsState => {
   const ordered = [...source].sort(
     (a, b) => a.threshold_ratio - b.threshold_ratio,
@@ -84,7 +87,7 @@ const toBandDrafts = (source: readonly EncumbranceBandLike[]): BandsState => {
   const items = ordered.map((band, index) => ({
     id: index + 1,
     label: band.label,
-    percentText: formatDecimal(band.threshold_ratio * 100),
+    percentText: formatExactPercent(band.threshold_ratio),
     tone: band.tone,
     isBase: index === 0,
   }));
@@ -285,7 +288,7 @@ const CharacterSettingsForm: React.FC<CharacterSettingsFormProps> = ({
   );
   const [statMultiplierInput, setStatMultiplierInput] = useState(
     initial.encumbrance_stat_multiplier !== null
-      ? formatDecimal(initial.encumbrance_stat_multiplier)
+      ? String(initial.encumbrance_stat_multiplier)
       : DEFAULT_STAT_MULTIPLIER,
   );
   const [bandsState, dispatchBands] = useReducer(

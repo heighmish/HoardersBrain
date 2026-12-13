@@ -44,6 +44,7 @@ const VALID_ENCUMBRANCE_TONES = new Set<EncumbranceTone>([
 ]);
 
 const THRESHOLD_DUPLICATE_EPSILON = 1e-6;
+const WEIGHT_EPSILON = 1e-9;
 
 export const deriveMaxEncumbranceFromStat = (
   statValue: number,
@@ -87,10 +88,14 @@ const resolveEncumbranceBand = (
   if (maxEncumbrance <= 0) {
     matchedIndex = carrying > 0 ? sorted.length - 1 : 0;
   } else {
-    const ratio = Math.max(0, carrying) / maxEncumbrance;
+    const clampedCarrying = Math.max(0, carrying);
     for (let i = 0; i < sorted.length; i += 1) {
       const candidate = sorted[i];
-      if (candidate !== undefined && candidate.threshold_ratio <= ratio) {
+      if (
+        candidate !== undefined &&
+        clampedCarrying + WEIGHT_EPSILON >=
+          candidate.threshold_ratio * maxEncumbrance
+      ) {
         matchedIndex = i;
       } else {
         break;
@@ -199,7 +204,7 @@ export const summarizeContainerCapacity = (
     limit: maxCapacity,
     usedFormatted: formatWeight(used),
     limitFormatted: formatWeight(maxCapacity),
-    isOverLimit: used > maxCapacity,
+    isOverLimit: used > maxCapacity + WEIGHT_EPSILON,
   };
 };
 

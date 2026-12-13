@@ -24,7 +24,6 @@ import { useContainer } from "@/hooks/useContainer";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { returnToInventory } from "@/utils/navigation";
 import {
-  formatDecimal,
   parseNonNegative,
   parsePositiveNumber,
   stepDecimalText,
@@ -110,7 +109,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
   const [capacityText, setCapacityText] = useState(
     initialStorage?.max_capacity !== null &&
       initialStorage?.max_capacity !== undefined
-      ? formatDecimal(initialStorage.max_capacity)
+      ? String(initialStorage.max_capacity)
       : "",
   );
   const [rarityExpanded, setRarityExpanded] = useState(false);

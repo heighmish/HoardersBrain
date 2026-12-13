@@ -58,6 +58,7 @@ interface BuildRowsInput {
   effectiveSort: InventorySortState | null;
   filteredItems: readonly Item[];
   itemsByContainer: ReadonlyMap<number, Item[]>;
+  totalContentsWeightByContainer: ReadonlyMap<number, number>;
   visibleContainers: readonly Storage[];
   containerById: ReadonlyMap<number, Storage>;
   currencySystem: CurrencySystem;
@@ -80,6 +81,7 @@ const buildInventoryRows = ({
   effectiveSort,
   filteredItems,
   itemsByContainer,
+  totalContentsWeightByContainer,
   visibleContainers,
   containerById,
   currencySystem,
@@ -134,13 +136,14 @@ const buildInventoryRows = ({
       ? Boolean(scopeUi.collapsed[storageId])
       : (scopeUi.collapsed[storageId] ?? !storage.carrying);
 
-    const contentsWeight = items.reduce(
+    const filteredContentsWeight = items.reduce(
       (sum, item) => sum + item.weight * item.quantity,
       0,
     );
+    const contentsWeight = totalContentsWeightByContainer.get(storageId) ?? 0;
     const effectiveWeight = storage.is_fixed_weight
       ? storage.weight
-      : storage.weight + contentsWeight;
+      : storage.weight + filteredContentsWeight;
 
     rows.push({
       key: `header-${storageId}`,
@@ -287,6 +290,16 @@ export const useInventoryView = ({
         }),
       );
 
+  const totalContentsWeightByContainer = new Map<number, number>();
+  for (const item of activeItems) {
+    const prev =
+      totalContentsWeightByContainer.get(item.storage_location_id) ?? 0;
+    totalContentsWeightByContainer.set(
+      item.storage_location_id,
+      prev + item.weight * item.quantity,
+    );
+  }
+
   const itemsByContainer = new Map<number, Item[]>();
   for (const item of filteredItems) {
     const list = itemsByContainer.get(item.storage_location_id) ?? [];
@@ -310,6 +323,7 @@ export const useInventoryView = ({
     effectiveSort,
     filteredItems,
     itemsByContainer,
+    totalContentsWeightByContainer,
     visibleContainers,
     containerById,
     currencySystem,
