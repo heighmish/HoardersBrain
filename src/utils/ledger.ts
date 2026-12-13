@@ -95,22 +95,26 @@ const describeTimestamp = (timestamp: string | null): LedgerTimestampInfo => {
   };
 };
 
-interface LedgerDayGroupEntry {
+interface LedgerGroupEntry {
   entry: LedgerEntry;
   timeLabel: string;
 }
 
-interface LedgerDayGroup {
-  dayKey: string;
+interface LedgerGroup {
+  groupKey: string;
   title: string;
-  entries: LedgerDayGroupEntry[];
+  entries: LedgerGroupEntry[];
 }
+
+export type LedgerGroupBy = "day" | "session";
+
+const EARLIER_TITLE = "Earlier";
 
 const groupLedgerEntriesByDay = (
   entries: readonly LedgerEntry[],
   reference: Date,
-): LedgerDayGroup[] => {
-  const groups = new Map<string, LedgerDayGroup>();
+): LedgerGroup[] => {
+  const groups = new Map<string, LedgerGroup>();
 
   for (const entry of entries) {
     const info = describeTimestamp(entry.timestamp);
@@ -120,10 +124,10 @@ const groupLedgerEntriesByDay = (
       continue;
     }
     groups.set(info.dayKey, {
-      dayKey: info.dayKey,
+      groupKey: info.dayKey,
       title:
         info.parsed === null
-          ? "Earlier"
+          ? EARLIER_TITLE
           : formatLedgerDayHeading(info.parsed, reference),
       entries: [{ entry, timeLabel: info.timeLabel }],
     });
@@ -132,30 +136,124 @@ const groupLedgerEntriesByDay = (
   return [...groups.values()];
 };
 
+const SESSION_GAP_MS = 4 * 60 * 60 * 1000;
+
+const formatSessionHeading = (
+  minDate: Date,
+  maxDate: Date,
+  reference: Date,
+): string => {
+  const startDay = formatLedgerDayHeading(minDate, reference);
+  const startTime = TIME_FORMATTER.format(minDate);
+  const endTime = TIME_FORMATTER.format(maxDate);
+
+  if (toDayKey(minDate) !== toDayKey(maxDate)) {
+    return `${startDay} · ${startTime} – ${formatLedgerDayHeading(maxDate, reference)} ${endTime}`;
+  }
+  if (startTime === endTime) {
+    return `${startDay} · ${startTime}`;
+  }
+  return `${startDay} · ${startTime} – ${endTime}`;
+};
+
+interface OpenSession {
+  group: LedgerGroup;
+  minDate: Date;
+  maxDate: Date;
+  lastDate: Date;
+}
+
+const groupLedgerEntriesBySession = (
+  entries: readonly LedgerEntry[],
+  reference: Date,
+): LedgerGroup[] => {
+  const groups: LedgerGroup[] = [];
+  let earlier: LedgerGroup | null = null;
+  let session: OpenSession | null = null;
+
+  const closeSession = () => {
+    if (session !== null) {
+      session.group.title = formatSessionHeading(
+        session.minDate,
+        session.maxDate,
+        reference,
+      );
+      session = null;
+    }
+  };
+
+  for (const entry of entries) {
+    const { parsed, dayKey, timeLabel } = describeTimestamp(entry.timestamp);
+    const groupEntry = { entry, timeLabel };
+
+    if (parsed === null) {
+      closeSession();
+      if (earlier === null) {
+        earlier = { groupKey: dayKey, title: EARLIER_TITLE, entries: [] };
+        groups.push(earlier);
+      }
+      earlier.entries.push(groupEntry);
+      continue;
+    }
+
+    if (
+      session !== null &&
+      Math.abs(parsed.getTime() - session.lastDate.getTime()) <= SESSION_GAP_MS
+    ) {
+      session.group.entries.push(groupEntry);
+      session.lastDate = parsed;
+      if (parsed < session.minDate) session.minDate = parsed;
+      if (parsed > session.maxDate) session.maxDate = parsed;
+      continue;
+    }
+
+    closeSession();
+    const group: LedgerGroup = {
+      groupKey: String(entry.ledger_id),
+      title: "",
+      entries: [groupEntry],
+    };
+    groups.push(group);
+    session = { group, minDate: parsed, maxDate: parsed, lastDate: parsed };
+  }
+  closeSession();
+
+  return groups;
+};
+
+const GROUP_LEDGER_ENTRIES: Record<
+  LedgerGroupBy,
+  (entries: readonly LedgerEntry[], reference: Date) => LedgerGroup[]
+> = {
+  day: groupLedgerEntriesByDay,
+  session: groupLedgerEntriesBySession,
+};
+
 export type LedgerRow =
-  | { key: string; type: "day"; title: string }
+  | { key: string; type: "section"; title: string }
   | {
       key: string;
       type: "entry";
       entry: LedgerEntry;
       timeLabel: string;
       deltaLabel: string;
-      isFirstInDay: boolean;
-      isLastInDay: boolean;
+      isFirstInGroup: boolean;
+      isLastInGroup: boolean;
     };
 
 export const buildLedgerRows = (
   entries: readonly LedgerEntry[],
   /** Null while currencies load; delta labels stay empty until then. */
   system: CurrencySystem | null,
+  groupBy: LedgerGroupBy = "day",
 ): LedgerRow[] => {
   const rows: LedgerRow[] = [];
   const reference = new Date();
 
-  for (const group of groupLedgerEntriesByDay(entries, reference)) {
+  for (const group of GROUP_LEDGER_ENTRIES[groupBy](entries, reference)) {
     rows.push({
-      key: `day-${group.dayKey}`,
-      type: "day",
+      key: `${groupBy}-${group.groupKey}`,
+      type: "section",
       title: group.title,
     });
 
@@ -171,8 +269,8 @@ export const buildLedgerRows = (
           entry.value_delta !== 0
             ? formatSignedLedgerCopper(system, entry.value_delta)
             : "",
-        isFirstInDay: index === 0,
-        isLastInDay: index === group.entries.length - 1,
+        isFirstInGroup: index === 0,
+        isLastInGroup: index === group.entries.length - 1,
       });
     });
   }

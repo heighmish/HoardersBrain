@@ -14,8 +14,10 @@ import FloatingSearchDock, {
 import LedgerRowItem from "@/components/ledger/LedgerRowItem";
 import {
   CharacterSwitcherButton,
+  HeaderIconButton,
   SettingsHeaderButton,
 } from "@/components/TabHeaderActions";
+import { LEDGER_GROUP_BY } from "@/constants/CacheKeys";
 import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { restoreDeletedContainer, restoreDeletedItem } from "@/db/repositories";
@@ -30,15 +32,20 @@ import {
   useCharacterContext,
 } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
+import { usePersistedState } from "@/stores/usePersistedState";
 import {
   buildLedgerRows,
   type LedgerEntry,
+  type LedgerGroupBy,
   type LedgerRow,
 } from "@/utils/ledger";
 
 const DEFAULT_DOCK_CLEARANCE = 76; // Initial bottom clearance before floating dock onLayout measures it
 
 const keyExtractor = (row: LedgerRow): string => row.key;
+
+const parseLedgerGroupBy = (raw: unknown): LedgerGroupBy =>
+  raw === "session" ? "session" : "day";
 
 const LedgerScreen = () => {
   const { state } = useCharacterContext();
@@ -57,6 +64,11 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const db = useDatabase();
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<LedgerSortOrder>("desc");
+  const [groupBy, setGroupBy] = usePersistedState<LedgerGroupBy>(
+    LEDGER_GROUP_BY,
+    parseLedgerGroupBy,
+    "day",
+  );
   const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_CLEARANCE);
   const listRef = useRef<FlatList<LedgerRow>>(null);
   const deferredQuery = useDeferredValue(query);
@@ -81,6 +93,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
   const flatRows = buildLedgerRows(
     ledger.data,
     currencies.isReady ? currencies.system : null,
+    groupBy,
   );
 
   const isError = ledger.error !== undefined;
@@ -121,7 +134,26 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
           ),
           headerTitle: () => <></>,
           headerRight: () => (
-            <SettingsHeaderButton testID="ledger-settings-button" />
+            <View style={styles.headerActions}>
+              <HeaderIconButton
+                accessibilityLabel={
+                  groupBy === "session" ? "Group by day" : "Group by session"
+                }
+                selected={groupBy === "session"}
+                testID="ledger-group-toggle"
+                onPress={() => {
+                  setGroupBy((prev) => (prev === "day" ? "session" : "day"));
+                  scrollToTop(true);
+                }}
+              >
+                <Ionicons
+                  name={groupBy === "session" ? "time" : "time-outline"}
+                  size={22}
+                  color={theme.colors.accent}
+                />
+              </HeaderIconButton>
+              <SettingsHeaderButton testID="ledger-settings-button" />
+            </View>
           ),
         }}
       />
@@ -235,6 +267,11 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
   },
   errorText: {
     paddingHorizontal: spacing.md,
