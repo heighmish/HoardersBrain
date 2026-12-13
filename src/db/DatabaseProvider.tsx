@@ -26,7 +26,8 @@ export type DatabaseTableName =
   | "ledger"
   | "tags"
   | "item_tags"
-  | "item_templates";
+  | "item_templates"
+  | "attribute_definitions";
 
 type DatabaseChangeListener = () => void;
 

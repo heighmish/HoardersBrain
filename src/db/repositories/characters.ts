@@ -1,6 +1,7 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
+import { seedDefaultAttributesInTx } from "./attributes";
 import { insertDefaultContainerInTx } from "./containers";
 import { seedDefaultCurrenciesInTx } from "./currencies";
 import { seedDefaultTagsInTx } from "./tags";
@@ -71,6 +72,7 @@ export const createCharacterWithDefaultContainer = async (
     insertDefaultContainerInTx(tx, created.character_id);
     seedDefaultTagsInTx(tx, created.character_id);
     seedDefaultCurrenciesInTx(tx, created.character_id);
+    seedDefaultAttributesInTx(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
   });

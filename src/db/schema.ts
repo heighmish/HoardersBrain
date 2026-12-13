@@ -271,6 +271,37 @@ export const itemTemplatesTable = sqliteTable(
   ],
 );
 
+export type AttributeValueType = "boolean" | "number" | "text";
+
+export const attributeDefinitionsTable = sqliteTable(
+  "attribute_definitions",
+  {
+    attribute_id: integer("attribute_id").primaryKey(),
+    character_id: integer("character_id").references(
+      () => charactersTable.character_id,
+    ),
+    name: text("name").notNull(),
+    value_type: text("value_type").$type<AttributeValueType>().notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+    deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_attribute_definitions_char").on(table.character_id),
+    uniqueIndex("uq_attribute_definitions_char_name_active")
+      .on(table.character_id, sql`lower(${table.name})`)
+      .where(
+        sql`${table.character_id} IS NOT NULL AND ${table.deleted_at} IS NULL`,
+      ),
+    uniqueIndex("uq_attribute_definitions_global_name_active")
+      .on(sql`lower(${table.name})`)
+      .where(sql`${table.character_id} IS NULL AND ${table.deleted_at} IS NULL`),
+    check(
+      "attribute_definitions_value_type_valid",
+      sql`${table.value_type} IN ('boolean', 'number', 'text')`,
+    ),
+  ],
+);
+
 export type Character = typeof charactersTable.$inferSelect;
 export type Storage = typeof storageLocationsTable.$inferSelect;
 export type Item = typeof itemsTable.$inferSelect;
@@ -280,6 +311,7 @@ export type ItemTag = typeof itemTagsTable.$inferSelect;
 export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
 export type CurrencyDefinition = typeof currencyDefinitionsTable.$inferSelect;
 export type CurrencyBalance = typeof currencyBalancesTable.$inferSelect;
+export type AttributeDefinition = typeof attributeDefinitionsTable.$inferSelect;
 
 export const schema = {
   charactersTable,
@@ -291,4 +323,5 @@ export const schema = {
   itemTemplatesTable,
   currencyDefinitionsTable,
   currencyBalancesTable,
+  attributeDefinitionsTable,
 };

@@ -1,5 +1,6 @@
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { Item, itemsTable } from "@/db/schema";
+import { remapItemPropertiesInTx } from "./attributes";
 import { findOrCreateCarryingStorageInTx } from "./containers";
 import { saveItemTemplateInTx } from "./itemTemplates";
 import {
@@ -522,10 +523,17 @@ export const transferItemToCharacter = async (
       throw new Error("Character not found");
     }
     const onPerson = findOrCreateCarryingStorageInTx(tx, targetCharacterId);
+    const remappedProperties = remapItemPropertiesInTx(
+      tx,
+      item.properties,
+      item.character_id,
+      targetCharacterId,
+    );
     tx.update(itemsTable)
       .set({
         character_id: targetCharacterId,
         storage_location_id: onPerson.storage_location_id,
+        properties: remappedProperties,
       })
       .where(eq(itemsTable.item_id, itemId))
       .run();

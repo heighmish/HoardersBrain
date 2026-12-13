@@ -1,6 +1,7 @@
 import type { Rarity } from "@/constants/databaseTypes";
 import { DEFAULT_CURRENCY_DEFINITIONS } from "@/constants/currencies";
 import type { AppDatabase } from "@/db/DatabaseProvider";
+import { seedDefaultAttributesInTx } from "@/db/repositories/attributes";
 import {
   DEFAULT_CONTAINER_NAME,
   insertContainerInTx,
@@ -15,6 +16,7 @@ import {
   setItemTagsInTx,
 } from "@/db/repositories/tags";
 import {
+  attributeDefinitionsTable,
   charactersTable,
   currencyDefinitionsTable,
   itemsTable,
@@ -196,6 +198,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         storageLocationsTable,
         tagsTable,
         currencyDefinitionsTable,
+        attributeDefinitionsTable,
       ]) {
         tx.update(table)
           .set({ deleted_at: deletedAt })
@@ -248,6 +251,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
     };
 
     const tagIdByName = seedDefaultTagsInTx(tx, characterId);
+    seedDefaultAttributesInTx(tx, characterId);
     const itemRefs = new Map<string, { item_id: number; storage_location_id: number }>();
 
     for (const containerKey of SAMPLE_CONTAINER_KEYS) {
