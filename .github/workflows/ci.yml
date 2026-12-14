@@ -32,3 +32,9 @@ jobs:
 
       - name: Design token lint
         run: npm run lint:design
+
+      - name: Unused code check
+        run: npm run lint:unused
+
+      - name: Unit tests
+        run: npm test

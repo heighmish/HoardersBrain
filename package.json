@@ -28,6 +28,7 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "babel-plugin-inline-import": "3.0.0",
     "drizzle-kit": "0.31.11",
@@ -47,10 +48,11 @@
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "lint:design": "bash scripts/lint-design-tokens.sh",
-    "lint:unused": "knip --include files,exports,types,duplicates",
+    "lint:unused": "knip --production --include files,exports,types,duplicates && knip --include files,exports,types,duplicates",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-loader.mjs --test 'src/**/__tests__/*.test.ts'",
     "screenshots": "bash scripts/capture-ui-screenshots.sh",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "check": "npm run lint && npm run typecheck && npm run lint:design && npm run lint:unused",
+    "check": "npm run lint && npm run typecheck && npm run lint:design && npm run lint:unused && npm test",
     "prepare": "husky"
   },
   "lint-staged": {

@@ -168,9 +168,9 @@ export const buildLedgerRows = (
   entries: readonly LedgerEntry[],
   /** Null while currencies load; delta labels stay empty until then. */
   system: CurrencySystem | null,
+  reference: Date = new Date(),
 ): LedgerRow[] => {
   const rows: LedgerRow[] = [];
-  const reference = new Date();
 
   for (const group of groupLedgerEntriesByDay(entries, reference)) {
     rows.push({

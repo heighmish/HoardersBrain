@@ -1,14 +1,13 @@
-import { Storage, storageLocationsTable } from "@/db/schema";
-import { LiveListResult, toLiveListResult } from "@/hooks/queryState";
-import { useWatchedQuery } from "@/hooks/useWatchedQuery";
+import type { Storage } from "@/db/schema";
+import { storageLocationsTable } from "@/db/schema";
+import type { LiveListResult } from "@/hooks/queryState";
+import { useWatchedList } from "@/hooks/useWatchedQuery";
 import { and, eq, isNull } from "drizzle-orm";
-
-const EMPTY_CONTAINERS: Storage[] = [];
 
 export const useCharacterContainers = (
   characterId: number,
-): LiveListResult<Storage> => {
-  const query = useWatchedQuery({
+): LiveListResult<Storage> =>
+  useWatchedList({
     tables: ["storage_locations"],
     queryFn: (db) =>
       db.query.storageLocationsTable.findMany({
@@ -17,9 +16,5 @@ export const useCharacterContainers = (
           isNull(storageLocationsTable.deleted_at),
         ),
       }),
-    initialData: EMPTY_CONTAINERS,
     deps: [characterId],
   });
-
-  return toLiveListResult(query);
-};

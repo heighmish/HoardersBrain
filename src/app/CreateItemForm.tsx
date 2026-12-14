@@ -16,11 +16,7 @@ import TagPicker from "@/components/TagPicker";
 import ItemAcquisitionSection from "@/components/item-form/ItemAcquisitionSection";
 import { ItemValueDisclosure } from "@/components/item-form/ItemValueDisclosure";
 import { useDatabase } from "@/db/DatabaseProvider";
-import {
-  createItem,
-  deleteItemTemplate,
-  saveItemTemplate,
-} from "@/db/repositories";
+import { createItem } from "@/db/repositories";
 import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
@@ -50,7 +46,6 @@ import {
 } from "@/utils/itemTemplates";
 import {
   dismissToInventory,
-  goBackOr,
   returnToInventory,
 } from "@/utils/navigation";
 import { parseClampedPositiveInt, ZERO } from "@/utils/numbers";
@@ -61,24 +56,16 @@ import { Keyboard } from "react-native";
 
 type ExpandedSection = "value" | "acquisition" | "rarity" | null;
 
-interface FormTargetProps {
+interface CurrencyGateProps {
   characterId: number;
   storageId?: number;
-  isTemplate: boolean;
   initialTemplate: ItemTemplate | null;
   initialName: string;
 }
 
-interface DraftBodyProps {
-  characterId: number;
-  initialTemplate: ItemTemplate | null;
-  initialName: string;
-  currencySystem: CurrencySystem;
-}
-
-interface CreateItemBodyProps extends DraftBodyProps {
-  storageId?: number;
+interface CreateItemBodyProps extends CurrencyGateProps {
   purse: CoinPurse;
+  currencySystem: CurrencySystem;
 }
 
 // A template priced in a coin this character doesn't have keeps no price:
@@ -104,30 +91,21 @@ const CreateItemForm = () => {
     storageId: rawStorageId,
     templateId: rawTemplateId,
     initialName = "",
-    mode,
   } = useLocalSearchParams<{
     storageId?: string;
     templateId?: string;
     initialName?: string;
-    mode?: string;
   }>();
-  const isTemplate = mode === "template";
   const templateId = parseIdParam(rawTemplateId);
   const storageId = parseIdParam(rawStorageId) ?? undefined;
-  const title = isTemplate
-    ? templateId === null
-      ? "New template"
-      : "Edit template"
-    : "New item";
 
   return (
-    <Page title={title}>
+    <Page title="New item">
       {templateId === null ? (
         <CurrencyGate
-          key={`${character.id}-${isTemplate}-${initialName}`}
+          key={`${character.id}-${initialName}`}
           characterId={character.id}
           storageId={storageId}
-          isTemplate={isTemplate}
           initialTemplate={null}
           initialName={initialName}
         />
@@ -137,7 +115,6 @@ const CreateItemForm = () => {
           characterId={character.id}
           storageId={storageId}
           templateId={templateId}
-          isTemplate={isTemplate}
         />
       )}
     </Page>
@@ -148,12 +125,10 @@ const TemplateLoader = ({
   characterId,
   storageId,
   templateId,
-  isTemplate,
 }: {
   characterId: number;
   storageId?: number;
   templateId: number;
-  isTemplate: boolean;
 }) => {
   const template = useItemTemplate(templateId);
   if (template.status !== "ready") {
@@ -162,17 +137,16 @@ const TemplateLoader = ({
         status={template.status}
         errorMessage="Failed to load template"
         missingMessage="Template not found"
-        onBack={isTemplate ? () => goBackOr("/ItemLibrary") : returnToInventory}
-        actionTestID={isTemplate ? undefined : "template-not-found-back"}
+        onBack={returnToInventory}
+        actionTestID="template-not-found-back"
       />
     );
   }
   return (
     <CurrencyGate
-      key={`${characterId}-${isTemplate}-${template.data.template_id}`}
+      key={`${characterId}-${template.data.template_id}`}
       characterId={characterId}
       storageId={storageId}
-      isTemplate={isTemplate}
       initialTemplate={template.data}
       initialName=""
     />
@@ -185,10 +159,9 @@ const TemplateLoader = ({
 const CurrencyGate = ({
   characterId,
   storageId,
-  isTemplate,
   initialTemplate,
   initialName,
-}: FormTargetProps) => {
+}: CurrencyGateProps) => {
   const currencies = useCharacterCurrencies(characterId);
 
   if (currencies.error !== undefined) {
@@ -205,14 +178,7 @@ const CurrencyGate = ({
     return <ScreenState kind="loading" />;
   }
 
-  return isTemplate ? (
-    <TemplateFormBody
-      characterId={characterId}
-      initialTemplate={initialTemplate}
-      initialName={initialName}
-      currencySystem={currencies.system}
-    />
-  ) : (
+  return (
     <CreateItemBody
       characterId={characterId}
       storageId={storageId}
@@ -439,163 +405,6 @@ const CreateItemBody = ({
             />
           </DisclosureCard>
         </Section>
-      ) : null}
-
-      <InlineError message={action.error} />
-    </PageScroll>
-  );
-};
-
-const TemplateFormBody = ({
-  characterId,
-  initialTemplate,
-  initialName,
-  currencySystem,
-}: DraftBodyProps) => {
-  const db = useDatabase();
-  const allTags = useCharacterTags(characterId);
-  const defaultTagIds =
-    initialTemplate === null
-      ? []
-      : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
-  // Templates are shared by every character, so editing one keeps its own
-  // price and coin even when the active character has no such coin.
-  const templateCurrency = initialTemplate?.value_currency ?? null;
-
-  const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
-    useItemDraft({
-      initialDraft: {
-        name: initialTemplate?.name ?? initialName,
-        description: initialTemplate?.description ?? "",
-        rarity: initialTemplate?.rarity ?? "Common",
-        weightText: String(initialTemplate?.weight ?? 1),
-        valueText:
-          initialTemplate?.value == null || templateCurrency === null
-            ? ""
-            : String(initialTemplate.value),
-        valueCurrency: templateCurrency ?? currencySystem.primaryDenomination,
-      } satisfies ItemDraftText,
-      allTags,
-      defaultTagIds,
-    });
-
-  const [expanded, setExpanded] = useState<ExpandedSection>(null);
-  const action = useAsyncAction({ keepBusyOnSuccess: true });
-
-  const handleDeleteTemplate = () => {
-    if (initialTemplate === null) {
-      return;
-    }
-    Keyboard.dismiss();
-    void action.run(async () => {
-      await deleteItemTemplate(db, initialTemplate.template_id);
-      goBackOr("/ItemLibrary");
-    }, "Failed to delete template.");
-  };
-
-  const submit = () => {
-    if (parsed.name.length === 0) {
-      return;
-    }
-    Keyboard.dismiss();
-    void action.run(async () => {
-      await saveItemTemplate(
-        db,
-        {
-          name: parsed.name,
-          description: parsed.description,
-          weight: parsed.weight,
-          rarity: parsed.rarity,
-          value: parsed.value,
-          value_currency: parsed.value_currency,
-          default_tags: selectedTags.map((tag) => tag.name),
-        },
-        {
-          templateId: initialTemplate?.template_id,
-          availableTagNames: allTags.map((tag) => tag.name),
-        },
-      );
-      goBackOr("/ItemLibrary");
-    }, "Failed to save template.");
-  };
-
-  const toggle = (section: Exclude<ExpandedSection, null>) =>
-    setExpanded((prev) => (prev === section ? null : section));
-
-  return (
-    <PageScroll
-      footer={
-        <Button
-          title={initialTemplate !== null ? "Save" : "Create"}
-          onPress={submit}
-          loading={action.submitting}
-          disabled={action.submitting || parsed.name.length === 0}
-          testID="save-template-button"
-          fullWidth
-        />
-      }
-    >
-      <NameDescriptionFields
-        testIdPrefix="item"
-        name={draft.name}
-        description={draft.description}
-        onChangeName={(name) => patch({ name })}
-        onChangeDescription={(description) => patch({ description })}
-      />
-
-      <ItemQuantityWeightRow
-        quantityText="1"
-        onChangeQuantityText={() => undefined}
-        weightText={draft.weightText}
-        onChangeWeightText={(weightText) => patch({ weightText })}
-        showQuantity={false}
-        showWeight
-      />
-
-      <Section label="Default tags">
-        {allTags.length === 0 ? (
-          <ThemedText variant="subhead">No tags</ThemedText>
-        ) : (
-          <TagPicker
-            tags={allTags}
-            selectedTagIds={selectedTagIds}
-            onToggle={toggleTag}
-          />
-        )}
-      </Section>
-
-      <Section label="Optional details">
-        <DisclosureCard divided>
-          <ItemValueDisclosure
-            valueText={draft.valueText}
-            valueCurrency={draft.valueCurrency}
-            onChangeValueText={(valueText) => patch({ valueText })}
-            onChangeValueCurrency={(valueCurrency) => patch({ valueCurrency })}
-            system={currencySystem}
-            isOpen={expanded === "value"}
-            onToggle={() => toggle("value")}
-          />
-          <RarityDisclosure
-            value={draft.rarity}
-            onChange={(rarity) => patch({ rarity })}
-            isOpen={expanded === "rarity"}
-            onToggle={() => toggle("rarity")}
-            rowTestID="item-rarity-row"
-            testIdPrefix="item-rarity"
-          />
-        </DisclosureCard>
-      </Section>
-
-      {initialTemplate !== null ? (
-        <Button
-          title="Delete template"
-          variant="destructiveOutline"
-          testID="delete-template-button"
-          loading={action.submitting}
-          disabled={action.submitting}
-          onPress={handleDeleteTemplate}
-          fullWidth
-        />
       ) : null}
 
       <InlineError message={action.error} />

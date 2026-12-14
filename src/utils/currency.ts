@@ -1,8 +1,8 @@
 import {
   formatDecimal,
   gcd,
-  NonNegativeInt,
-  NonNegativeNumber,
+  type NonNegativeInt,
+  type NonNegativeNumber,
   parseNonNegative,
   parseNonNegativeInt,
   toNonNegative,
