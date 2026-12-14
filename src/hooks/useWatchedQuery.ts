@@ -3,8 +3,8 @@ import {
   useDatabaseChangeSubscription,
 } from "@/db/DatabaseProvider";
 import type { AppDatabase, DatabaseTableName } from "@/db/DatabaseProvider";
-import { toQueryState } from "@/hooks/queryState";
-import type { QueryState } from "@/hooks/queryState";
+import { toLiveListResult, toQueryState } from "@/hooks/queryState";
+import type { LiveListResult, QueryState } from "@/hooks/queryState";
 import type { DependencyList } from "react";
 import { useEffect, useReducer, useRef } from "react";
 import { toError } from "@/utils/errors";
@@ -36,6 +36,14 @@ interface WatchedRowOptions<T> {
   id: number;
   queryFn: (db: AppDatabase) => Promise<T | undefined>;
   idOf: (row: T) => number;
+}
+
+interface WatchedListOptions<T> {
+  /** Tables whose changes re-run `queryFn`. */
+  tables: readonly DatabaseTableName[];
+  queryFn: (db: AppDatabase) => Promise<T[]>;
+  /** Re-runs `queryFn` whenever an entry changes. Omit for a one-time load. */
+  deps?: DependencyList;
 }
 
 type WatchedQueryState<T> = WatchedQueryResult<T>;
@@ -283,4 +291,29 @@ export const useWatchedRow = <T>({
   });
 
   return toQueryState<T>(query, (row) => idOf(row) === id);
+};
+
+// Shared identities for the collection hooks so callers never need their own
+// `EMPTY_*` initial-data or default-deps arrays. `never[]` widens to any `T[]`
+// inside the generic call, and nothing mutates either array.
+const EMPTY_LIST: never[] = [];
+const EMPTY_DEPS: DependencyList = Object.freeze([]);
+
+/**
+ * List live query: `useWatchedQuery` plus the `isReady` mapping shared by the
+ * collection hooks.
+ */
+export const useWatchedList = <T>({
+  tables,
+  queryFn,
+  deps = EMPTY_DEPS,
+}: WatchedListOptions<T>): LiveListResult<T> => {
+  const query = useWatchedQuery<T[]>({
+    tables,
+    queryFn,
+    initialData: EMPTY_LIST,
+    deps,
+  });
+
+  return toLiveListResult(query);
 };

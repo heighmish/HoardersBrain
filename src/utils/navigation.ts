@@ -72,10 +72,7 @@ export const openItemForm = (params?: {
 /** Opens the template editor; without an id it starts a new template. */
 export const openTemplateEditor = (templateId?: number): void => {
   router.push({
-    pathname: "/CreateItemForm",
-    params: {
-      mode: "template",
-      ...(templateId === undefined ? {} : { templateId: String(templateId) }),
-    },
+    pathname: "/TemplateForm",
+    params: templateId === undefined ? {} : { templateId: String(templateId) },
   });
 };
