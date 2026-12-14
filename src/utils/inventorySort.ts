@@ -1,6 +1,10 @@
 import type { InventoryColumnKey } from "@/constants/inventoryColumns";
 import type { Item } from "@/db/schema";
-import { amountToBase, CurrencySystem, itemStackBase } from "@/utils/currency";
+import {
+  amountToBase,
+  type CurrencySystem,
+  itemStackBase,
+} from "@/utils/currency";
 import { toNonNegative } from "@/utils/numbers";
 
 export type InventorySortKey = InventoryColumnKey;
