@@ -10,7 +10,11 @@ import {
   tryCoalesceItemUseInTx,
 } from "./ledger";
 import { loadWalletInTx, movePurseInTx } from "./purse";
-import { remapItemRarityInTx, requireCharacterRarityInTx } from "./rarities";
+import {
+  loadCharacterRaritiesInTx,
+  remapItemRarityInTx,
+  requireCharacterRarityInTx,
+} from "./rarities";
 import {
   loadActiveTagsInTx,
   loadItemTagIdsInTx,
@@ -146,6 +150,7 @@ export const createItem = async (
     }
     if (options?.saveToLibrary === true) {
       const activeTags = loadActiveTagsInTx(tx, values.character_id);
+      const activeRarities = loadCharacterRaritiesInTx(tx, values.character_id);
       const selectedTagIds = new Set(tagIds ?? []);
       saveItemTemplateInTx(
         tx,
@@ -163,6 +168,7 @@ export const createItem = async (
         {
           upsert: true,
           availableTagNames: activeTags.map((tag) => tag.name),
+          availableRarityNames: activeRarities.map((tier) => tier.name),
           keepExistingWeight: character?.weight_tracking === false,
         },
       );

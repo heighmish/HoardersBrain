@@ -274,7 +274,11 @@ const CreateItemBody = ({
       rarity: selectedRarity?.name ?? null,
       tagNames: selectedTags.map((tag) => tag.name),
     },
-    { compareWeight: weightTracking, availableTags: allTags },
+    {
+      compareWeight: weightTracking,
+      availableTags: allTags,
+      availableRarityNames: rarities.rarities.map((rarity) => rarity.name),
+    },
   );
   const libraryTarget = matchingTemplate?.template_id ?? "new";
   const saveToLibrary =

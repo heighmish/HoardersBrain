@@ -75,11 +75,14 @@ const RarityRow = ({
   const raisedShadow = theme.shadows.raised;
   const liftDuration = theme.motion.fast;
 
+  const dragging = useSharedValue(false);
+
   const pan = usePanGesture({
     enabled: count > 1,
     minDistance: 4,
     onActivate: () => {
       "worklet";
+      dragging.set(true);
       activeIndex.set(index);
       targetIndex.set(index);
       dragY.set(0);
@@ -110,9 +113,10 @@ const RarityRow = ({
     },
     onFinalize: () => {
       "worklet";
-      if (activeIndex.get() !== index) {
+      if (!dragging.get()) {
         return;
       }
+      dragging.set(false);
       const from = activeIndex.get();
       const to = targetIndex.get();
       activeIndex.set(-1);

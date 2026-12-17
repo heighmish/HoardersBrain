@@ -3,6 +3,7 @@ import { ItemTemplate, itemTemplatesTable, itemsTable } from "@/db/schema";
 import { CoinDenomination } from "@/utils/currency";
 import {
   normalizeTemplateTagNames,
+  preserveUnavailableTemplateRarity,
   preserveUnavailableTemplateTags,
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
@@ -37,6 +38,8 @@ type SaveItemTemplateOptions = {
   upsert?: boolean;
   /** Tag names the saving character can see; on update, existing tags outside this set are kept. */
   availableTagNames?: readonly string[];
+  /** Rarity tier names the saving character has; on update, an unavailable template rarity is kept when unset. */
+  availableRarityNames?: readonly string[];
   /** On update, keep the existing weight (the saving character doesn't track weight). */
   keepExistingWeight?: boolean;
 };
@@ -94,10 +97,19 @@ export const saveItemTemplateInTx = (
             existing.default_tags,
             options.availableTagNames,
           );
+    const preservedRarity =
+      options?.availableRarityNames === undefined
+        ? values.rarity
+        : preserveUnavailableTemplateRarity(
+            existing.rarity,
+            values.rarity,
+            options.availableRarityNames,
+          );
     const updated = tx
       .update(itemTemplatesTable)
       .set({
         ...values,
+        rarity: preservedRarity,
         weight: options?.keepExistingWeight ? existing.weight : values.weight,
         default_tags: normalizeTemplateTagNames([
           ...preservedTags,

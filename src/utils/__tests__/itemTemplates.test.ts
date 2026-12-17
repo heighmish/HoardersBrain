@@ -5,6 +5,7 @@ import {
   filterItemTemplates,
   getTemplateMatchStatus,
   normalizeTemplateTagNames,
+  preserveUnavailableTemplateRarity,
   preserveUnavailableTemplateTags,
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
@@ -92,6 +93,34 @@ describe("itemTemplates cross-character invariants", () => {
     assert.equal(
       getTemplateMatchStatus(rareRope, { ...draft, rarity: " very RARE " }),
       "synced",
+    );
+    // Unavailable template rarity is ignored when draft leaves rarity unset,
+    // and preserved on upsert until explicitly replaced.
+    assert.equal(
+      getTemplateMatchStatus(rareRope, draft, {
+        availableRarityNames: ["Common", "Rare"],
+      }),
+      "synced",
+    );
+    assert.equal(
+      getTemplateMatchStatus(
+        rareRope,
+        { ...draft, rarity: "Rare" },
+        { availableRarityNames: ["Common", "Rare"] },
+      ),
+      "modified",
+    );
+    assert.equal(
+      preserveUnavailableTemplateRarity("Mythic", null, ["Common", "Rare"]),
+      "Mythic",
+    );
+    assert.equal(
+      preserveUnavailableTemplateRarity("Rare", null, ["Common", "Rare"]),
+      null,
+    );
+    assert.equal(
+      preserveUnavailableTemplateRarity("Mythic", "Rare", ["Common", "Rare"]),
+      "Rare",
     );
   });
 

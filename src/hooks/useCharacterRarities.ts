@@ -40,6 +40,7 @@ export const useCharacterRarities = (
     initialData: EMPTY_RARITIES,
     deps: [characterId],
     enabled: characterId !== null,
+    resetOnDepsChange: true,
   });
 
   const fresh =

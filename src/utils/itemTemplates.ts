@@ -92,6 +92,24 @@ export const preserveUnavailableTemplateTags = (
   );
 };
 
+/**
+ * Keeps an existing template rarity untouched when the saving character has no
+ * tier with that name and left the item's rarity unset.
+ */
+export const preserveUnavailableTemplateRarity = (
+  existingRarity: string | null,
+  nextRarity: string | null,
+  availableRarityNames: readonly string[],
+): string | null => {
+  if (nextRarity !== null || existingRarity === null) {
+    return nextRarity;
+  }
+  const availableLower = new Set(availableRarityNames.map(normalizeName));
+  return availableLower.has(normalizeName(existingRarity))
+    ? null
+    : existingRarity;
+};
+
 type TemplateMatchStatus = "none" | "synced" | "modified";
 
 interface TemplateDraft {
@@ -104,14 +122,18 @@ interface TemplateDraft {
 }
 
 /**
- * Compares a draft against its matching template. Pass `availableTags` so
- * another character's private template tags are ignored rather than reported
- * as a modification.
+ * Compares a draft against its matching template. Pass `availableTags` and
+ * `availableRarityNames` so another character's private tags or missing rarity
+ * tiers are ignored rather than reported as a modification.
  */
 export const getTemplateMatchStatus = (
   template: ItemTemplate | undefined,
   draft: TemplateDraft,
-  options?: { compareWeight?: boolean; availableTags?: readonly Tag[] },
+  options?: {
+    compareWeight?: boolean;
+    availableTags?: readonly Tag[];
+    availableRarityNames?: readonly string[];
+  },
 ): TemplateMatchStatus => {
   if (template === undefined) return "none";
 
@@ -130,9 +152,19 @@ export const getTemplateMatchStatus = (
     trimmedOrNull(template.description) === trimmedOrNull(draft.description);
   const weightMatches =
     options?.compareWeight === false || template.weight === draft.weight;
+  const templateRarityKey =
+    template.rarity === null ? null : normalizeName(template.rarity);
+  const draftRarityKey =
+    draft.rarity === null ? null : normalizeName(draft.rarity);
+  const templateRarityUnavailable =
+    templateRarityKey !== null &&
+    options?.availableRarityNames !== undefined &&
+    !options.availableRarityNames.some(
+      (name) => normalizeName(name) === templateRarityKey,
+    );
   const rarityMatches =
-    (template.rarity?.trim().toLowerCase() ?? null) ===
-    (draft.rarity?.trim().toLowerCase() ?? null);
+    templateRarityKey === draftRarityKey ||
+    (draftRarityKey === null && templateRarityUnavailable);
   const valueMatches = (template.value ?? null) === (draft.value ?? null);
   const currencyMatches =
     draft.value === null ||

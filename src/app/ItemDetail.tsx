@@ -235,7 +235,11 @@ const ItemDetailFields = ({
       rarity: selectedRarity?.name ?? null,
       tagNames: selectedTags.map((tag) => tag.name),
     },
-    { compareWeight: showWeight, availableTags: allTags },
+    {
+      compareWeight: showWeight,
+      availableTags: allTags,
+      availableRarityNames: rarities.rarities.map((rarity) => rarity.name),
+    },
   );
   const inLibraryTemplate =
     templates.isReady && templateStatus === "synced"
@@ -341,6 +345,7 @@ const ItemDetailFields = ({
           {
             upsert: true,
             availableTagNames: allTags.map((tag) => tag.name),
+            availableRarityNames: rarities.rarities.map((rarity) => rarity.name),
             keepExistingWeight: !showWeight,
           },
         );
