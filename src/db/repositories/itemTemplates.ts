@@ -1,4 +1,3 @@
-import type { Rarity } from "@/constants/databaseTypes";
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import { ItemTemplate, itemTemplatesTable, itemsTable } from "@/db/schema";
 import { CoinDenomination } from "@/utils/currency";
@@ -8,9 +7,14 @@ import {
   resolveTemplateTagIds,
 } from "@/utils/itemTemplates";
 import { NonNegativeNumber, PositiveInt } from "@/utils/numbers";
+import {
+  indexRaritiesByLowerName,
+  resolveTemplateRarity,
+} from "@/utils/rarity";
 import { trimmedOrNull } from "@/utils/text";
 import { eq, sql } from "drizzle-orm";
 import { formatItemQty, insertItemLedgerInTx } from "./ledger";
+import { loadCharacterRaritiesInTx } from "./rarities";
 import { loadActiveTagsInTx, setItemTagsInTx } from "./tags";
 import {
   requireActiveCharacterInTx,
@@ -22,7 +26,7 @@ type ItemTemplateInput = {
   name: string;
   description: string | null;
   weight: NonNegativeNumber;
-  rarity: Rarity;
+  rarity: string | null;
   value: NonNegativeNumber | null;
   value_currency: CoinDenomination | null;
   default_tags: readonly string[];
@@ -58,7 +62,7 @@ export const saveItemTemplateInTx = (
     name,
     description: trimmedOrNull(input.description),
     weight: input.weight,
-    rarity: input.rarity,
+    rarity: trimmedOrNull(input.rarity),
     value: input.value,
     value_currency: input.value === null ? null : input.value_currency,
     default_tags: normalizeTemplateTagNames(input.default_tags),
@@ -154,6 +158,9 @@ export const addTemplatesToContainer = async (
       params.characterId,
     );
     const activeTags = loadActiveTagsInTx(tx, params.characterId);
+    const raritiesByLowerName = indexRaritiesByLowerName(
+      loadCharacterRaritiesInTx(tx, params.characterId),
+    );
     for (const entry of params.entries) {
       const template = tx
         .select()
@@ -175,7 +182,9 @@ export const addTemplatesToContainer = async (
           name: template.name,
           description: template.description,
           weight: character.weight_tracking ? template.weight : 0,
-          rarity: template.rarity,
+          rarity_id:
+            resolveTemplateRarity(template.rarity, raritiesByLowerName)
+              ?.rarity_id ?? null,
           properties: null,
           quantity: entry.quantity,
           value: template.value,

@@ -8,7 +8,7 @@ interface InventoryFilterCriteria {
 }
 
 const USABLE_TAG_TOKEN = "usable";
-// Same minimum as "common": 3-letter "usa" would match every usable item.
+// 3-letter "usa" would match every usable item.
 const MIN_USABLE_QUERY_LENGTH = 4;
 
 const isItemUsable = (itemTags: readonly Tag[]): boolean =>
@@ -23,11 +23,30 @@ const matchesUsableKeyword = (
   USABLE_TAG_TOKEN.startsWith(normalizedQuery) &&
   isItemUsable(itemTags);
 
+// Short queries must match the whole rarity name so "s" or "ra" don't hit every tier.
+const MIN_RARITY_SUBSTRING_LENGTH = 3;
+
+const matchesRarityName = (
+  normalizedQuery: string,
+  rarityName: string | null,
+): boolean => {
+  if (rarityName === null) {
+    return false;
+  }
+  const normalizedRarity = rarityName.trim().toLowerCase();
+  return (
+    normalizedQuery === normalizedRarity ||
+    (normalizedQuery.length >= MIN_RARITY_SUBSTRING_LENGTH &&
+      normalizedRarity.includes(normalizedQuery))
+  );
+};
+
 export const itemMatchesFilter = (
-  item: Pick<Item, "name" | "description" | "rarity">,
+  item: Pick<Item, "name" | "description">,
   itemTags: readonly Tag[],
   tagById: ReadonlyMap<number, Tag>,
   criteria: InventoryFilterCriteria,
+  rarityName: string | null = null,
 ): boolean => {
   // AND semantics: every selected tag token must match the item.
   const matchesTagToken = (token: TagFilterToken): boolean => {
@@ -50,14 +69,7 @@ export const itemMatchesFilter = (
   if (item.name.toLowerCase().includes(normalizedQuery)) {
     return true;
   }
-  const normalizedRarity = item.rarity.toLowerCase();
-  const rarityMatch =
-    normalizedRarity === "common"
-      ? normalizedQuery.length >= 4 &&
-        normalizedRarity.startsWith(normalizedQuery)
-      : normalizedQuery.length >= 3 &&
-        normalizedRarity.includes(normalizedQuery);
-  if (rarityMatch) {
+  if (matchesRarityName(normalizedQuery, rarityName)) {
     return true;
   }
   if (matchesUsableKeyword(normalizedQuery, itemTags)) {

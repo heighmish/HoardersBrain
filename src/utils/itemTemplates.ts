@@ -1,4 +1,3 @@
-import type { Rarity } from "@/constants/databaseTypes";
 import type { ItemTemplate, Tag } from "@/db/schema";
 import type { CoinDenomination } from "@/utils/currency";
 import { trimmedOrNull } from "@/utils/text";
@@ -48,7 +47,7 @@ export const filterItemTemplates = (
     (template) =>
       template.name.toLowerCase().includes(needle) ||
       (template.description ?? "").toLowerCase().includes(needle) ||
-      template.rarity.toLowerCase().includes(needle) ||
+      (template.rarity ?? "").toLowerCase().includes(needle) ||
       template.default_tags.some((tag) => tag.toLowerCase().includes(needle)),
   );
 };
@@ -98,7 +97,7 @@ type TemplateMatchStatus = "none" | "synced" | "modified";
 interface TemplateDraft {
   description: string | null;
   weight: number;
-  rarity: Rarity;
+  rarity: string | null;
   value: number | null;
   value_currency: CoinDenomination | null;
   tagNames: readonly string[];
@@ -131,7 +130,9 @@ export const getTemplateMatchStatus = (
     trimmedOrNull(template.description) === trimmedOrNull(draft.description);
   const weightMatches =
     options?.compareWeight === false || template.weight === draft.weight;
-  const rarityMatches = template.rarity === draft.rarity;
+  const rarityMatches =
+    (template.rarity?.trim().toLowerCase() ?? null) ===
+    (draft.rarity?.trim().toLowerCase() ?? null);
   const valueMatches = (template.value ?? null) === (draft.value ?? null);
   const currencyMatches =
     draft.value === null ||

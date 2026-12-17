@@ -10,6 +10,7 @@ import {
   tryCoalesceItemUseInTx,
 } from "./ledger";
 import { loadWalletInTx, movePurseInTx } from "./purse";
+import { remapItemRarityInTx, requireCharacterRarityInTx } from "./rarities";
 import {
   loadActiveTagsInTx,
   loadItemTagIdsInTx,
@@ -35,7 +36,7 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 type ItemDetails = Pick<
   Item,
-  "name" | "description" | "rarity" | "value_currency" | "properties"
+  "name" | "description" | "rarity_id" | "value_currency" | "properties"
 > & {
   weight: NonNegativeNumber;
   quantity: PositiveInt;
@@ -133,6 +134,11 @@ export const createItem = async (
   db.transaction((tx) => {
     // One lookup serves both the template weight flag and the buy guard.
     const character = findActiveCharacterInTx(tx, values.character_id);
+    const rarity = requireCharacterRarityInTx(
+      tx,
+      values.character_id,
+      values.rarity_id ?? null,
+    );
 
     const created = tx.insert(itemsTable).values(values).returning().get();
     if (tagIds !== undefined && tagIds.length > 0) {
@@ -147,7 +153,7 @@ export const createItem = async (
           name: values.name,
           description: values.description ?? null,
           weight: values.weight,
-          rarity: values.rarity ?? "Common",
+          rarity: rarity?.name ?? null,
           value: values.value,
           value_currency: values.value_currency ?? null,
           default_tags: activeTags
@@ -225,6 +231,7 @@ export const updateItemDetails = async (
 ): Promise<void> => {
   db.transaction((tx) => {
     const item = requireActiveItemInTx(tx, itemId);
+    requireCharacterRarityInTx(tx, item.character_id, details.rarity_id);
 
     const description = trimmedOrNull(details.description);
 
@@ -465,7 +472,7 @@ export const splitItemStack = async (
         name: item.name,
         description: item.description,
         weight: item.weight,
-        rarity: item.rarity,
+        rarity_id: item.rarity_id,
         properties: item.properties,
         quantity: amount,
         value: item.value,
@@ -522,10 +529,16 @@ export const transferItemToCharacter = async (
       throw new Error("Character not found");
     }
     const onPerson = findOrCreateCarryingStorageInTx(tx, targetCharacterId);
+    const targetRarityId = remapItemRarityInTx(
+      tx,
+      item.rarity_id,
+      targetCharacterId,
+    );
     tx.update(itemsTable)
       .set({
         character_id: targetCharacterId,
         storage_location_id: onPerson.storage_location_id,
+        rarity_id: targetRarityId,
       })
       .where(eq(itemsTable.item_id, itemId))
       .run();

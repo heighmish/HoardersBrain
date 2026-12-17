@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ItemTemplate, Tag } from "@/db/schema";
 import {
+  filterItemTemplates,
   getTemplateMatchStatus,
   normalizeTemplateTagNames,
   preserveUnavailableTemplateTags,
@@ -23,7 +24,7 @@ const ROPE: ItemTemplate = {
   name: "Hempen Rope",
   description: "50 feet of sturdy rope",
   weight: 10,
-  rarity: "Common",
+  rarity: null,
   value: 1,
   value_currency: "gp",
   default_tags: ["Tool", "SecretGuild"],
@@ -55,7 +56,7 @@ describe("itemTemplates cross-character invariants", () => {
     const draft = {
       description: "  50 feet of sturdy rope ",
       weight: 99,
-      rarity: "Common" as const,
+      rarity: null,
       value: 1,
       value_currency: "gp",
       tagNames: ["tool"],
@@ -72,5 +73,34 @@ describe("itemTemplates cross-character invariants", () => {
       getTemplateMatchStatus(ROPE, draft, { compareWeight: true, availableTags }),
       "modified",
     );
+  });
+
+  it("compares nullable rarity names case-insensitively in getTemplateMatchStatus", () => {
+    const draft = {
+      description: ROPE.description,
+      weight: ROPE.weight,
+      rarity: null,
+      value: ROPE.value,
+      value_currency: ROPE.value_currency,
+      tagNames: ROPE.default_tags,
+    };
+    const rareRope: ItemTemplate = { ...ROPE, rarity: "Very Rare" };
+
+    assert.equal(getTemplateMatchStatus(ROPE, draft), "synced");
+    assert.equal(getTemplateMatchStatus(ROPE, { ...draft, rarity: "Rare" }), "modified");
+    assert.equal(getTemplateMatchStatus(rareRope, draft), "modified");
+    assert.equal(
+      getTemplateMatchStatus(rareRope, { ...draft, rarity: " very RARE " }),
+      "synced",
+    );
+  });
+
+  it("filters templates by nullable rarity", () => {
+    const gem: ItemTemplate = { ...ROPE, template_id: 2, name: "Opal", description: null, default_tags: [], rarity: "Legendary" };
+    assert.deepEqual(
+      filterItemTemplates([ROPE, gem], "legend").map((template) => template.name),
+      ["Opal"],
+    );
+    assert.deepEqual(filterItemTemplates([ROPE, gem], "rope").map((template) => template.name), ["Hempen Rope"]);
   });
 });

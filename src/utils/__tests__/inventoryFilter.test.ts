@@ -27,8 +27,8 @@ const TAG_BY_ID = new Map<number, Tag>([
 ]);
 
 describe("itemMatchesFilter", () => {
-  const draught = { name: "Draught", description: null, rarity: "Rare" as const };
-  const torch = { name: "Torch", description: null, rarity: "Common" as const };
+  const draught = { name: "Draught", description: null };
+  const torch = { name: "Torch", description: null };
 
   it("enforces AND tag semantics with parent-tag inheritance and synthetic 'usable' filter", () => {
     assert.equal(
@@ -54,37 +54,13 @@ describe("itemMatchesFilter", () => {
     );
   });
 
-  it("matches parent tag names via tagById and gates rarity + 'usable' keywords by minimum length", () => {
+  it("matches parent tag names via tagById and gates the 'usable' keyword by minimum length", () => {
     // Parent tag name match
     assert.equal(
       itemMatchesFilter(draught, [POTION], TAG_BY_ID, {
         query: "gear",
         tagFilters: [],
       }),
-      true,
-    );
-
-    // Common requires >=4-char prefix; other rarities require >=3-char substring
-    assert.equal(
-      itemMatchesFilter(torch, [], TAG_BY_ID, { query: "com", tagFilters: [] }),
-      false,
-    );
-    assert.equal(
-      itemMatchesFilter(torch, [], TAG_BY_ID, { query: "mon", tagFilters: [] }),
-      false,
-    );
-    assert.equal(
-      itemMatchesFilter(torch, [], TAG_BY_ID, { query: "comm", tagFilters: [] }),
-      true,
-    );
-
-    const gem = { name: "Opal", description: null, rarity: "Very Rare" as const };
-    assert.equal(
-      itemMatchesFilter(gem, [], TAG_BY_ID, { query: "ra", tagFilters: [] }),
-      false,
-    );
-    assert.equal(
-      itemMatchesFilter(gem, [], TAG_BY_ID, { query: "rar", tagFilters: [] }),
       true,
     );
 
@@ -97,5 +73,22 @@ describe("itemMatchesFilter", () => {
       itemMatchesFilter(torch, [POTION], TAG_BY_ID, { query: "usab", tagFilters: [] }),
       true,
     );
+  });
+
+  it("matches rarity names: exact for 1-2 char queries, substring from 3 chars, never when null", () => {
+    const gem = { name: "Opal", description: null };
+    const query = (q: string, rarityName: string | null) =>
+      itemMatchesFilter(gem, [], TAG_BY_ID, { query: q, tagFilters: [] }, rarityName);
+
+    assert.equal(query("rar", null), false);
+    assert.equal(query("ra", "Very Rare"), false);
+    assert.equal(query("rar", "Very Rare"), true);
+    assert.equal(query("  VERY rare ", "Very Rare"), true);
+    assert.equal(query("com", "Common"), true);
+    // A 1-2 char query only matches a tier with exactly that name.
+    assert.equal(query("S", "S"), true);
+    assert.equal(query("s", "S"), true);
+    assert.equal(query("s", "Sapphire"), false);
+    assert.equal(query("ss", "S"), false);
   });
 });
