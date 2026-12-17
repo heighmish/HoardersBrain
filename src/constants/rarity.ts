@@ -2,7 +2,7 @@ import type { ResolvedThemeMode, ThemeColors } from "@/constants/theme";
 
 export const MAX_RARITY_NAME_LENGTH = 16;
 
-export const RARITY_COLOR_KEYS = [
+const RARITY_COLOR_KEYS = [
   "emerald",
   "sapphire",
   "amethyst",

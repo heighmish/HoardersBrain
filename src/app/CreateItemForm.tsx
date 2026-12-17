@@ -22,6 +22,8 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
+import type { CharacterRarities } from "@/hooks/useCharacterRarities";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItemDraft, type ItemDraftText } from "@/hooks/useItemDraft";
 import { useItemTemplate, useItemTemplates } from "@/hooks/useItemTemplates";
@@ -50,6 +52,7 @@ import {
 } from "@/utils/navigation";
 import { parseClampedPositiveInt, ZERO } from "@/utils/numbers";
 import { parseIdParam } from "@/utils/params";
+import { RARITY_LOAD_ERROR, resolveTemplateRarity } from "@/utils/rarity";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Keyboard } from "react-native";
@@ -66,6 +69,7 @@ interface CurrencyGateProps {
 interface CreateItemBodyProps extends CurrencyGateProps {
   purse: CoinPurse;
   currencySystem: CurrencySystem;
+  rarities: CharacterRarities;
 }
 
 // A template priced in a coin this character doesn't have keeps no price:
@@ -163,18 +167,25 @@ const CurrencyGate = ({
   initialName,
 }: CurrencyGateProps) => {
   const currencies = useCharacterCurrencies(characterId);
+  const rarities = useCharacterRarities(characterId);
+  const loadError =
+    currencies.error !== undefined
+      ? CURRENCY_LOAD_ERROR
+      : rarities.error !== undefined
+        ? RARITY_LOAD_ERROR
+        : null;
 
-  if (currencies.error !== undefined) {
+  if (loadError !== null) {
     return (
       <QueryScreenState
         status="error"
-        errorMessage={CURRENCY_LOAD_ERROR}
-        missingMessage={CURRENCY_LOAD_ERROR}
+        errorMessage={loadError}
+        missingMessage={loadError}
         onBack={() => router.back()}
       />
     );
   }
-  if (!currencies.isReady) {
+  if (!currencies.isReady || !rarities.isReady) {
     return <ScreenState kind="loading" />;
   }
 
@@ -186,6 +197,7 @@ const CurrencyGate = ({
       initialName={initialName}
       purse={currencies.purse}
       currencySystem={currencies.system}
+      rarities={rarities}
     />
   );
 };
@@ -197,6 +209,7 @@ const CreateItemBody = ({
   initialName,
   purse,
   currencySystem,
+  rarities,
 }: CreateItemBodyProps) => {
   const db = useDatabase();
   const characterQuery = useCharacter(characterId);
@@ -212,13 +225,16 @@ const CreateItemBody = ({
       ? []
       : resolveTemplateTagIds(initialTemplate.default_tags, allTags);
   const activeCurrency = findActiveCurrency(initialTemplate, currencySystem);
+  const initialRarityId =
+    resolveTemplateRarity(initialTemplate?.rarity ?? null, rarities.byLowerName)
+      ?.rarity_id ?? null;
 
   const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
     useItemDraft({
       initialDraft: {
         name: initialTemplate?.name ?? initialName,
         description: initialTemplate?.description ?? "",
-        rarity: initialTemplate?.rarity ?? "Common",
+        rarity: initialRarityId,
         weightText: String(initialTemplate?.weight ?? 1),
         valueText:
           initialTemplate?.value == null || activeCurrency === null
@@ -229,6 +245,11 @@ const CreateItemBody = ({
       allTags,
       defaultTagIds,
     });
+
+  const selectedRarity =
+    draft.rarity === null
+      ? null
+      : (rarities.byId.get(draft.rarity) ?? null);
 
   const [quantityText, setQuantityText] = useState("1");
   // The template the toggle was switched on for ("new" = create one), so a name
@@ -248,7 +269,11 @@ const CreateItemBody = ({
   const matchingTemplate = findItemTemplateByName(templates.data, draft.name);
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
-    { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
+    {
+      ...parsed,
+      rarity: selectedRarity?.name ?? null,
+      tagNames: selectedTags.map((tag) => tag.name),
+    },
     { compareWeight: weightTracking, availableTags: allTags },
   );
   const libraryTarget = matchingTemplate?.template_id ?? "new";
@@ -272,7 +297,7 @@ const CreateItemBody = ({
         {
           name: parsed.name,
           description: parsed.description,
-          rarity: parsed.rarity,
+          rarity_id: parsed.rarity,
           character_id: characterId,
           properties: null,
           quantity: parseClampedPositiveInt(quantityText),
@@ -291,6 +316,7 @@ const CreateItemBody = ({
 
   const toggle = (section: Exclude<ExpandedSection, null>) =>
     setExpanded((prev) => (prev === section ? null : section));
+  const showRarity = rarities.rarities.length > 0 || draft.rarity !== null;
 
   return (
     <PageScroll
@@ -377,14 +403,19 @@ const CreateItemBody = ({
               system={currencySystem}
             />
           </Disclosure>
-          <RarityDisclosure
-            value={draft.rarity}
-            onChange={(rarity) => patch({ rarity })}
-            isOpen={expanded === "rarity"}
-            onToggle={() => toggle("rarity")}
-            rowTestID="item-rarity-row"
-            testIdPrefix="item-rarity"
-          />
+          {showRarity ? (
+            <RarityDisclosure
+              rarities={rarities.rarities}
+              selectedRarityId={draft.rarity}
+              onChange={(rarity) =>
+                patch({ rarity: rarity?.rarity_id ?? null })
+              }
+              isOpen={expanded === "rarity"}
+              onToggle={() => toggle("rarity")}
+              rowTestID="item-rarity-row"
+              testIdPrefix="item-rarity"
+            />
+          ) : null}
         </DisclosureCard>
       </Section>
 

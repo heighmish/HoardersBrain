@@ -15,7 +15,7 @@ import TagPicker from "@/components/TagPicker";
 import ItemContainerSection from "@/components/item-detail/ItemContainerSection";
 import ItemRemoveSection from "@/components/item-detail/ItemRemoveSection";
 import { ItemValueDisclosure } from "@/components/item-form/ItemValueDisclosure";
-import { getRarityToken } from "@/constants/rarity";
+import { resolveRarityToken } from "@/constants/rarity";
 import { layout, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
@@ -35,6 +35,8 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
+import type { CharacterRarities } from "@/hooks/useCharacterRarities";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItem } from "@/hooks/useItem";
 import { useItemDraft } from "@/hooks/useItemDraft";
@@ -131,14 +133,15 @@ interface ItemDetailBodyProps {
 
 const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
   const currencies = useCharacterCurrencies(item.character_id);
+  const rarities = useCharacterRarities(item.character_id);
 
   // Currency-aware defaults (value coin, sell coin) need the live coin set;
   // hold the form until it loads so those defaults never start on a guess.
   // A failed live query never becomes ready, so it needs its own state.
-  if (currencies.error !== undefined) {
+  if (currencies.error !== undefined || rarities.error !== undefined) {
     return <ItemScreenState status="error" />;
   }
-  if (!currencies.isReady) {
+  if (!currencies.isReady || !rarities.isReady) {
     return <ItemScreenState status="loading" />;
   }
 
@@ -148,6 +151,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
       initialTagIds={initialTagIds}
       purse={currencies.purse}
       currencySystem={currencies.system}
+      rarities={rarities}
     />
   );
 };
@@ -155,6 +159,7 @@ const ItemDetailBody = ({ item, initialTagIds }: ItemDetailBodyProps) => {
 interface ItemDetailFieldsProps extends ItemDetailBodyProps {
   purse: CoinPurse;
   currencySystem: CurrencySystem;
+  rarities: CharacterRarities;
 }
 
 const ItemDetailFields = ({
@@ -162,6 +167,7 @@ const ItemDetailFields = ({
   initialTagIds,
   purse,
   currencySystem,
+  rarities,
 }: ItemDetailFieldsProps) => {
   const theme = useTheme();
   const db = useDatabase();
@@ -196,11 +202,16 @@ const ItemDetailFields = ({
         valueText: item.value === null ? "" : String(item.value),
         valueCurrency:
           item.value_currency ?? currencySystem.primaryDenomination,
-        rarity: item.rarity,
+        rarity: item.rarity_id,
       },
       allTags,
       defaultTagIds: initialTagIds,
     });
+
+  const selectedRarity =
+    draft.rarity === null
+      ? null
+      : (rarities.byId.get(draft.rarity) ?? null);
 
   // A "synced" quantity mirrors the live item row, so use/partial sell/split
   // updates land without an effect or a second render pass.
@@ -219,7 +230,11 @@ const ItemDetailFields = ({
   const matchingTemplate = findItemTemplateByName(templates.data, draft.name);
   const templateStatus = getTemplateMatchStatus(
     matchingTemplate,
-    { ...parsed, tagNames: selectedTags.map((tag) => tag.name) },
+    {
+      ...parsed,
+      rarity: selectedRarity?.name ?? null,
+      tagNames: selectedTags.map((tag) => tag.name),
+    },
     { compareWeight: showWeight, availableTags: allTags },
   );
   const inLibraryTemplate =
@@ -244,7 +259,7 @@ const ItemDetailFields = ({
     parsed.description !== trimmedOrNull(item.description) ||
     parsedQuantity !== item.quantity ||
     parsed.weight !== item.weight ||
-    parsed.rarity !== item.rarity ||
+    parsed.rarity !== item.rarity_id ||
     parsed.value !== item.value ||
     (parsed.value !== null &&
       parsed.value_currency !==
@@ -290,7 +305,12 @@ const ItemDetailFields = ({
           db,
           item.item_id,
           {
-            ...parsed,
+            name: parsed.name,
+            description: parsed.description,
+            weight: parsed.weight,
+            rarity_id: draft.rarity,
+            value: parsed.value,
+            value_currency: parsed.value_currency,
             quantity: parsedQuantity,
             properties: item.properties,
           },
@@ -313,7 +333,7 @@ const ItemDetailFields = ({
             name: parsed.name,
             description: parsed.description,
             weight: parsed.weight,
-            rarity: parsed.rarity,
+            rarity: selectedRarity?.name ?? null,
             value: parsed.value,
             value_currency: parsed.value_currency,
             default_tags: selectedTags.map((tag) => tag.name),
@@ -397,7 +417,15 @@ const ItemDetailFields = ({
       "Failed to delete item.",
     );
 
-  const rarityToken = getRarityToken(draft.rarity, theme.resolvedMode);
+  const rarityToken =
+    selectedRarity === null
+      ? null
+      : resolveRarityToken(
+          selectedRarity.color,
+          theme.resolvedMode,
+          theme.colors,
+        );
+  const showRarity = rarities.rarities.length > 0 || draft.rarity !== null;
 
   return (
     <Page
@@ -457,11 +485,11 @@ const ItemDetailFields = ({
             variant="bare"
             style={[theme.type.body, styles.heroDescription]}
           />
-          {draft.rarity !== "Common" || selectedTags.length > 0 || inLibrary ? (
+          {selectedRarity !== null || selectedTags.length > 0 || inLibrary ? (
             <ChipGroup>
-              {draft.rarity !== "Common" ? (
+              {selectedRarity !== null && rarityToken !== null ? (
                 <BadgeChip
-                  label={draft.rarity}
+                  label={selectedRarity.name}
                   onPress={() => toggleSection("rarity")}
                   selected
                   color={rarityToken.color}
@@ -568,14 +596,19 @@ const ItemDetailFields = ({
               isOpen={expanded === "value"}
               onToggle={() => toggleSection("value")}
             />
-            <RarityDisclosure
-              value={draft.rarity}
-              onChange={(rarity) => patch({ rarity })}
-              isOpen={expanded === "rarity"}
-              onToggle={() => toggleSection("rarity")}
-              rowTestID="item-rarity-row"
-              testIdPrefix="item-rarity"
-            />
+            {showRarity ? (
+              <RarityDisclosure
+                rarities={rarities.rarities}
+                selectedRarityId={draft.rarity}
+                onChange={(rarity) =>
+                  patch({ rarity: rarity?.rarity_id ?? null })
+                }
+                isOpen={expanded === "rarity"}
+                onToggle={() => toggleSection("rarity")}
+                rowTestID="item-rarity-row"
+                testIdPrefix="item-rarity"
+              />
+            ) : null}
           </DisclosureCard>
         </Section>
 

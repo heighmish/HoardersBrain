@@ -10,7 +10,6 @@ import { QueryScreenState } from "@/components/Basic/ScreenState";
 import { InlineError } from "@/components/Basic/ThemedText";
 import { NameDescriptionFields } from "@/components/NameDescriptionFields";
 import { RarityDisclosure } from "@/components/RarityPicker";
-import { Rarity } from "@/constants/databaseTypes";
 import { useDatabase } from "@/db/DatabaseProvider";
 import {
   createStorageContainer,
@@ -19,6 +18,7 @@ import {
 } from "@/db/repositories";
 import type { Storage } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
 import { useContainer } from "@/hooks/useContainer";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { returnToInventory } from "@/utils/navigation";
@@ -38,7 +38,7 @@ interface StorageDraft {
   description: string;
   carrying: boolean;
   is_fixed_weight: boolean;
-  rarity: Rarity;
+  rarity_id: number | null;
 }
 
 const createInitialDraft = (storage: Storage | null): StorageDraft => ({
@@ -46,7 +46,7 @@ const createInitialDraft = (storage: Storage | null): StorageDraft => ({
   description: storage?.description ?? "",
   carrying: storage?.carrying ?? true,
   is_fixed_weight: storage?.is_fixed_weight ?? false,
-  rarity: storage?.rarity ?? "Common",
+  rarity_id: storage?.rarity_id ?? null,
 });
 
 const CreateStorageForm = () => {
@@ -94,6 +94,8 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
   const db = useDatabase();
   const character = useSelectedCharacter();
   const isEditing = initialStorage !== null;
+  const storageCharacterId = initialStorage?.character_id ?? character.id;
+  const rarities = useCharacterRarities(storageCharacterId);
   const { submitting, error, run } = useAsyncAction({
     keepBusyOnSuccess: true,
   });
@@ -124,7 +126,10 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
       parsedWeight !== initialStorage.weight ||
       draft.carrying !== initialStorage.carrying ||
       draft.is_fixed_weight !== initialStorage.is_fixed_weight ||
-      draft.rarity !== initialStorage.rarity);
+      draft.rarity_id !== initialStorage.rarity_id);
+
+  const showRarity =
+    rarities.rarities.length > 0 || draft.rarity_id !== null;
 
   const submit = () => {
     const trimmedName = draft.name.trim();
@@ -212,21 +217,26 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
         </DisclosureCard>
       </Section>
 
-      <Section label="Optional details">
-        <DisclosureCard>
-          <RarityDisclosure
-            value={draft.rarity}
-            onChange={(rarity) => patch({ rarity })}
-            isOpen={rarityExpanded}
-            onToggle={() => {
-              Keyboard.dismiss();
-              setRarityExpanded((prev) => !prev);
-            }}
-            rowTestID="storage-rarity-row"
-            testIdPrefix="storage-rarity"
-          />
-        </DisclosureCard>
-      </Section>
+      {showRarity ? (
+        <Section label="Optional details">
+          <DisclosureCard>
+            <RarityDisclosure
+              rarities={rarities.rarities}
+              selectedRarityId={draft.rarity_id}
+              onChange={(rarity) =>
+                patch({ rarity_id: rarity?.rarity_id ?? null })
+              }
+              isOpen={rarityExpanded}
+              onToggle={() => {
+                Keyboard.dismiss();
+                setRarityExpanded((prev) => !prev);
+              }}
+              rowTestID="storage-rarity-row"
+              testIdPrefix="storage-rarity"
+            />
+          </DisclosureCard>
+        </Section>
+      ) : null}
 
       <InlineError message={error} />
     </PageScroll>

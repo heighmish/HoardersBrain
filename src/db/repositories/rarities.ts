@@ -43,7 +43,7 @@ export const loadCharacterRaritiesInTx = (
     )
     .all();
 
-export const findRarityByIdInTx = (
+const findRarityByIdInTx = (
   tx: RepositoryTransaction,
   rarityId: number,
 ): RarityDefinition | undefined =>

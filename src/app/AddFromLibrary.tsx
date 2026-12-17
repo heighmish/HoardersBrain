@@ -15,6 +15,7 @@ import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacter } from "@/hooks/useCharacter";
 import { useCharacterContainers } from "@/hooks/useCharacterContainers";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { resolveContainerId } from "@/utils/containers";
@@ -57,6 +58,7 @@ const AddFromLibraryBody = ({
   const db = useDatabase();
 
   const templates = useItemTemplates();
+  const rarities = useCharacterRarities(characterId);
   const containerList = useCharacterContainers(characterId).data;
   const characterQuery = useCharacter(characterId);
   const weightTracking =
@@ -226,6 +228,7 @@ const AddFromLibraryBody = ({
                     <LibraryTemplateRow
                       key={template.template_id}
                       template={template}
+                      rarityByLowerName={rarities.byLowerName}
                       showWeight={weightTracking}
                       testID={`library-pick-template-${template.template_id}`}
                       onPress={() => openTemplate(template)}

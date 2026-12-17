@@ -7,7 +7,7 @@ import {
   INVENTORY_COLUMNS_BY_KEY,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
-import type { Item, Storage, Tag } from "@/db/schema";
+import type { Item, RarityDefinition, Storage, Tag } from "@/db/schema";
 import type { LiveListResult } from "@/hooks/queryState";
 import type {
   ContainerScopeState,
@@ -38,6 +38,7 @@ interface InventoryViewInput {
   allItems: LiveListResult<Item>;
   allTags: readonly Tag[];
   tagsByItemId: ReadonlyMap<number, Tag[]>;
+  rarityById: ReadonlyMap<number, RarityDefinition>;
   currencySystem: CurrencySystem;
 }
 
@@ -237,6 +238,7 @@ export const useInventoryView = ({
   allItems,
   allTags,
   tagsByItemId,
+  rarityById,
   currencySystem,
 }: InventoryViewInput): InventoryViewModel => {
   // Pure hooks call no other hooks, so the compiler's inference skips them;
@@ -279,12 +281,22 @@ export const useInventoryView = ({
 
   const filteredItems = !isFiltering
     ? activeItems
-    : activeItems.filter((item) =>
-        itemMatchesFilter(item, tagsByItemId.get(item.item_id) ?? [], tagById, {
-          query: effectiveQuery,
-          tagFilters: effectiveTagFilters,
-        }),
-      );
+    : activeItems.filter((item) => {
+        const rarityName =
+          item.rarity_id === null
+            ? null
+            : (rarityById.get(item.rarity_id)?.name ?? null);
+        return itemMatchesFilter(
+          item,
+          tagsByItemId.get(item.item_id) ?? [],
+          tagById,
+          {
+            query: effectiveQuery,
+            tagFilters: effectiveTagFilters,
+          },
+          rarityName,
+        );
+      });
 
   const itemsByContainer = new Map<number, Item[]>();
   for (const item of filteredItems) {
