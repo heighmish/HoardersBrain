@@ -57,6 +57,9 @@ const Settings = () => {
             {linkRow("wallet", "Currencies", "settings-currencies-row", () =>
               router.push("/CurrencySettings"),
             )}
+            {linkRow("star", "Rarities", "settings-rarities-row", () =>
+              router.push("/RaritySettings"),
+            )}
           </DisclosureCard>
         </Section>
 
