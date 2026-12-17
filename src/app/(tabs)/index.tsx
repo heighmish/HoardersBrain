@@ -11,6 +11,7 @@ import { useCharacterContainers } from "@/hooks/useCharacterContainers";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useCharacterItems } from "@/hooks/useCharacterItems";
 import { useCharacterItemTags } from "@/hooks/useCharacterItemTags";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useInventoryUiState } from "@/hooks/useInventoryUiState";
 import { useInventoryView } from "@/hooks/useInventoryView";
@@ -54,6 +55,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
   const allTags = useCharacterTags(character.id);
   const tagsByItemId = useCharacterItemTags(character.id, allTags);
   const currencies = useCharacterCurrencies(character.id);
+  const rarities = useCharacterRarities(character.id);
 
   const {
     rows,
@@ -72,6 +74,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
     allItems,
     allTags,
     tagsByItemId,
+    rarityById: rarities.byId,
     currencySystem: currencies.system,
   });
 
@@ -99,6 +102,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
         <FlatList
           ref={listRef}
           data={rows}
+          extraData={rarities.byId}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           initialNumToRender={16}
@@ -121,6 +125,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
               sort={effectiveSort}
               scope={scope}
               tagsByItemId={tagsByItemId}
+              rarityById={rarities.byId}
               dispatch={dispatch}
             />
           )}

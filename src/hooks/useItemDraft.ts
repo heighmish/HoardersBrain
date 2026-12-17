@@ -1,4 +1,3 @@
-import type { Rarity } from "@/constants/databaseTypes";
 import type { Tag } from "@/db/schema";
 import type { CoinDenomination } from "@/utils/currency";
 import { parseNonNegative, parseOptionalNonNegative } from "@/utils/numbers";
@@ -6,17 +5,17 @@ import { trimmedOrNull } from "@/utils/text";
 import { useState } from "react";
 
 /** Text fields shared by the item edit and create drafts. */
-export interface ItemDraftText {
+export interface ItemDraftText<TRarity = number | null> {
   name: string;
   description: string;
   weightText: string;
   valueText: string;
   valueCurrency: CoinDenomination;
-  rarity: Rarity;
+  rarity: TRarity;
 }
 
-interface UseItemDraftOptions {
-  initialDraft: ItemDraftText;
+interface UseItemDraftOptions<TRarity> {
+  initialDraft: ItemDraftText<TRarity>;
   allTags: readonly Tag[];
   defaultTagIds: readonly number[];
 }
@@ -30,17 +29,17 @@ interface UseItemDraftOptions {
  * (when tags are still empty) still apply. Memoization is left to React
  * Compiler, so nothing here is wrapped in `useMemo`/`useCallback`.
  */
-export const useItemDraft = ({
+export const useItemDraft = <TRarity = number | null>({
   initialDraft,
   allTags,
   defaultTagIds,
-}: UseItemDraftOptions) => {
+}: UseItemDraftOptions<TRarity>) => {
   const [draft, setDraft] = useState(initialDraft);
   const [tagSelection, setTagSelection] = useState<number[] | null>(null);
 
-  const patch = (next: Partial<ItemDraftText>) =>
+  const patch = (next: Partial<ItemDraftText<TRarity>>) =>
     setDraft((prev) =>
-      (Object.keys(next) as (keyof ItemDraftText)[]).every(
+      (Object.keys(next) as (keyof ItemDraftText<TRarity>)[]).every(
         (key) => prev[key] === next[key],
       )
         ? prev

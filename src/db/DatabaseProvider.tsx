@@ -23,6 +23,7 @@ export type DatabaseTableName =
   | "storage_locations"
   | "currency_definitions"
   | "currency_balances"
+  | "rarity_definitions"
   | "ledger"
   | "tags"
   | "item_tags"
@@ -130,6 +131,10 @@ export const DatabaseProvider: React.FC<DatabaseProviderProps> = ({
   useEffect(() => {
     let cancelled = false;
 
+    // A cached connection (dev reload) may still have FKs on; table rebuilds
+    // must start with them off, since the PRAGMA is a no-op inside Drizzle's
+    // migration transaction.
+    sqliteDb.execSync("PRAGMA foreign_keys = OFF;");
     migrate(db, migrations)
       .then(() => {
         if (cancelled) {

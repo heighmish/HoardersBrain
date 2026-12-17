@@ -6,3 +6,4 @@ export * from "./ledger";
 export * from "./tags";
 export * from "./currencies";
 export * from "./purse";
+export * from "./rarities";

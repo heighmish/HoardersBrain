@@ -5,7 +5,9 @@ import Input from "@/components/Basic/Input";
 import { Page } from "@/components/Basic/Page";
 import ScreenState from "@/components/Basic/ScreenState";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
+import { useCharacterContext } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates } from "@/utils/itemTemplates";
 import { openTemplateEditor } from "@/utils/navigation";
@@ -16,6 +18,10 @@ import { ScrollView } from "react-native";
 const ItemLibrary = () => {
   const theme = useTheme();
   const templates = useItemTemplates();
+  const { state } = useCharacterContext();
+  const characterId =
+    state.status === "characterSelected" ? state.character.id : null;
+  const rarities = useCharacterRarities(characterId);
   const [query, setQuery] = useState("");
 
   let content: ReactNode;
@@ -59,6 +65,7 @@ const ItemLibrary = () => {
               <LibraryTemplateRow
                 key={template.template_id}
                 template={template}
+                rarityByLowerName={rarities.byLowerName}
                 showChevron
                 testID={`library-template-row-${template.template_id}`}
                 onPress={() => openTemplateEditor(template.template_id)}

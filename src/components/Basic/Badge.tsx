@@ -19,6 +19,7 @@ interface BadgeChipProps {
   textColor?: string;
   testID?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   accessibilityRole?: "button" | "radio";
 }
 
@@ -36,6 +37,7 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
   textColor,
   testID,
   accessibilityLabel,
+  accessibilityHint,
   accessibilityRole = "button",
 }) => {
   const theme = useTheme();
@@ -53,6 +55,7 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
       onPress={onPress}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={selected !== undefined ? { selected } : undefined}
       testID={testID}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -122,6 +125,7 @@ interface ChipRadioGroupProps<T extends string | number> {
   options: readonly ChipRadioGroupOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
+  onClear?: () => void;
   accessibilityLabel?: string;
   testIdPrefix?: string;
 }
@@ -131,6 +135,7 @@ export function ChipRadioGroup<T extends string | number>({
   options,
   value,
   onChange,
+  onClear,
   accessibilityLabel,
   testIdPrefix,
 }: ChipRadioGroupProps<T>) {
@@ -139,23 +144,35 @@ export function ChipRadioGroup<T extends string | number>({
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
     >
-      {options.map((option) => (
-        <BadgeChip
-          key={String(option.value)}
-          accessibilityRole="radio"
-          label={option.label}
-          selected={option.value === value}
-          color={option.color}
-          textColor={option.textColor}
-          testID={
-            option.testID ??
-            (testIdPrefix !== undefined
-              ? `${testIdPrefix}-${option.value}`
-              : undefined)
-          }
-          onPress={() => onChange(option.value)}
-        />
-      ))}
+      {options.map((option) => {
+        const isSelected = option.value === value;
+        return (
+          <BadgeChip
+            key={String(option.value)}
+            accessibilityRole="radio"
+            label={option.label}
+            selected={isSelected}
+            color={option.color}
+            textColor={option.textColor}
+            accessibilityHint={
+              isSelected && onClear !== undefined
+                ? "Double-tap to clear"
+                : undefined
+            }
+            testID={
+              option.testID ??
+              (testIdPrefix !== undefined
+                ? `${testIdPrefix}-${option.value}`
+                : undefined)
+            }
+            onPress={() =>
+              isSelected && onClear !== undefined
+                ? onClear()
+                : onChange(option.value)
+            }
+          />
+        );
+      })}
     </ChipGroup>
   );
 }

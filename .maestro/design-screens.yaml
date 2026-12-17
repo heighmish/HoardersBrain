@@ -203,6 +203,33 @@ name: Capture visual evidence across the core journey
     timeout: 30000
 
 - tapOn:
+    id: settings-rarities-row
+- extendedWaitUntil:
+    visible:
+      id: rarity-row-common
+    timeout: 30000
+- takeScreenshot: 18-rarity-settings
+- tapOn:
+    id: rarity-row-common
+- extendedWaitUntil:
+    visible:
+      id: rarity-name-input
+    timeout: 30000
+- takeScreenshot: 19-rarity-form
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: rarity-add-button
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+
+- tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
     visible: "Amethyst · System"
