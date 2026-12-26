@@ -9,14 +9,14 @@ Expo SDK APIs change every release. Before using an Expo or React Native API, ch
 ## Commands
 
 ```bash
-npx expo install <package>              # install SDK-compatible packages
-npx expo start                          # Metro dev server (interactive dev only)
-npm run check                           # oxlint + tsc --noEmit + design-token guardrail + knip + domain unit tests
-npm test                                # pure domain unit tests (src/utils/__tests__/)
-npx expo run:ios --configuration Release # Release build for Maestro merge gates
+pnpm exec expo install <package>              # install SDK-compatible packages
+pnpm exec expo start                          # Metro dev server (interactive dev only)
+pnpm run check                                # oxlint + tsc --noEmit + design-token guardrail + knip + domain unit tests
+pnpm test                                     # pure domain unit tests (src/utils/__tests__/)
+pnpm exec expo run:ios --configuration Release # Release build for Maestro merge gates
 ```
 
-Run `npm run check` before declaring any task done.
+Run `pnpm run check` before declaring any task done.
 
 ## Architecture
 
@@ -55,8 +55,8 @@ Maestro flows, and screenshots.
 
 ## Verification
 
-1. `npm run check` — lint, typecheck, design-token, unused-code, and pure domain unit tests.
-2. On-device verification against the development build. Local device notes (Android build, wireless ADB), if present: `~/.config/hoardersbrain/android-pixel.md` — never copy their contents into the repo.
+1. `pnpm run check` — lint, typecheck, design-token, unused-code, and pure domain unit tests.
+2. On-device verification against the development build. Local device/emulator notes, if present: `~/.config/hoardersbrain/` — never copy their contents into the repo.
 3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios`).
 
 Keep unit tests strictly scoped to pure, high-risk domain invariants in `src/utils/` (currency math, rescaling/deletion planning, encumbrance, filtering/sorting, ledger grouping, template matching) — never add unit tests for screens, components, hooks, trivial helpers/aliases, or mocked SQLite (Maestro E2E covers UI and persistence flows). Keep visible labels and `testID`s stable across UI changes, or update affected `.maestro/` flows in the same commit. In new flows (`appId: com.heighmish.HoardersBrain`, tag `e2e`), harden the first assertion after `launchApp` with `extendedWaitUntil` (timeout `60000`) and assert on text/`testID`s only. Visual changes run `.maestro/design-screens.yaml` at the gate for before/after screenshots.
