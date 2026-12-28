@@ -24,6 +24,7 @@ interface PageScrollProps {
   gap?: "md" | "lg";
   contentStyle?: StyleProp<ViewStyle>;
   footer?: ReactNode;
+  scrollEnabled?: boolean;
   testID?: string;
   children: ReactNode;
 }
@@ -36,6 +37,7 @@ export const PageScroll = ({
   gap = "md",
   contentStyle,
   footer,
+  scrollEnabled,
   testID,
   children,
 }: PageScrollProps) => {
@@ -50,6 +52,7 @@ export const PageScroll = ({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       bottomOffset={footer !== undefined ? FORM_FOOTER_OFFSET : undefined}
+      scrollEnabled={scrollEnabled}
       testID={testID}
     >
       {children}

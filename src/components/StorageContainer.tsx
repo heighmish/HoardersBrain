@@ -2,7 +2,7 @@ import IconButton from "@/components/Basic/IconButton";
 import ThemedText from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
-import { Item, Storage, Tag } from "@/db/schema";
+import { Item, RarityDefinition, Storage, Tag } from "@/db/schema";
 import { useInventoryDisplay } from "@/stores/InventoryDisplayContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
@@ -253,6 +253,7 @@ export const StorageAllItemsHeader: React.FC<StorageAllItemsHeaderProps> = ({
 
 export interface StorageContainerItemRowProps {
   item: Item;
+  rarityById: ReadonlyMap<number, RarityDefinition>;
   tags?: readonly Tag[];
   isLastItem: boolean;
   isCardEnd: boolean;
@@ -261,8 +262,10 @@ export interface StorageContainerItemRowProps {
 
 export const StorageContainerItemRow: React.FC<
   StorageContainerItemRowProps
-> = ({ item, tags, isLastItem, isCardEnd, containerName }) => {
+> = ({ item, rarityById, tags, isLastItem, isCardEnd, containerName }) => {
   const theme = useTheme();
+  const rarity =
+    item.rarity_id === null ? null : (rarityById.get(item.rarity_id) ?? null);
 
   return (
     <View
@@ -274,6 +277,7 @@ export const StorageContainerItemRow: React.FC<
     >
       <ItemComponent
         item={item}
+        rarity={rarity}
         tags={tags}
         isLast={isLastItem}
         containerName={containerName}

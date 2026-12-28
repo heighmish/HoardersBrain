@@ -5,7 +5,7 @@ import {
   StorageContainerItemRow,
 } from "@/components/StorageContainer";
 import type { InventoryRow } from "@/components/inventory/types";
-import type { Tag } from "@/db/schema";
+import type { RarityDefinition, Tag } from "@/db/schema";
 import type {
   InventoryUiAction,
   InventoryViewScope,
@@ -18,6 +18,7 @@ interface InventoryRowItemProps {
   sort: InventorySortState | null;
   scope: InventoryViewScope;
   tagsByItemId: ReadonlyMap<number, Tag[]>;
+  rarityById: ReadonlyMap<number, RarityDefinition>;
   dispatch: Dispatch<InventoryUiAction>;
 }
 
@@ -26,6 +27,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
   sort,
   scope,
   tagsByItemId,
+  rarityById,
   dispatch,
 }) => {
   switch (row.type) {
@@ -62,6 +64,7 @@ const InventoryRowItem: React.FC<InventoryRowItemProps> = ({
       return (
         <StorageContainerItemRow
           item={row.item}
+          rarityById={rarityById}
           tags={tagsByItemId.get(row.item.item_id)}
           isLastItem={row.isLastItem}
           isCardEnd={row.isCardEnd}

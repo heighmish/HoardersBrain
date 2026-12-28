@@ -13,6 +13,8 @@ import { deleteItemTemplate, saveItemTemplate } from "@/db/repositories";
 import type { ItemTemplate } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
+import { useCharacterRarities } from "@/hooks/useCharacterRarities";
+import type { CharacterRarities } from "@/hooks/useCharacterRarities";
 import { useCharacterTags } from "@/hooks/useCharacterTags";
 import { useItemDraft, type ItemDraftText } from "@/hooks/useItemDraft";
 import { useItemTemplate } from "@/hooks/useItemTemplates";
@@ -22,6 +24,7 @@ import { CURRENCY_LOAD_ERROR } from "@/utils/currencyDefinitions";
 import { resolveTemplateTagIds } from "@/utils/itemTemplates";
 import { goBackOr } from "@/utils/navigation";
 import { parseIdParam } from "@/utils/params";
+import { RARITY_LOAD_ERROR, resolveTemplateRarity } from "@/utils/rarity";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Keyboard } from "react-native";
@@ -35,6 +38,7 @@ interface TemplateTargetProps {
 
 interface TemplateDraftProps extends TemplateTargetProps {
   currencySystem: CurrencySystem;
+  rarities: CharacterRarities;
 }
 
 const TemplateForm = () => {
@@ -96,18 +100,25 @@ const TemplateLoader = ({
 // needs its own state.
 const CurrencyGate = ({ characterId, initialTemplate }: TemplateTargetProps) => {
   const currencies = useCharacterCurrencies(characterId);
+  const rarities = useCharacterRarities(characterId);
+  const loadError =
+    currencies.error !== undefined
+      ? CURRENCY_LOAD_ERROR
+      : rarities.error !== undefined
+        ? RARITY_LOAD_ERROR
+        : null;
 
-  if (currencies.error !== undefined) {
+  if (loadError !== null) {
     return (
       <QueryScreenState
         status="error"
-        errorMessage={CURRENCY_LOAD_ERROR}
-        missingMessage={CURRENCY_LOAD_ERROR}
+        errorMessage={loadError}
+        missingMessage={loadError}
         onBack={() => router.back()}
       />
     );
   }
-  if (!currencies.isReady) {
+  if (!currencies.isReady || !rarities.isReady) {
     return <ScreenState kind="loading" />;
   }
 
@@ -116,6 +127,7 @@ const CurrencyGate = ({ characterId, initialTemplate }: TemplateTargetProps) => 
       characterId={characterId}
       initialTemplate={initialTemplate}
       currencySystem={currencies.system}
+      rarities={rarities}
     />
   );
 };
@@ -124,6 +136,7 @@ const TemplateDraft = ({
   characterId,
   initialTemplate,
   currencySystem,
+  rarities,
 }: TemplateDraftProps) => {
   const db = useDatabase();
   const allTags = useCharacterTags(characterId);
@@ -136,21 +149,23 @@ const TemplateDraft = ({
   const templateCurrency = initialTemplate?.value_currency ?? null;
 
   const { draft, patch, parsed, selectedTagIds, selectedTags, toggleTag } =
-    useItemDraft({
+    useItemDraft<string | null>({
       initialDraft: {
         name: initialTemplate?.name ?? "",
         description: initialTemplate?.description ?? "",
-        rarity: initialTemplate?.rarity ?? "Common",
+        rarity: initialTemplate?.rarity ?? null,
         weightText: String(initialTemplate?.weight ?? 1),
         valueText:
           initialTemplate?.value == null || templateCurrency === null
             ? ""
             : String(initialTemplate.value),
         valueCurrency: templateCurrency ?? currencySystem.primaryDenomination,
-      } satisfies ItemDraftText,
+      } satisfies ItemDraftText<string | null>,
       allTags,
       defaultTagIds,
     });
+
+  const matchedRarity = resolveTemplateRarity(draft.rarity, rarities.byLowerName);
 
   const [expanded, setExpanded] = useState<ExpandedSection>(null);
   const action = useAsyncAction({ keepBusyOnSuccess: true });
@@ -194,6 +209,7 @@ const TemplateDraft = ({
 
   const toggle = (section: Exclude<ExpandedSection, null>) =>
     setExpanded((prev) => (prev === section ? null : section));
+  const showRarity = rarities.rarities.length > 0 || draft.rarity !== null;
 
   return (
     <PageScroll
@@ -248,14 +264,20 @@ const TemplateDraft = ({
             isOpen={expanded === "value"}
             onToggle={() => toggle("value")}
           />
-          <RarityDisclosure
-            value={draft.rarity}
-            onChange={(rarity) => patch({ rarity })}
-            isOpen={expanded === "rarity"}
-            onToggle={() => toggle("rarity")}
-            rowTestID="item-rarity-row"
-            testIdPrefix="item-rarity"
-          />
+          {showRarity ? (
+            <RarityDisclosure
+              rarities={rarities.rarities}
+              selectedRarityId={matchedRarity?.rarity_id ?? null}
+              unmatchedRarityName={
+                matchedRarity === null ? draft.rarity : null
+              }
+              onChange={(rarity) => patch({ rarity: rarity?.name ?? null })}
+              isOpen={expanded === "rarity"}
+              onToggle={() => toggle("rarity")}
+              rowTestID="item-rarity-row"
+              testIdPrefix="item-rarity"
+            />
+          ) : null}
         </DisclosureCard>
       </Section>
 

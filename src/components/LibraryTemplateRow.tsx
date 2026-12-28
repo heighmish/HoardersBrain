@@ -1,9 +1,11 @@
 import ThemedText from "@/components/Basic/ThemedText";
-import { getRarityToken } from "@/constants/rarity";
+import { resolveRarityToken } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
-import type { ItemTemplate } from "@/db/schema";
+import type { ItemTemplate, RarityDefinition } from "@/db/schema";
 import { useTheme } from "@/stores/ThemeContext";
 import { formatWeight } from "@/utils/encumbrance";
+import { resolveTemplateRarity } from "@/utils/rarity";
+import { trimmedOrNull } from "@/utils/text";
 import { AntDesign } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -13,6 +15,7 @@ const RARITY_BAR_WIDTH = 3;
 
 interface LibraryTemplateRowProps {
   template: ItemTemplate;
+  rarityByLowerName: ReadonlyMap<string, RarityDefinition>;
   onPress: () => void;
   showWeight?: boolean;
   /** Trailing navigation chevron for rows that push a detail screen. */
@@ -23,6 +26,7 @@ interface LibraryTemplateRowProps {
 
 const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   template,
+  rarityByLowerName,
   onPress,
   showWeight = true,
   showChevron = false,
@@ -30,6 +34,11 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   testID,
 }) => {
   const theme = useTheme();
+  const rarityName = trimmedOrNull(template.rarity);
+  const matchedRarity = resolveTemplateRarity(
+    template.rarity,
+    rarityByLowerName,
+  );
   const metadata = [
     showWeight ? `Weight ${formatWeight(template.weight)}` : "",
     template.value !== null && template.value_currency !== null
@@ -44,7 +53,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
   // Rarity leads the spoken label so it is never conveyed by the accent bar alone.
   const accessibilityLabel = [
     template.name,
-    template.rarity !== "Common" ? template.rarity : "",
+    rarityName === null ? "" : (matchedRarity?.name ?? rarityName),
     metadata,
     template.default_tags.join(", "),
   ]
@@ -63,14 +72,15 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
           { opacity: pressed ? theme.opacity.pressed : 1 },
         ]}
       >
-        {template.rarity !== "Common" ? (
+        {rarityName !== null ? (
           <View
             style={[
               styles.rarityBar,
               {
-                backgroundColor: getRarityToken(
-                  template.rarity,
+                backgroundColor: resolveRarityToken(
+                  matchedRarity?.color ?? "neutral",
                   theme.resolvedMode,
+                  theme.colors,
                 ).color,
               },
             ]}

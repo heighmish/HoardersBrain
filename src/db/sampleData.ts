@@ -1,4 +1,3 @@
-import type { Rarity } from "@/constants/databaseTypes";
 import { DEFAULT_CURRENCY_DEFINITIONS } from "@/constants/currencies";
 import type { AppDatabase } from "@/db/DatabaseProvider";
 import {
@@ -9,6 +8,7 @@ import {
 import { seedDefaultCurrenciesInTx } from "@/db/repositories/currencies";
 import { formatNoteSuffix } from "@/db/repositories/ledger";
 import { loadWalletInTx, writePurseInTx } from "@/db/repositories/purse";
+import { seedDefaultRaritiesInTx } from "@/db/repositories/rarities";
 import {
   clearEnsuredTagsCache,
   seedDefaultTagsInTx,
@@ -20,6 +20,7 @@ import {
   itemsTable,
   LedgerEventType,
   ledgerTable,
+  rarityDefinitionsTable,
   storageLocationsTable,
   tagsTable,
 } from "@/db/schema";
@@ -38,7 +39,8 @@ const SAMPLE_CHEST_NAME = "Camp Chest";
 
 type SampleContainerKey = "equipped" | "pouch" | "bag" | "chest";
 type SampleItemValue = number | readonly [number, CoinDenomination];
-type SampleItemOptions = { rarity?: Rarity; deletedDaysAgo?: number };
+type SampleRarity = "Uncommon" | "Rare" | "Very Rare";
+type SampleItemOptions = { rarity?: SampleRarity; deletedDaysAgo?: number };
 type SampleItemTuple = readonly [
   name: string,
   weight: number,
@@ -54,7 +56,7 @@ type SampleContainerSpec = {
   weight: number;
   isFixedWeight: boolean;
   carrying: boolean;
-  rarity: Rarity;
+  rarity: SampleRarity | null;
 };
 
 const CONTAINER_NAME_BY_KEY: Record<SampleContainerKey, string> = {
@@ -65,10 +67,10 @@ const CONTAINER_NAME_BY_KEY: Record<SampleContainerKey, string> = {
 };
 
 const SAMPLE_CONTAINERS: readonly SampleContainerSpec[] = [
-  { key: "equipped", name: DEFAULT_CONTAINER_NAME, description: null, weight: 0, isFixedWeight: false, carrying: true, rarity: "Common" },
-  { key: "pouch", name: SAMPLE_POUCH_NAME, description: null, weight: 1, isFixedWeight: false, carrying: true, rarity: "Common" },
+  { key: "equipped", name: DEFAULT_CONTAINER_NAME, description: null, weight: 0, isFixedWeight: false, carrying: true, rarity: null },
+  { key: "pouch", name: SAMPLE_POUCH_NAME, description: null, weight: 1, isFixedWeight: false, carrying: true, rarity: null },
   { key: "bag", name: SAMPLE_BAG_NAME, description: "Extra-dimensional space", weight: 15, isFixedWeight: true, carrying: true, rarity: "Uncommon" },
-  { key: "chest", name: SAMPLE_CHEST_NAME, description: "Left at camp", weight: 25, isFixedWeight: false, carrying: false, rarity: "Common" },
+  { key: "chest", name: SAMPLE_CHEST_NAME, description: "Left at camp", weight: 25, isFixedWeight: false, carrying: false, rarity: null },
 ];
 
 const SAMPLE_CONTAINER_KEYS = [
@@ -124,7 +126,7 @@ const SAMPLE_ITEMS_BY_CONTAINER: Record<
     ["Silver Trade Bar", 1, 4, ["Treasure"], 5],
     ["Sunsteel Blade Hilt", 1, 1, ["Weapon", "Magic"], undefined, { rarity: "Very Rare" }],
     ["Silvered Arrows", 0.05, 12, ["Ammunition"], 10, { rarity: "Uncommon" }],
-    ["Worn Lantern", 2, 1, ["Misc"], 5, { rarity: "Common", deletedDaysAgo: 1 }],
+    ["Worn Lantern", 2, 1, ["Misc"], 5, { deletedDaysAgo: 1 }],
   ],
 };
 
@@ -190,6 +192,17 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
         .where(eq(ledgerTable.character_id, existing.character_id))
         .run();
 
+      // Rarity tiers are hard-deleted, so references must clear first.
+      for (const table of [itemsTable, storageLocationsTable]) {
+        tx.update(table)
+          .set({ rarity_id: null })
+          .where(eq(table.character_id, existing.character_id))
+          .run();
+      }
+      tx.delete(rarityDefinitionsTable)
+        .where(eq(rarityDefinitionsTable.character_id, existing.character_id))
+        .run();
+
       const deletedAt = new Date();
       for (const table of [
         itemsTable,
@@ -215,6 +228,17 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
     })();
 
     seedDefaultCurrenciesInTx(tx, characterId);
+    const rarityIdByName = seedDefaultRaritiesInTx(tx, characterId);
+    const rarityId = (name: SampleRarity | null | undefined): number | null => {
+      if (name === null || name === undefined) {
+        return null;
+      }
+      const id = rarityIdByName.get(name);
+      if (id === undefined) {
+        throw new Error(`Sample rarity lookup failed: ${name}`);
+      }
+      return id;
+    };
     writePurseInTx(
       tx,
       characterId,
@@ -234,7 +258,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
             weight: spec.weight,
             is_fixed_weight: spec.isFixedWeight,
             carrying: spec.carrying,
-            rarity: spec.rarity,
+            rarity_id: rarityId(spec.rarity),
             properties: null,
           }),
     );
@@ -263,7 +287,7 @@ export const loadSampleData = async (db: AppDatabase): Promise<SampleDataResult>
             description: null,
             weight,
             quantity,
-            rarity: opts?.rarity ?? "Common",
+            rarity_id: rarityId(opts?.rarity),
             ...resolveItemValue(value),
             deleted_at:
               opts?.deletedDaysAgo === undefined

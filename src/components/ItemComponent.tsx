@@ -7,11 +7,11 @@ import {
   InventoryMetricColumnKey,
   isColumnVisible,
 } from "@/constants/inventoryColumns";
-import { getRarityToken } from "@/constants/rarity";
+import { resolveRarityToken } from "@/constants/rarity";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { consumeOneFromItem } from "@/db/repositories";
-import { Item, Tag } from "@/db/schema";
+import { Item, RarityDefinition, Tag } from "@/db/schema";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLayout } from "@/hooks/useLayout";
 import {
@@ -27,6 +27,7 @@ const MAX_INLINE_TAGS = 2;
 
 const buildItemRowMeta = (
   item: Item,
+  rarity: RarityDefinition | null,
   prefs: InventoryDisplayPrefs,
   totalWeight: string,
   valueLabel: string,
@@ -37,8 +38,8 @@ const buildItemRowMeta = (
   const compactParts: string[] = [];
   const spokenParts: string[] = [];
 
-  if (item.rarity !== "Common") {
-    spokenParts.push(item.rarity);
+  if (rarity !== null) {
+    spokenParts.push(rarity.name);
   }
   if (prefs.showQuantity) {
     compactParts.push(`Qty ${item.quantity}`);
@@ -67,6 +68,7 @@ const buildItemRowMeta = (
 
 interface ItemProps {
   item: Item;
+  rarity?: RarityDefinition | null;
   tags?: readonly Tag[];
   isLast?: boolean;
   containerName?: string;
@@ -74,6 +76,7 @@ interface ItemProps {
 
 const ItemComponent: React.FC<ItemProps> = ({
   item,
+  rarity = null,
   tags = [],
   isLast = false,
   containerName,
@@ -85,7 +88,7 @@ const ItemComponent: React.FC<ItemProps> = ({
   const inlineMetrics = !shouldStack;
   const quickUse = useAsyncAction();
 
-  const hasRarityAccent = prefs.showRarity && item.rarity !== "Common";
+  const hasRarityAccent = prefs.showRarity && rarity !== null;
   const isUsable = prefs.showQuickUse && tags.some((tag) => tag.is_usable);
   const visibleTags = prefs.showTags ? tags.slice(0, MAX_INLINE_TAGS) : [];
   const valueLabel = formatInventoryMetricValue("value", item);
@@ -93,6 +96,7 @@ const ItemComponent: React.FC<ItemProps> = ({
 
   const { compactMeta, spokenSummary } = buildItemRowMeta(
     item,
+    rarity,
     prefs,
     totalWeight,
     valueLabel,
@@ -266,13 +270,16 @@ const ItemComponent: React.FC<ItemProps> = ({
         isLast && styles.rowLast,
       ]}
     >
-      {hasRarityAccent ? (
+      {hasRarityAccent && rarity !== null ? (
         <View
           style={[
             styles.rarityBar,
             {
-              backgroundColor: getRarityToken(item.rarity, theme.resolvedMode)
-                .color,
+              backgroundColor: resolveRarityToken(
+                rarity.color,
+                theme.resolvedMode,
+                theme.colors,
+              ).color,
             },
           ]}
         />

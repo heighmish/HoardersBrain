@@ -7,6 +7,7 @@ import {
   insertLedgerEntryInTx,
   type LedgerEntryInput,
 } from "./ledger";
+import { requireCharacterRarityInTx } from "./rarities";
 import {
   findActiveCharacterInTx,
   findActiveContainerInTx,
@@ -26,7 +27,7 @@ const DEFAULT_CONTAINER_VALUES = {
   weight: 0,
   is_fixed_weight: false,
   carrying: true,
-  rarity: "Common",
+  rarity_id: null,
   properties: null,
 } as const;
 
@@ -86,6 +87,7 @@ export const createStorageContainer = async (
   values: StorageInput & { weight: NonNegativeNumber },
 ): Promise<Storage> =>
   db.transaction((tx) => {
+    requireCharacterRarityInTx(tx, values.character_id, values.rarity_id);
     const storage = insertContainerInTx(tx, values);
 
     insertContainerLedgerInTx(tx, storage, "container_created", "Created");
@@ -98,10 +100,13 @@ export const updateStorageContainer = async (
   storageId: number,
   values: StorageInput & { weight: NonNegativeNumber },
 ): Promise<void> => {
-  await db
-    .update(storageLocationsTable)
-    .set(values)
-    .where(eq(storageLocationsTable.storage_location_id, storageId));
+  await db.transaction((tx) => {
+    requireCharacterRarityInTx(tx, values.character_id, values.rarity_id);
+    tx.update(storageLocationsTable)
+      .set(values)
+      .where(eq(storageLocationsTable.storage_location_id, storageId))
+      .run();
+  });
 };
 
 export const softDeleteStorageContainer = async (

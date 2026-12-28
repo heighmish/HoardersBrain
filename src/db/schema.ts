@@ -1,4 +1,3 @@
-import { Rarity } from "@/constants/databaseTypes";
 import { sql } from "drizzle-orm/sql";
 import {
   AnySQLiteColumn,
@@ -35,7 +34,9 @@ export const itemsTable = sqliteTable(
     name: text("name").notNull(),
     description: text("description"),
     weight: real("weight").notNull(),
-    rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
+    rarity_id: integer("rarity_id").references(
+      () => rarityDefinitionsTable.rarity_id,
+    ),
     properties: text("properties", { mode: "json" }),
     quantity: integer("quantity").default(1).notNull(),
     value: real("value"),
@@ -51,10 +52,6 @@ export const itemsTable = sqliteTable(
     check(
       "items_value_nonnegative",
       sql`${table.value} IS NULL OR ${table.value} >= 0`,
-    ),
-    check(
-      "items_rarity_valid",
-      sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
     ),
   ],
 );
@@ -75,17 +72,15 @@ export const storageLocationsTable = sqliteTable(
       .default(false)
       .notNull(),
     carrying: integer("carrying", { mode: "boolean" }).default(false).notNull(),
-    rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
+    rarity_id: integer("rarity_id").references(
+      () => rarityDefinitionsTable.rarity_id,
+    ),
     properties: text("properties", { mode: "json" }),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
   },
   (table) => [
     index("idx_storage_char").on(table.character_id),
     check("storage_weight_nonnegative", sql`${table.weight} >= 0`),
-    check(
-      "storage_rarity_valid",
-      sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
-    ),
   ],
 );
 
@@ -138,6 +133,27 @@ export const currencyBalancesTable = sqliteTable(
     amount: integer("amount").default(0).notNull(),
   },
   (table) => [primaryKey({ columns: [table.character_id, table.currency_id] })],
+);
+
+// Hard-deleted only: deleting a tier clears it from items and containers first.
+export const rarityDefinitionsTable = sqliteTable(
+  "rarity_definitions",
+  {
+    rarity_id: integer("rarity_id").primaryKey(),
+    character_id: integer("character_id")
+      .references(() => charactersTable.character_id)
+      .notNull(),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    sort_order: integer("sort_order").default(0).notNull(),
+  },
+  (table) => [
+    index("idx_rarity_definitions_char").on(table.character_id),
+    uniqueIndex("uq_rarity_definitions_char_name").on(
+      table.character_id,
+      sql`lower(${table.name})`,
+    ),
+  ],
 );
 
 export type LedgerKind = "item" | "currency" | "container";
@@ -248,7 +264,7 @@ export const itemTemplatesTable = sqliteTable(
     name: text("name").notNull(),
     description: text("description"),
     weight: real("weight").notNull().default(0),
-    rarity: text("rarity").$type<Rarity>().notNull().default("Common"),
+    rarity: text("rarity"),
     value: real("value"),
     value_currency: text("value_currency"),
     default_tags: text("default_tags", { mode: "json" })
@@ -264,10 +280,6 @@ export const itemTemplatesTable = sqliteTable(
       "item_templates_value_nonnegative",
       sql`${table.value} IS NULL OR ${table.value} >= 0`,
     ),
-    check(
-      "item_templates_rarity_valid",
-      sql`${table.rarity} IN ('Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary')`,
-    ),
   ],
 );
 
@@ -280,6 +292,7 @@ export type ItemTag = typeof itemTagsTable.$inferSelect;
 export type ItemTemplate = typeof itemTemplatesTable.$inferSelect;
 export type CurrencyDefinition = typeof currencyDefinitionsTable.$inferSelect;
 export type CurrencyBalance = typeof currencyBalancesTable.$inferSelect;
+export type RarityDefinition = typeof rarityDefinitionsTable.$inferSelect;
 
 export const schema = {
   charactersTable,
@@ -291,4 +304,5 @@ export const schema = {
   itemTemplatesTable,
   currencyDefinitionsTable,
   currencyBalancesTable,
+  rarityDefinitionsTable,
 };

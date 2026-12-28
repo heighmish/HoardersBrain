@@ -3,6 +3,7 @@ import { loadSampleData } from "@/db/sampleData";
 import { Character, charactersTable } from "@/db/schema";
 import { insertDefaultContainerInTx } from "./containers";
 import { seedDefaultCurrenciesInTx } from "./currencies";
+import { seedDefaultRaritiesInTx } from "./rarities";
 import { seedDefaultTagsInTx } from "./tags";
 import { activeCharacterWhere, RepositoryTransaction } from "./txHelpers";
 import { PositiveInt } from "@/utils/numbers";
@@ -71,6 +72,7 @@ export const createCharacterWithDefaultContainer = async (
     insertDefaultContainerInTx(tx, created.character_id);
     seedDefaultTagsInTx(tx, created.character_id);
     seedDefaultCurrenciesInTx(tx, created.character_id);
+    seedDefaultRaritiesInTx(tx, created.character_id);
 
     return { id: created.character_id, name: created.name };
   });

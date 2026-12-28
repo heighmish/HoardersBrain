@@ -2,6 +2,7 @@ import React, { Component, ErrorInfo, ReactNode, useMemo } from "react";
 import { View } from "react-native";
 import { DatabaseProvider } from "@/db/DatabaseProvider";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { CharacterProvider } from "@/stores/CharacterContext";
@@ -143,24 +144,26 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
 export default function RootLayout() {
   return (
-    <AppThemeProvider>
-      <ErrorBoundary>
-        <SafeAreaProvider>
-          <KeyboardProvider
-            statusBarTranslucent
-            navigationBarTranslucent
-            preserveEdgeToEdge
-          >
-            <DatabaseProvider>
-              <CharacterProvider>
-                <InventoryDisplayProvider>
-                  <RootNavigator />
-                </InventoryDisplayProvider>
-              </CharacterProvider>
-            </DatabaseProvider>
-          </KeyboardProvider>
-        </SafeAreaProvider>
-      </ErrorBoundary>
-    </AppThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AppThemeProvider>
+        <ErrorBoundary>
+          <SafeAreaProvider>
+            <KeyboardProvider
+              statusBarTranslucent
+              navigationBarTranslucent
+              preserveEdgeToEdge
+            >
+              <DatabaseProvider>
+                <CharacterProvider>
+                  <InventoryDisplayProvider>
+                    <RootNavigator />
+                  </InventoryDisplayProvider>
+                </CharacterProvider>
+              </DatabaseProvider>
+            </KeyboardProvider>
+          </SafeAreaProvider>
+        </ErrorBoundary>
+      </AppThemeProvider>
+    </GestureHandlerRootView>
   );
 }

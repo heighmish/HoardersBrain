@@ -1,0 +1,179 @@
+appId: com.heighmish.HoardersBrain
+tags:
+  - e2e
+  - rarity
+name: Rarity settings, item assignment, and deletion end to end
+---
+# 1. Settings -> Rarities: add Mythic (Crimson), then rename it to Mythic Relic.
+# 2. Assign it to an item, save, reopen, tap it again to clear back to None.
+# 3. Delete the now-unused rarity.
+- launchApp:
+    appId: com.heighmish.HoardersBrain
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 60000
+
+# Add
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-rarities-row
+    timeout: 30000
+- tapOn:
+    id: settings-rarities-row
+- extendedWaitUntil:
+    visible:
+      id: rarity-add-button
+    timeout: 30000
+- assertVisible:
+    id: rarity-row-common
+- tapOn:
+    id: rarity-add-button
+- extendedWaitUntil:
+    visible:
+      id: rarity-name-input
+    timeout: 30000
+- assertVisible: "New rarity"
+- tapOn:
+    id: rarity-name-input
+- inputText: "Mythic"
+- tapOn:
+    id: rarity-color-crimson
+- tapOn:
+    id: rarity-save-button
+- extendedWaitUntil:
+    visible:
+      id: rarity-row-mythic
+    timeout: 30000
+
+# Rename
+- tapOn:
+    id: rarity-row-mythic
+- extendedWaitUntil:
+    visible:
+      id: rarity-name-input
+    timeout: 30000
+- assertVisible: "Edit rarity"
+- tapOn:
+    id: rarity-name-input
+- eraseText
+- inputText: "Mythic Relic"
+- tapOn:
+    id: rarity-save-button
+- extendedWaitUntil:
+    visible:
+      id: rarity-row-mythic-relic
+    timeout: 30000
+- assertNotVisible:
+    id: rarity-row-mythic
+
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-rarities-row
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+# Assign to an item
+- tapOn: "Breastplate"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: item-rarity-row
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-rarity-row
+- scrollUntilVisible:
+    element:
+      id: item-rarity-mythic-relic
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-rarity-mythic-relic
+- assertVisible:
+    text: "Mythic Relic"
+    childOf:
+      id: item-rarity-row
+- tapOn:
+    id: save-item-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+# Reopen and clear
+- tapOn: "Breastplate"
+- extendedWaitUntil:
+    visible:
+      id: item-detail-screen
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: "Mythic Relic"
+      childOf:
+        id: item-rarity-row
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-rarity-row
+- scrollUntilVisible:
+    element:
+      id: item-rarity-mythic-relic
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: item-rarity-mythic-relic
+- assertVisible:
+    text: "None"
+    childOf:
+      id: item-rarity-row
+- tapOn:
+    id: save-item-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+# Delete
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-rarities-row
+    timeout: 30000
+- tapOn:
+    id: settings-rarities-row
+- extendedWaitUntil:
+    visible:
+      id: rarity-row-mythic-relic
+    timeout: 30000
+- tapOn:
+    id: rarity-row-mythic-relic
+- extendedWaitUntil:
+    visible:
+      id: rarity-delete-button
+    timeout: 30000
+- tapOn:
+    id: rarity-delete-button
+- extendedWaitUntil:
+    visible:
+      id: rarity-add-button
+    timeout: 30000
+- assertNotVisible:
+    id: rarity-row-mythic-relic
+- assertVisible:
+    id: rarity-row-common
