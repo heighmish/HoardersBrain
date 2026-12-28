@@ -27,11 +27,28 @@ if [ -n "$fontsize_violations" ]; then
   status=1
 fi
 
-spacing_violations=$(grep -rnE "(padding|margin|gap)[A-Za-z]*: *-?(4|8|16|24|32|48)\b" src/app src/components || true)
+typography_override_violations=$(grep -rnE "\b(fontWeight|lineHeight|letterSpacing):" src/app src/components \
+  | grep -vE '^src/components/Basic/' || true)
+if [ -n "$typography_override_violations" ]; then
+  echo "Raw fontWeight/lineHeight/letterSpacing outside src/components/Basic/:"
+  echo "$typography_override_violations"
+  echo "Use ThemedText (variant, emphasis, tone) or OverlineLabel instead of inline typography overrides. See TOKENS.md."
+  status=1
+fi
+
+spacing_violations=$(grep -rnE "(padding|margin|[gG]ap)[A-Za-z]*: *-?(4|8|16|24|32|48)\b" src/app src/components || true)
 if [ -n "$spacing_violations" ]; then
   echo "Spacing-scale literals in src/app or src/components:"
   echo "$spacing_violations"
   echo "A value that is already a spacing step must use theme.spacing.*; only genuinely off-grid values may stay inline, with a comment. See TOKENS.md."
+  status=1
+fi
+
+borderwidth_violations=$(grep -rnE "border[A-Za-z]*Width: *([1-9][0-9]*(\.[0-9]+)?|0\.[0-9]+)\b" src/app src/components || true)
+if [ -n "$borderwidth_violations" ]; then
+  echo "Raw borderWidth literals in src/app or src/components:"
+  echo "$borderwidth_violations"
+  echo "Use layout.hairline or a semantic border token instead of raw borderWidth numbers. See TOKENS.md."
   status=1
 fi
 
@@ -44,12 +61,37 @@ if [ -n "$textinput_violations" ]; then
   status=1
 fi
 
+switch_violations=$(grep -rnE "\bSwitch\b" src/app src/components \
+  | grep -vE '^src/components/Basic/DisclosureSection\.tsx:' || true)
+if [ -n "$switch_violations" ]; then
+  echo "Raw Switch imports or usage outside SwitchRow:"
+  echo "$switch_violations"
+  echo "Use SwitchRow from DisclosureSection so Android thumbColor and iOS ios_backgroundColor stay themed. See TOKENS.md."
+  status=1
+fi
+
 radius_violations=$(grep -rnE "border[A-Za-z]*Radius: *[1-9][0-9]*\b" src/app src/components || true)
 if [ -n "$radius_violations" ]; then
   echo "Raw borderRadius literals in src/app or src/components:"
   echo "$radius_violations"
   echo "Use theme.radius.* via useTheme(). See TOKENS.md."
   status=1
+fi
+
+rounded_files=$(grep -rlE "border[A-Za-z]*Radius: *(theme\.)?radius\.(sm|md|lg)\b" src/app src/components || true)
+if [ -n "$rounded_files" ]; then
+  curve_violations=""
+  while IFS= read -r file; do
+    if ! grep -qE 'borderCurve:\s*"continuous"' "$file"; then
+      curve_violations="${curve_violations}${file}"$'\n'
+    fi
+  done <<< "$rounded_files"
+  if [ -n "$curve_violations" ]; then
+    echo "Rounded surface/control files missing borderCurve: \"continuous\":"
+    printf '%s' "$curve_violations"
+    echo "Pair radius.sm/md/lg with borderCurve: \"continuous\". See TOKENS.md."
+    status=1
+  fi
 fi
 
 dimensions_violations=$(grep -rnE "\b(useWindowDimensions|Dimensions\.get|PixelRatio\.getFontScale)\b" src/app src/components || true)
