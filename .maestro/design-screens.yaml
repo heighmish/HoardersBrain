@@ -3,12 +3,14 @@ tags:
   - design
 name: Capture visual evidence across the core journey
 ---
-# Evidence flow for merge gates: captures the auto-seeded Sample Character
-# inventory and its sheets, an item detail, the ledger, the character-creation
-# and form journey, the container menu, settings, and the same inventory in
-# dark mode. Run it through scripts/capture-ui-screenshots.sh, which compresses
-# the PNGs into docs/ui-reference/*.webp for the merge report as the
-# before/after evidence AGENTS.md requires.
+# Evidence flow for merge gates: switches to Dark mode at startup, then
+# captures the auto-seeded Sample Character inventory and its sheets, an item
+# detail, the ledger, character switcher, character-creation and form journey,
+# the container menu, and all settings/management screens in Dark mode, ending
+# with a Light mode pass on Inventory and Ledger. Run it through
+# scripts/capture-ui-screenshots.sh, which compresses the PNGs into
+# docs/ui-reference/*.webp for the merge report as the before/after evidence
+# AGENTS.md requires.
 - launchApp:
     appId: com.heighmish.HoardersBrain
     clearState: true
@@ -17,7 +19,37 @@ name: Capture visual evidence across the core journey
     visible:
       id: currency-card
     timeout: 60000
-- takeScreenshot: 01-inventory-light
+
+# Switch to Dark mode first so the core reference set is captured in Dark mode.
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+- tapOn:
+    id: settings-theme-row
+- extendedWaitUntil:
+    visible:
+      id: theme-mode-dark
+    timeout: 30000
+- tapOn:
+    id: theme-mode-dark
+- assertVisible: "Amethyst · Dark"
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
+
+- takeScreenshot: 01-inventory-dark
 
 - tapOn:
     id: inventory-display-button
@@ -68,7 +100,7 @@ name: Capture visual evidence across the core journey
     visible:
       id: ledger-search-input
     timeout: 30000
-- takeScreenshot: 05-ledger-light
+- takeScreenshot: 05-ledger-dark
 - tapOn:
     id: tab-inventory
 - extendedWaitUntil:
@@ -81,11 +113,12 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Create new character"
     timeout: 30000
+- takeScreenshot: 06-change-character-sheet
 - tapOn: "Create new character"
 - extendedWaitUntil:
     visible: "Please create a character"
     timeout: 30000
-- takeScreenshot: 06-character-creation
+- takeScreenshot: 07-character-creation
 
 - tapOn:
     id: character-name-input
@@ -95,7 +128,7 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: ".*QA Hero.*"
     timeout: 30000
-- takeScreenshot: 07-inventory-empty-light
+- takeScreenshot: 08-inventory-empty-dark
 
 - tapOn:
     id: add-container-button
@@ -103,7 +136,7 @@ name: Capture visual evidence across the core journey
     visible:
       id: storage-name-input
     timeout: 30000
-- takeScreenshot: 08-create-storage-form
+- takeScreenshot: 09-create-storage-form
 
 - tapOn:
     id: storage-name-input
@@ -127,7 +160,7 @@ name: Capture visual evidence across the core journey
       id: item-name-input
     timeout: 30000
 - tapOn: "Extra-dimensional Satchel"
-- takeScreenshot: 09-create-item-form
+- takeScreenshot: 10-create-item-form
 
 - tapOn:
     id: item-name-input
@@ -145,7 +178,7 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Edit"
     timeout: 30000
-- takeScreenshot: 10-container-menu
+- takeScreenshot: 11-container-menu
 - tapOn:
     id: container-edit-action-6
 - extendedWaitUntil:
@@ -154,6 +187,10 @@ name: Capture visual evidence across the core journey
     timeout: 30000
 - tapOn:
     id: back-button
+- extendedWaitUntil:
+    visible:
+      id: currency-card
+    timeout: 30000
 
 - tapOn:
     id: settings-button
@@ -161,7 +198,35 @@ name: Capture visual evidence across the core journey
     visible:
       id: settings-theme-row
     timeout: 30000
-- takeScreenshot: 11-settings-light
+- takeScreenshot: 12-settings-dark
+
+- tapOn:
+    id: settings-encumbrance-row
+- extendedWaitUntil:
+    visible:
+      id: character-max-encumbrance-input
+    timeout: 30000
+- takeScreenshot: 13-character-settings
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+
+- tapOn:
+    id: settings-tags-row
+- extendedWaitUntil:
+    visible:
+      id: tag-settings-name-input
+    timeout: 30000
+- takeScreenshot: 14-tag-settings
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
 
 - tapOn:
     id: settings-currencies-row
@@ -203,15 +268,44 @@ name: Capture visual evidence across the core journey
     timeout: 30000
 
 - tapOn:
+    id: settings-item-library-row
+- extendedWaitUntil:
+    visible:
+      id: library-search-input
+    timeout: 30000
+- takeScreenshot: 18-item-library
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+
+- tapOn:
+    id: manage-characters-row
+- extendedWaitUntil:
+    visible:
+      id: rename-character-button
+    timeout: 30000
+- takeScreenshot: 19-manage-characters
+- tapOn:
+    id: back-button
+- extendedWaitUntil:
+    visible:
+      id: settings-theme-row
+    timeout: 30000
+
+- tapOn:
     id: settings-theme-row
 - extendedWaitUntil:
-    visible: "Amethyst · System"
+    visible: "Amethyst · Dark"
     timeout: 30000
-- tapOn:
-    id: theme-mode-dark
-- assertVisible: "Amethyst · Dark"
-- takeScreenshot: 12-theme-dark
+- takeScreenshot: 20-theme-dark
 
+# Light mode pass on Inventory and Ledger so both modes stay represented.
+- tapOn:
+    id: theme-mode-light
+- assertVisible: "Amethyst · Light"
 - tapOn:
     id: back-button
 - extendedWaitUntil:
@@ -234,7 +328,7 @@ name: Capture visual evidence across the core journey
 - extendedWaitUntil:
     visible: "Breastplate"
     timeout: 30000
-- takeScreenshot: 13-inventory-dark
+- takeScreenshot: 21-inventory-light
 
 - tapOn:
     id: tab-ledger
@@ -242,4 +336,4 @@ name: Capture visual evidence across the core journey
     visible:
       id: ledger-search-input
     timeout: 30000
-- takeScreenshot: 14-ledger-dark
+- takeScreenshot: 22-ledger-light
