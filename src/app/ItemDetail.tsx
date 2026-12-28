@@ -424,7 +424,6 @@ const ItemDetailFields = ({
     >
       <PageScroll
         testID="item-detail-screen"
-        contentStyle={{ paddingBottom: spacing.lg }}
         footer={
           <Button
             title="Save"

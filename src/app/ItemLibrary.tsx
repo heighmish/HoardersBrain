@@ -1,20 +1,17 @@
 import Button from "@/components/Basic/Button";
 import { DisclosureCard } from "@/components/Basic/DisclosureSection";
 import EmptyState from "@/components/Basic/EmptyState";
-import Input from "@/components/Basic/Input";
-import { Page } from "@/components/Basic/Page";
+import { Page, PageScroll } from "@/components/Basic/Page";
 import ScreenState from "@/components/Basic/ScreenState";
+import SearchField from "@/components/Basic/SearchField";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
 import { useItemTemplates } from "@/hooks/useItemTemplates";
-import { useTheme } from "@/stores/ThemeContext";
 import { filterItemTemplates } from "@/utils/itemTemplates";
 import { openTemplateEditor } from "@/utils/navigation";
 import { router } from "expo-router";
 import { ReactNode, useState } from "react";
-import { ScrollView } from "react-native";
 
 const ItemLibrary = () => {
-  const theme = useTheme();
   const templates = useItemTemplates();
   const [query, setQuery] = useState("");
 
@@ -35,15 +32,8 @@ const ItemLibrary = () => {
     const filtered = filterItemTemplates(templates.data, query);
 
     content = (
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.spacing.md,
-          gap: theme.spacing.md,
-        }}
-      >
-        <Input
+      <PageScroll>
+        <SearchField
           placeholder="Search library"
           value={query}
           onChangeText={setQuery}
@@ -66,7 +56,7 @@ const ItemLibrary = () => {
             ))}
           </DisclosureCard>
         )}
-      </ScrollView>
+      </PageScroll>
     );
   }
 

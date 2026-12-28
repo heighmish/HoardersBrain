@@ -51,11 +51,9 @@ const RowActionPill: React.FC<RowActionPillProps> = ({
     >
       <ThemedText
         variant="caption"
-        style={{
-          color: theme.colors.accent,
-          fontWeight: "600",
-          fontVariant: tabularNums ? ["tabular-nums"] : undefined,
-        }}
+        tone="accent"
+        emphasis="semibold"
+        tabularNums={tabularNums}
       >
         {label}
       </ThemedText>

@@ -55,6 +55,7 @@ export const ItemValueDisclosure = ({
         system={system}
         placeholder="Value"
         testIdPrefix="item-value"
+        inputVariant="inset"
       />
     </Disclosure>
   );

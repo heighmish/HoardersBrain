@@ -100,7 +100,6 @@ const SummaryTile: React.FC<SummaryTileProps> = ({
           flex: stacked ? undefined : 1,
           backgroundColor: theme.colors.surface,
           borderColor: theme.colors.border,
-          boxShadow: theme.shadows.card,
           opacity: pressed ? theme.opacity.pressed : 1,
         },
       ]}
@@ -133,7 +132,13 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
   if (character.status === "error") {
     return (
       <View
-        style={[styles.errorShell, { backgroundColor: theme.colors.surface }]}
+        style={[
+          styles.errorShell,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
       >
         <InlineError message="Failed to load character summary" />
       </View>
@@ -256,7 +261,9 @@ const InventorySummaryStrip: React.FC<InventorySummaryStripProps> = ({
 
 const styles = StyleSheet.create({
   errorShell: {
-    borderRadius: radius.md,
+    borderWidth: layout.hairline,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
     padding: spacing.sm,
   },
   strip: {

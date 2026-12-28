@@ -74,20 +74,21 @@ const LedgerEntryRow = memo(function LedgerEntryRow({
         importantForAccessibility="no"
       />
       <View style={styles.textBlock}>
-        <ThemedText variant="subhead" style={{ color: theme.colors.text }}>
+        <ThemedText variant="subhead" tone="default">
           {entry.message}
         </ThemedText>
         {timeLabel.length > 0 ? (
-          <ThemedText variant="caption" tabularNums>
+          <ThemedText variant="footnote" tabularNums>
             {timeLabel}
           </ThemedText>
         ) : null}
       </View>
       {deltaLabel.length > 0 ? (
         <ThemedText
-          variant="caption"
+          variant="footnote"
+          emphasis="semibold"
           tabularNums
-          style={[styles.delta, { color: deltaColor }]}
+          style={{ color: deltaColor }}
         >
           {deltaLabel}
         </ThemedText>
@@ -179,23 +180,24 @@ const LedgerRowItem = ({ row, restoring, onRestore }: LedgerRowItemProps) => {
 
 const styles = StyleSheet.create({
   dayHeader: {
-    paddingHorizontal: spacing.xs,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },
   row: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    minHeight: layout.touchMin,
+    minHeight: layout.rowMin,
     borderCurve: "continuous",
+    borderLeftWidth: layout.hairline,
+    borderRightWidth: layout.hairline,
     borderBottomWidth: layout.hairline,
   },
   rowFirst: {
+    borderTopWidth: layout.hairline,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
   },
   rowLast: {
-    borderBottomWidth: 0,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
     marginBottom: spacing.sm,
@@ -214,9 +216,6 @@ const styles = StyleSheet.create({
   textBlock: {
     flex: 1,
     gap: spacing.xs,
-  },
-  delta: {
-    fontWeight: "600",
   },
 });
 

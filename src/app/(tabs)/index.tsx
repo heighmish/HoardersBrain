@@ -125,7 +125,7 @@ const InventoryContent = ({ character }: { character: SelectedCharacter }) => {
             />
           )}
           contentContainerStyle={{
-            paddingHorizontal: theme.spacing.sm,
+            paddingHorizontal: theme.layout.gutter.tab,
             paddingTop: theme.spacing.sm,
             paddingBottom: dockHeight + theme.spacing.md,
           }}

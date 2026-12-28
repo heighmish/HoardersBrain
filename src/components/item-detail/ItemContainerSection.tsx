@@ -1,6 +1,6 @@
-import { ChipRadioGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import { BoundedIntStepper } from "@/components/Basic/NumericInput";
+import SegmentedControl from "@/components/Basic/SegmentedControl";
 import ThemedText from "@/components/Basic/ThemedText";
 import ContainerPicker from "@/components/ContainerPicker";
 import { spacing } from "@/constants/theme";
@@ -104,7 +104,7 @@ const ItemContainerSection = ({
   return (
     <>
       {item.quantity > 1 && otherContainers.length > 0 ? (
-        <ChipRadioGroup
+        <SegmentedControl
           options={[
             { value: "all", label: `Move all (${item.quantity})` },
             { value: "split", label: "Split stack" },
@@ -113,7 +113,9 @@ const ItemContainerSection = ({
           onChange={(mode) =>
             dispatch({ type: mode === "all" ? "ENTER_ALL" : "ENTER_SPLIT" })
           }
+          accessibilityLabel="Move mode"
           testIdPrefix="move-mode"
+          variant="inset"
         />
       ) : null}
       {splitMode ? (
@@ -122,10 +124,11 @@ const ItemContainerSection = ({
             label="Split quantity"
             value={splitAmountText}
             max={maxSplitFor(item.quantity)}
+            variant="inset"
             onChange={(text) => dispatch({ type: "SET_AMOUNT", text })}
             testID="split-amount-input"
           />
-          <ThemedText variant="caption">
+          <ThemedText variant="footnote">
             {`Choose 1 to ${item.quantity - 1}`}
           </ThemedText>
           <ContainerPicker

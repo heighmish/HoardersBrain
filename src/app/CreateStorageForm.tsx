@@ -187,6 +187,7 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
           label="Weight"
           value={weightText}
           testID="storage-weight-input"
+          decrementDisabled={parsedWeight <= 0}
           onChangeText={setWeightText}
           buttonDecrement={() => adjustWeight(-0.5)}
           buttonIncrement={() => adjustWeight(0.5)}

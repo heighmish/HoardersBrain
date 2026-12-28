@@ -217,10 +217,7 @@ const LedgerContent = ({ character }: { character: SelectedCharacter }) => {
                   size={14}
                   color={theme.colors.accent}
                 />
-                <ThemedText
-                  variant="caption"
-                  style={[styles.accentLabel, { color: theme.colors.accent }]}
-                >
+                <ThemedText variant="caption" tone="accent" emphasis="semibold">
                   {sortOrder === "desc" ? "Newest" : "Oldest"}
                 </ThemedText>
               </DockActionButton>
@@ -241,7 +238,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   listContent: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: layout.gutter.tab,
     paddingTop: spacing.sm,
     flexGrow: 1,
   },
@@ -261,9 +258,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: SEARCH_PILL_MIN_HEIGHT,
     borderWidth: layout.hairline,
-  },
-  accentLabel: {
-    fontWeight: "600",
   },
 });
 

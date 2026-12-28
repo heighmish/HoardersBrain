@@ -34,9 +34,7 @@ const InventoryHeaderActions: React.FC = () => {
         />
       </HeaderIconButton>
       <HeaderIconButton
-        accessibilityLabel={
-          prefs.flatView ? "Group by container" : "Show flat list"
-        }
+        accessibilityLabel="Flat list"
         selected={prefs.flatView}
         testID="inventory-view-mode-button"
         onPress={() => togglePref("flatView")}

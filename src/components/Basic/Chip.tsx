@@ -80,12 +80,10 @@ const Chip: React.FC<ChipProps> = ({
         >
           <ThemedText
             variant="caption"
+            tone={active ? "accentText" : "default"}
+            emphasis="semibold"
             numberOfLines={compact ? 1 : undefined}
-            style={{
-              color: active ? theme.colors.accentText : theme.colors.text,
-              fontWeight: "600",
-              flexShrink: 1,
-            }}
+            style={styles.label}
           >
             {label}
           </ThemedText>
@@ -110,6 +108,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     borderRadius: radius.full,
+  },
+  label: {
+    flexShrink: 1,
   },
 });
 

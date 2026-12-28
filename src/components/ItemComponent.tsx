@@ -1,3 +1,4 @@
+import { StaticBadge } from "@/components/Basic/Badge";
 import RowActionPill from "@/components/Basic/RowActionPill";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { InventoryGridRow } from "@/components/inventory/InventoryGrid";
@@ -135,11 +136,7 @@ const ItemComponent: React.FC<ItemProps> = ({
 
   const nameContent = (
     <View style={styles.nameCell}>
-      <ThemedText
-        variant="subhead"
-        numberOfLines={3}
-        style={{ color: theme.colors.text }}
-      >
+      <ThemedText variant="subhead" tone="default" numberOfLines={3}>
         {item.name}
       </ThemedText>
       {!inlineMetrics && compactMeta.length > 0 ? (
@@ -152,24 +149,18 @@ const ItemComponent: React.FC<ItemProps> = ({
           {containerName !== undefined ? (
             <ThemedText
               variant="caption"
+              tone="accent"
+              emphasis="semibold"
               numberOfLines={1}
-              style={[styles.containerName, { color: theme.colors.accent }]}
             >
               {containerName}
             </ThemedText>
           ) : null}
           {visibleTags.map((tag) => (
-            <View
+            <StaticBadge
               key={`row-tag-${item.item_id}-${tag.tag_id}`}
-              style={[
-                styles.tagChip,
-                { backgroundColor: theme.colors.background },
-              ]}
-            >
-              <ThemedText variant="caption" numberOfLines={1}>
-                {tag.name}
-              </ThemedText>
-            </View>
+              label={tag.name}
+            />
           ))}
         </View>
       ) : null}
@@ -181,14 +172,12 @@ const ItemComponent: React.FC<ItemProps> = ({
     const text = (
       <ThemedText
         variant="subhead"
+        tone={cell.muted ? "muted" : "default"}
         tabularNums
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.75}
-        style={[
-          styles.metricText,
-          { color: cell.muted ? theme.colors.textMuted : theme.colors.text },
-        ]}
+        style={styles.metricText}
       >
         {cell.value}
       </ThemedText>
@@ -323,7 +312,7 @@ const styles = StyleSheet.create({
     left: -10, // Hangs in the card's 16px left padding so item names stay flush-left
     top: spacing.sm,
     bottom: spacing.sm,
-    width: 3,
+    width: layout.rarityBar,
     borderRadius: radius.full,
   },
   trailing: {
@@ -339,14 +328,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: spacing.xs,
-  },
-  containerName: {
-    fontWeight: "600",
-  },
-  tagChip: {
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2, // Compact chip vertical rhythm below xs (4)
   },
   metricText: {
     textAlign: "right",

@@ -4,23 +4,20 @@ import OverlineLabel from "@/components/Basic/OverlineLabel";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { Children, isValidElement, ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 
 export const SectionLabel = ({ label }: { label: string }) => (
-  <OverlineLabel bold={false} asHeader>
-    {label}
-  </OverlineLabel>
+  <OverlineLabel asHeader>{label}</OverlineLabel>
 );
 
 interface SectionProps {
   label: string;
-  gap?: "xs" | "sm";
   children: ReactNode;
 }
 
-/** Labeled vertical group for a settings page. */
-export const Section = ({ label, gap = "xs", children }: SectionProps) => (
-  <View style={gap === "sm" ? styles.sectionSm : styles.sectionXs}>
+/** Labeled vertical group for a settings or form page. */
+export const Section = ({ label, children }: SectionProps) => (
+  <View style={styles.section}>
     <SectionLabel label={label} />
     {children}
   </View>
@@ -132,7 +129,7 @@ export const SwitchRow = ({
       <View style={styles.switchText}>
         <ThemedText variant="body">{label}</ThemedText>
         {description !== undefined ? (
-          <ThemedText variant="caption">{description}</ThemedText>
+          <ThemedText variant="footnote">{description}</ThemedText>
         ) : null}
       </View>
       <Switch
@@ -141,6 +138,14 @@ export const SwitchRow = ({
         pointerEvents="none"
         value={value}
         onValueChange={onValueChange}
+        ios_backgroundColor={theme.colors.borderControl}
+        thumbColor={
+          Platform.OS === "android"
+            ? theme.resolvedMode === "dark"
+              ? theme.colors.text
+              : theme.colors.surface
+            : undefined
+        }
         trackColor={{
           false: theme.colors.borderControl,
           true: theme.colors.accent,
@@ -248,7 +253,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: layout.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderCurve: "continuous",
     overflow: "hidden",
   },
@@ -261,7 +266,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: layout.touchMin,
+    minHeight: layout.rowMin,
   },
   switchRowPadded: {
     paddingHorizontal: spacing.md,
@@ -275,18 +280,16 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-  sectionXs: {
-    gap: spacing.xs,
-  },
-  sectionSm: {
+  section: {
     gap: spacing.sm,
   },
   disclosureRow: {
     flexDirection: "row",
     alignItems: "center",
+    alignContent: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
-    minHeight: layout.touchMin,
+    minHeight: layout.rowMin,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.sm,

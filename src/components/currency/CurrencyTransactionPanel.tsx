@@ -1,4 +1,5 @@
 import Button from "@/components/Basic/Button";
+import Field from "@/components/Basic/Field";
 import Input from "@/components/Basic/Input";
 import CoinInput from "@/components/CoinInput";
 import PursePreview from "@/components/PursePreview";
@@ -52,16 +53,18 @@ const CurrencyTransactionPanel: React.FC<CurrencyTransactionPanelProps> = ({
 
   return (
     <View style={{ gap: spacing.md }}>
-      <CoinInput
-        amountText={draft.amountText}
-        onChangeAmountText={(amountText) => onChangeDraft({ amountText })}
-        currency={draft.currency}
-        onChangeCurrency={onChangeCurrency}
-        system={system}
-        testIdPrefix={`currency-${direction}`}
-        variant="sheet"
-        inputVariant="inset"
-      />
+      <Field label="Amount">
+        <CoinInput
+          amountText={draft.amountText}
+          onChangeAmountText={(amountText) => onChangeDraft({ amountText })}
+          currency={draft.currency}
+          onChangeCurrency={onChangeCurrency}
+          system={system}
+          testIdPrefix={`currency-${direction}`}
+          variant="sheet"
+          inputVariant="inset"
+        />
+      </Field>
       <PursePreview
         purse={purse}
         direction={direction}

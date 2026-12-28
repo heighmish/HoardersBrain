@@ -71,14 +71,12 @@ export const BadgeChip: React.FC<BadgeChipProps> = ({
       >
         <ThemedText
           variant="subhead"
-          style={[
-            styles.label,
-            {
-              color: isFilled
-                ? (textColor ?? theme.colors.accentText)
-                : theme.colors.text,
-            },
-          ]}
+          emphasis="semibold"
+          style={{
+            color: isFilled
+              ? (textColor ?? theme.colors.accentText)
+              : theme.colors.text,
+          }}
         >
           {label}
         </ThemedText>
@@ -160,6 +158,43 @@ export function ChipRadioGroup<T extends string | number>({
   );
 }
 
+interface StaticBadgeProps {
+  label: string;
+  variant?: "accent" | "subtle";
+}
+
+/** Non-interactive status or tag badge pill. */
+export const StaticBadge: React.FC<StaticBadgeProps> = ({
+  label,
+  variant = "subtle",
+}) => {
+  const theme = useTheme();
+  const isAccent = variant === "accent";
+
+  return (
+    <View
+      style={[
+        isAccent ? styles.staticAccent : styles.staticSubtle,
+        {
+          backgroundColor: isAccent
+            ? theme.colors.accent
+            : theme.colors.background,
+          borderColor: isAccent ? theme.colors.accent : undefined,
+        },
+      ]}
+    >
+      <ThemedText
+        variant="caption"
+        tone={isAccent ? "accentText" : "muted"}
+        emphasis={isAccent ? "semibold" : undefined}
+        numberOfLines={1}
+      >
+        {label}
+      </ThemedText>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
@@ -168,12 +203,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  label: {
-    fontWeight: "600",
+  staticAccent: {
+    alignSelf: "flex-start",
+    borderWidth: layout.hairline,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  staticSubtle: {
+    alignSelf: "flex-start",
+    borderRadius: radius.sm,
+    borderCurve: "continuous",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2, // Compact chip vertical rhythm below xs (4)
   },
   chipGroup: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
 });

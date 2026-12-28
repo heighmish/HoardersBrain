@@ -44,10 +44,7 @@ const EmptyContainerRow: React.FC<EmptyContainerRowProps> = ({
         ]}
       >
         <AntDesign name="plus" size={14} color={theme.colors.accent} />
-        <ThemedText
-          variant="subhead"
-          style={[styles.accentLabel, { color: theme.colors.accent }]}
-        >
+        <ThemedText variant="subhead" tone="accent" emphasis="semibold">
           Add item
         </ThemedText>
       </Pressable>
@@ -67,11 +64,11 @@ const HeaderCard: React.FC<{
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.colors.surface },
-        standalone && [
-          styles.cardStandalone,
-          { boxShadow: theme.shadows.card },
-        ],
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+        },
+        standalone && styles.cardStandalone,
       ]}
       testID={testID}
     >
@@ -163,7 +160,7 @@ export const StorageContainerHeader: React.FC<StorageContainerHeaderProps> = ({
           testID={`container-collapse-${storage.storage_location_id}`}
         >
           <AntDesign
-            name={isCollapsed ? "right" : "down"}
+            name={isCollapsed ? "down" : "up"}
             size={layout.icon.xs}
             color={theme.colors.textMuted}
           />
@@ -268,7 +265,10 @@ export const StorageContainerItemRow: React.FC<
     <View
       style={[
         styles.itemRowShell,
-        { backgroundColor: theme.colors.surface },
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+        },
         isCardEnd && styles.itemRowCardEnd,
       ]}
     >
@@ -328,7 +328,13 @@ export const StorageContainerFooter: React.FC<StorageContainerFooterProps> = ({
 
   return (
     <View
-      style={[styles.footerShell, { backgroundColor: theme.colors.surface }]}
+      style={[
+        styles.footerShell,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+        },
+      ]}
     >
       <View style={styles.footerActions}>
         {nextPageCount > 0 ? (
@@ -357,12 +363,16 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     borderCurve: "continuous",
+    borderTopWidth: layout.hairline,
+    borderLeftWidth: layout.hairline,
+    borderRightWidth: layout.hairline,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.md,
   },
   cardStandalone: {
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
+    borderBottomWidth: layout.hairline,
     paddingBottom: spacing.md,
     marginBottom: spacing.sm,
   },
@@ -376,6 +386,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    minHeight: layout.touchMin,
     gap: spacing.sm,
   },
   headerText: {
@@ -394,21 +405,21 @@ const styles = StyleSheet.create({
     minHeight: layout.touchMin,
     gap: spacing.xs,
   },
-  accentLabel: {
-    fontWeight: "600",
-  },
   allItemsHeaderText: {
     gap: spacing.xs,
     marginBottom: spacing.sm,
   },
   itemRowShell: {
     paddingHorizontal: spacing.md,
+    borderLeftWidth: layout.hairline,
+    borderRightWidth: layout.hairline,
     borderCurve: "continuous",
   },
   itemRowCardEnd: {
     paddingBottom: spacing.md,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
+    borderBottomWidth: layout.hairline,
     marginBottom: spacing.sm,
   },
   footerShell: {
@@ -416,6 +427,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     borderBottomLeftRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
+    borderLeftWidth: layout.hairline,
+    borderRightWidth: layout.hairline,
+    borderBottomWidth: layout.hairline,
     borderCurve: "continuous",
     marginBottom: spacing.sm,
   },

@@ -118,5 +118,6 @@ const styles = StyleSheet.create({
   iconButton: {
     padding: spacing.sm,
     borderRadius: radius.sm,
+    borderCurve: "continuous",
   },
 });

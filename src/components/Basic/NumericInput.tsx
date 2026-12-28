@@ -15,6 +15,7 @@ interface NumericInputProps extends TextInputProps {
   buttonDecrement: () => void;
   compact?: boolean;
   active?: boolean;
+  variant?: "default" | "inset";
   decrementDisabled?: boolean;
   decrementTestID?: string;
   incrementTestID?: string;
@@ -29,6 +30,7 @@ const NumericInput: React.FC<NumericInputProps> = ({
   buttonDecrement,
   compact = false,
   active = false,
+  variant = "default",
   decrementDisabled = false,
   decrementTestID = "numeric-decrement",
   incrementTestID = "numeric-increment",
@@ -40,6 +42,10 @@ const NumericInput: React.FC<NumericInputProps> = ({
   const theme = useTheme();
   const cornerRadius = compact ? radius.sm : radius.md;
   const borderColor = active ? theme.colors.accent : theme.colors.borderControl;
+  const surfaceColor =
+    theme.colors[variant === "inset" ? "background" : "surface"];
+  const { lineHeight: _compactLh, ...compactType } = theme.type.caption;
+  const { lineHeight: _bodyLh, ...bodyType } = theme.type.body;
 
   const resolvedDecrementLabel =
     decrementAccessibilityLabel ??
@@ -55,7 +61,7 @@ const NumericInput: React.FC<NumericInputProps> = ({
         {
           borderColor,
           borderRadius: cornerRadius,
-          backgroundColor: theme.colors.surface,
+          backgroundColor: surfaceColor,
         },
       ]}
     >
@@ -92,7 +98,7 @@ const NumericInput: React.FC<NumericInputProps> = ({
             },
           ]}
         >
-          -
+          −
         </Text>
       </Pressable>
       <TextInput
@@ -104,7 +110,7 @@ const NumericInput: React.FC<NumericInputProps> = ({
             color:
               compact && !active ? theme.colors.textMuted : theme.colors.text,
           },
-          compact ? theme.type.caption : theme.type.body,
+          compact ? compactType : bodyType,
           compact && {
             paddingVertical: 0,
             fontWeight: active ? "600" : "400",
@@ -150,6 +156,7 @@ interface BoundedIntStepperProps {
   label: string;
   value: string;
   max: number;
+  variant?: "default" | "inset";
   onChange: (text: string) => void;
   testID?: string;
 }
@@ -159,6 +166,7 @@ export const BoundedIntStepper = ({
   label,
   value,
   max,
+  variant,
   onChange,
   testID,
 }: BoundedIntStepperProps) => {
@@ -170,6 +178,7 @@ export const BoundedIntStepper = ({
       keyboardType="number-pad"
       label={label}
       value={value}
+      variant={variant}
       testID={testID}
       onChangeText={onChange}
       decrementDisabled={atMin}
@@ -185,12 +194,14 @@ const styles = StyleSheet.create({
     // Off-grid floor keeps 200% Dynamic Type from clipping the value.
     minWidth: 116,
     borderWidth: layout.hairline,
+    borderCurve: "continuous",
   },
   numberButton: {
     justifyContent: "center",
     alignItems: "center",
     flex: 1,
     minHeight: layout.touchMin,
+    borderCurve: "continuous",
   },
   numberButtonText: {
     textAlign: "center",

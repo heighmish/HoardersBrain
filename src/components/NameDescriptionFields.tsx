@@ -1,3 +1,4 @@
+import Field from "@/components/Basic/Field";
 import Input, { InputRef } from "@/components/Basic/Input";
 import { spacing } from "@/constants/theme";
 import { useRef } from "react";
@@ -23,23 +24,27 @@ export const NameDescriptionFields = ({
 
   return (
     <View style={styles.group}>
-      <Input
-        placeholder="Name"
-        value={name}
-        testID={`${testIdPrefix}-name-input`}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => descriptionRef.current?.focus()}
-        onChangeText={onChangeName}
-      />
-      <Input
-        ref={descriptionRef}
-        placeholder="Description"
-        value={description}
-        testID={`${testIdPrefix}-description-input`}
-        returnKeyType="done"
-        onChangeText={onChangeDescription}
-      />
+      <Field label="Name">
+        <Input
+          placeholder="Name"
+          value={name}
+          testID={`${testIdPrefix}-name-input`}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => descriptionRef.current?.focus()}
+          onChangeText={onChangeName}
+        />
+      </Field>
+      <Field label="Description">
+        <Input
+          ref={descriptionRef}
+          placeholder="Description"
+          value={description}
+          testID={`${testIdPrefix}-description-input`}
+          returnKeyType="done"
+          onChangeText={onChangeDescription}
+        />
+      </Field>
     </View>
   );
 };

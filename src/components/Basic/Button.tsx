@@ -6,6 +6,7 @@ import {
   StyleProp,
   StyleSheet,
   Text,
+  View,
   ViewStyle,
 } from "react-native";
 
@@ -119,13 +120,24 @@ const Button: React.FC<ButtonProps> = ({
         style,
       ]}
     >
+      {/* Keep the label laid out while loading so non-fullWidth buttons hold width. */}
+      <Text
+        style={[
+          sizeStyles.type,
+          styles.label,
+          { color: variantStyles.textColor, opacity: loading ? 0 : 1 },
+        ]}
+      >
+        {title}
+      </Text>
       {loading ? (
-        <ActivityIndicator color={variantStyles.textColor} />
-      ) : (
-        <Text style={[sizeStyles.type, { color: variantStyles.textColor }]}>
-          {title}
-        </Text>
-      )}
+        <View
+          style={[StyleSheet.absoluteFill, styles.spinnerOverlay]}
+          pointerEvents="none"
+        >
+          <ActivityIndicator color={variantStyles.textColor} />
+        </View>
+      ) : null}
     </Pressable>
   );
 };
@@ -136,6 +148,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.full,
     paddingVertical: spacing.xs,
+  },
+  label: {
+    textAlign: "center",
+  },
+  spinnerOverlay: {
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 

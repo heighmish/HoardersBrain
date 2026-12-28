@@ -122,7 +122,11 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
                   testID={`currency-edit-${coin.unit}-input`}
                   style={styles.coinInput}
                 />
-                <ThemedText variant="subhead" style={styles.coinUnit}>
+                <ThemedText
+                  variant="subhead"
+                  emphasis="semibold"
+                  style={styles.coinUnit}
+                >
                   {coin.unit}
                 </ThemedText>
               </Pressable>
@@ -138,7 +142,7 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
       </View>
       {editChanged ? (
         <ThemedText
-          variant="caption"
+          variant="footnote"
           tabularNums
           accessibilityLiveRegion="polite"
           testID="currency-edit-preview"
@@ -146,17 +150,10 @@ const EditPurseGrid: React.FC<EditPurseGridProps> = ({
           After editing: {formatPurseSummary(system, editedPurse)}
           {editBaseDelta !== 0 ? (
             <ThemedText
-              variant="caption"
+              variant="footnote"
+              tone={editBaseDelta > 0 ? "success" : "error"}
+              emphasis="semibold"
               tabularNums
-              style={[
-                styles.previewDelta,
-                {
-                  color:
-                    editBaseDelta > 0
-                      ? theme.colors.success
-                      : theme.colors.error,
-                },
-              ]}
             >
               {" "}
               ({formatSignedBase(system, editBaseDelta)})
@@ -216,11 +213,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   coinUnit: {
-    fontWeight: "600",
     flexShrink: 0,
-  },
-  previewDelta: {
-    fontWeight: "600",
   },
 });
 

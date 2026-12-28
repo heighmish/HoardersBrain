@@ -1,7 +1,7 @@
-import { ChipRadioGroup } from "@/components/Basic/Badge";
 import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
 import { Page, PageScroll } from "@/components/Basic/Page";
+import SegmentedControl from "@/components/Basic/SegmentedControl";
 import ThemedText from "@/components/Basic/ThemedText";
 import {
   PaletteSemantics,
@@ -12,6 +12,8 @@ import {
 import { themePresets } from "@/constants/themePresets";
 import { useTheme } from "@/stores/ThemeContext";
 import { StyleSheet, View } from "react-native";
+
+const SWATCH_SIZE = 14; // Compact circular palette swatch dot
 
 const THEME_MODE_OPTIONS: readonly { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
@@ -56,8 +58,8 @@ const ThemeSettings = () => {
           {presetName} · {modeLabel(mode)}
         </ThemedText>
 
-        <Section label="Mode" gap="sm">
-          <ChipRadioGroup
+        <Section label="Mode">
+          <SegmentedControl
             options={THEME_MODE_OPTIONS}
             value={mode}
             onChange={setMode}
@@ -66,7 +68,7 @@ const ThemeSettings = () => {
           />
         </Section>
 
-        <Section label="Presets" gap="sm">
+        <Section label="Presets">
           <DisclosureCard divided>
             {themePresets.map((preset) => (
               <ListRow
@@ -91,8 +93,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   swatch: {
-    width: 14,
-    height: 14,
+    width: SWATCH_SIZE,
+    height: SWATCH_SIZE,
     borderRadius: radius.full,
   },
 });

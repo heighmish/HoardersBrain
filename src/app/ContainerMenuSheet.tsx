@@ -1,4 +1,5 @@
 import Button from "@/components/Basic/Button";
+import { DisclosureCard } from "@/components/Basic/DisclosureSection";
 import Input from "@/components/Basic/Input";
 import ListRow from "@/components/Basic/ListRow";
 import SheetContainer from "@/components/Basic/SheetContainer";
@@ -25,8 +26,7 @@ const ContainerMenuSheet = () => {
 };
 
 type MenuStep =
-  | { kind: "menu" }
-  | { kind: "confirmingDelete"; confirmText: string };
+  { kind: "menu" } | { kind: "confirmingDelete"; confirmText: string };
 
 const SheetContent = ({ storageId }: { storageId: number }) => {
   const db = useDatabase();
@@ -125,26 +125,28 @@ const SheetContent = ({ storageId }: { storageId: number }) => {
   }
 
   return (
-    <SheetContainer title={container.name} onClose={closeSheet} gap="xs">
-      <ListRow
-        title="Edit"
-        onPress={() => {
-          closeSheet();
-          router.push({
-            pathname: "/CreateStorageForm",
-            params: {
-              storageId: container.storage_location_id,
-            },
-          });
-        }}
-        testID={`container-edit-action-${container.storage_location_id}`}
-      />
-      <ListRow
-        title="Delete"
-        destructive
-        onPress={() => setStep({ kind: "confirmingDelete", confirmText: "" })}
-        testID={`container-delete-action-${container.storage_location_id}`}
-      />
+    <SheetContainer title={container.name} onClose={closeSheet}>
+      <DisclosureCard background="background" divided>
+        <ListRow
+          title="Edit"
+          onPress={() => {
+            closeSheet();
+            router.push({
+              pathname: "/CreateStorageForm",
+              params: {
+                storageId: container.storage_location_id,
+              },
+            });
+          }}
+          testID={`container-edit-action-${container.storage_location_id}`}
+        />
+        <ListRow
+          title="Delete"
+          destructive
+          onPress={() => setStep({ kind: "confirmingDelete", confirmText: "" })}
+          testID={`container-delete-action-${container.storage_location_id}`}
+        />
+      </DisclosureCard>
     </SheetContainer>
   );
 };

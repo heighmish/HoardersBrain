@@ -18,7 +18,6 @@ interface SheetContainerProps {
   title?: string;
   subtitle?: string;
   onClose?: () => void;
-  gap?: "xs" | "md";
   testID?: string;
 }
 
@@ -33,7 +32,6 @@ const SheetContainer: React.FC<SheetContainerProps> = ({
   title,
   subtitle,
   onClose,
-  gap = "md",
   testID,
 }) => {
   const theme = useTheme();
@@ -49,7 +47,6 @@ const SheetContainer: React.FC<SheetContainerProps> = ({
         styles.content,
         {
           paddingBottom: insets.bottom + spacing.lg,
-          gap: theme.spacing[gap],
         },
       ]}
       testID={testID}
@@ -63,7 +60,7 @@ const SheetContainer: React.FC<SheetContainerProps> = ({
               </ThemedText>
             ) : null}
             {subtitle !== undefined ? (
-              <ThemedText variant="caption" tabularNums>
+              <ThemedText variant="footnote" tabularNums>
                 {subtitle}
               </ThemedText>
             ) : null}
@@ -100,10 +97,11 @@ const SheetContainer: React.FC<SheetContainerProps> = ({
 const styles = StyleSheet.create({
   content: {
     padding: spacing.md,
+    gap: spacing.md,
   },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: spacing.sm,
   },
   headerText: {
