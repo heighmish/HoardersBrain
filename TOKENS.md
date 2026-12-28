@@ -278,18 +278,18 @@ Icon in a header/row:
    values live only in `src/constants/theme.ts`, `src/constants/themePresets.ts`,
    and `src/constants/rarity.ts`. New preset values must come from published open
    palette sources, verified for WCAG AA contrast (≥ 4.5:1 text on both
-   `background` and `surface`), not invented. Enforced by `npm run lint:design`.
+   `background` and `surface`), not invented. Enforced by `pnpm run lint:design`.
 2. **No raw `fontSize`** — the type ramp owns typography. Enforced by
-   `npm run lint:design`.
+   `pnpm run lint:design`.
 3. **Spacing steps are tokens** — a padding, margin, or gap that is already a
    step (4, 8, 16, 24, 32, 48) must be `spacing.*` / `theme.spacing.*`; only
    genuinely off-grid values may stay inline, with a comment. Enforced by
-   `npm run lint:design`.
+   `pnpm run lint:design`.
 4. **Every `Pressable` uses `onPress` and `theme.opacity.pressed`** (or uses
    `Button` / `ListRow`). Never bind actions to `onPressIn` — VoiceOver and
    TalkBack double-tap activation dispatches `onPress` (skipping `onPressIn`),
    and `onPressIn` misfires during scroll initiation. Never hardcode pressed
-   opacity literals (`0.6`). Enforced by `npm run lint:design`.
+   opacity literals (`0.6`). Enforced by `pnpm run lint:design`.
 5. **Readability on fills comes from static tokens** — use
    `theme.colors.accentText` on accent/feedback fills and
    `getRarityToken(rarity, theme.resolvedMode).textColor` on rarity fills
@@ -309,7 +309,7 @@ Icon in a header/row:
    controller is ignored whenever a screen controller is topmost, which is
    exactly the black-icons-in-dark-mode bug. A new top-level navigator must
    repeat the same `statusBarStyle` and header options block (see Footguns).
-9. **Verification is `npm run check` plus on-device checks** — there is no unit
+9. **Verification is `pnpm run check` plus on-device checks** — there is no unit
    suite (removed by owner decision, Nov 2026); see ROADMAP.md "Testing architecture".
    Both resolved modes must be eyeballed on the device or via automation
    screenshots when a screen's colors change.
@@ -383,7 +383,7 @@ presets, and primitives in their own idiom.
 
 ## Verify
 
-Follow the AGENTS.md verification ladder: `npm run check` (lint, typecheck,
+Follow the AGENTS.md verification ladder: `pnpm run check` (lint, typecheck,
 design-token guardrail, and knip unused-code checks), then on-device checks in
 both modes when colors or layout change. Never validate work-in-progress with
 device flows; Maestro runs at merge gates only, against a stable Release build.
