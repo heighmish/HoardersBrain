@@ -15,22 +15,24 @@ The product roadmap lives in [ROADMAP.md](ROADMAP.md).
 
 ## Running the app
 
+Requires [pnpm](https://pnpm.io/) (version pinned via `packageManager` in `package.json`; Node 25+ no longer bundles Corepack).
+
 ```bash
-npm install
-npx expo start
+pnpm install
+pnpm exec expo start
 ```
 
-`npx expo start` serves a development build installed on your device or simulator. To build and install one:
+`pnpm exec expo start` serves a development build installed on your device or simulator. To build and install one:
 
 ```bash
-npm run ios      # or: npm run android
+pnpm run ios      # or: pnpm run android
 ```
 
 ## Commands
 
 ```bash
-npx expo start   # Metro dev server
-npm run check    # oxlint + tsc + design-token guardrail + knip, run before committing
+pnpm exec expo start   # Metro dev server
+pnpm run check         # oxlint + tsc + design-token guardrail + knip, run before committing
 ```
 
 ## Database
@@ -40,7 +42,7 @@ The schema is defined in `src/db/schema.ts` with Drizzle. On launch, `DatabasePr
 Generate migrations with Drizzle Kit:
 
 ```bash
-npx drizzle-kit generate
+pnpm exec drizzle-kit generate
 ```
 
 Generated SQL lands in `src/drizzle/` and is barrel-exported through `src/drizzle/migrations.js`, which the migrator loads — new migration files are picked up automatically on the next launch.
@@ -61,12 +63,12 @@ During development, the database can be inspected with Drizzle Studio via the `e
 
 ## Verification
 
-- Static checks (`npm run check`): oxlint, TypeScript (`tsc --noEmit`), the design-token guardrail (`scripts/lint-design-tokens.sh`), and `knip` (unused files, exports, types, duplicates).
-- On-device verification: run against the development build via `npx expo start`.
+- Static checks (`pnpm run check`): oxlint, TypeScript (`tsc --noEmit`), the design-token guardrail (`scripts/lint-design-tokens.sh`), and `knip` (unused files, exports, types, duplicates).
+- On-device verification: run against the development build via `pnpm exec expo start`.
 - E2E flows with Maestro (merge gates only; requires macOS + Xcode and a booted simulator; install Maestro per https://docs.maestro.dev — the CLI lands in `~/.maestro/bin` and is not on PATH):
 
 ```bash
 ~/.maestro/bin/maestro test .maestro/inventory-journey-e2e.yaml --platform ios
 ```
 
-Merge gates run against a stable target: `npx expo run:ios --configuration Release` rebuilds the app with the JS embedded (no Metro dependency) before a gate run.
+Merge gates run against a stable target: `pnpm exec expo run:ios --configuration Release` rebuilds the app with the JS embedded (no Metro dependency) before a gate run.

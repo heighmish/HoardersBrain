@@ -2,6 +2,7 @@
   "name": "hoardersbrain",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "packageManager": "pnpm@12.30.1",
   "dependencies": {
     "@expo/vector-icons": "15.1.1",
     "drizzle-orm": "0.45.4",
@@ -52,15 +53,12 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-loader.mjs --test 'src/**/__tests__/*.test.ts'",
     "screenshots": "bash scripts/capture-ui-screenshots.sh",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "check": "npm run lint && npm run typecheck && npm run lint:design && npm run lint:unused && npm test",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run lint:design && pnpm run lint:unused && pnpm test",
     "prepare": "husky"
   },
   "lint-staged": {
     "*.{ts,tsx}": "oxlint",
-    "src/{app,components}/**/*.{ts,tsx}": "npm run lint:design"
+    "src/{app,components}/**/*.{ts,tsx}": "pnpm run lint:design"
   },
-  "private": true,
-  "allowScripts": {
-    "@parcel/watcher@2.6.0": true
-  }
+  "private": true
 }

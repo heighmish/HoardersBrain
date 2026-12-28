@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: true
+nodeLinker: hoisted
+permissions:
+  expo-sqlite:
+    skills: false

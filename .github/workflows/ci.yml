@@ -15,26 +15,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: npm
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: npm run lint
+        run: pnpm run lint
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: pnpm run typecheck
 
       - name: Design token lint
-        run: npm run lint:design
+        run: pnpm run lint:design
 
       - name: Unused code check
-        run: npm run lint:unused
+        run: pnpm run lint:unused
 
       - name: Unit tests
-        run: npm test
+        run: pnpm test
