@@ -47,13 +47,13 @@ const InventoryDisplaySheet = () => {
       onClose={() => router.dismiss()}
       testID="inventory-display-sheet"
     >
-      <Section label="Layout" gap="xs">
+      <Section label="Layout">
         <DisclosureCard background="background">
           {toggleRow("flatView", "Flat list", "Show all items in one list")}
         </DisclosureCard>
       </Section>
 
-      <Section label="Columns" gap="xs">
+      <Section label="Columns">
         <DisclosureCard background="background" divided>
           {COLUMN_TOGGLES.map((column) =>
             toggleRow(column.prefKey, column.label),
@@ -61,7 +61,7 @@ const InventoryDisplaySheet = () => {
         </DisclosureCard>
       </Section>
 
-      <Section label="Row details" gap="xs">
+      <Section label="Row details">
         <DisclosureCard background="background" divided>
           {toggleRow("showTags", "Tags")}
           {toggleRow("showRarity", "Rarity indicator")}

@@ -41,7 +41,9 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
     {
       key: "net-worth",
       label: "Net worth",
-      value: itemsReady ? formatBaseInPrimary(system, purseBase + gearBase) : "—",
+      value: itemsReady
+        ? formatBaseInPrimary(system, purseBase + gearBase)
+        : "—",
       testID: "wealth-net-worth-value",
       accent: true,
     },
@@ -67,17 +69,13 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
           <OverlineLabel>{cell.label}</OverlineLabel>
           <ThemedText
             variant="subhead"
+            tone={cell.accent ? "accent" : "default"}
+            emphasis="semibold"
             tabularNums
             numberOfLines={1}
             adjustsFontSizeToFit={!stackWealth}
             minimumFontScale={0.75}
             testID={cell.testID}
-            style={[
-              styles.value,
-              {
-                color: cell.accent ? theme.colors.accent : theme.colors.text,
-              },
-            ]}
           >
             {cell.value}
           </ThemedText>
@@ -90,7 +88,7 @@ const WealthSummaryCard: React.FC<WealthSummaryCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     borderWidth: layout.hairline,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderCurve: "continuous",
     padding: spacing.sm,
     gap: spacing.sm,
@@ -101,9 +99,6 @@ const styles = StyleSheet.create({
   },
   cellFlex: {
     flex: 1,
-  },
-  value: {
-    fontWeight: "600",
   },
 });
 

@@ -56,8 +56,8 @@ Maestro flows, and screenshots.
 ## Verification
 
 1. `pnpm run check` — lint, typecheck, design-token, unused-code, and pure domain unit tests.
-2. On-device verification against the development build. Local device/emulator notes, if present: `~/.config/hoardersbrain/` — never copy their contents into the repo.
-3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios`).
+2. On-device verification against the development build (default to **Dark mode** for visual checks, mockups, and screenshots, plus Light mode when colors change; verify Android edge-to-edge bottom insets on footerless scroll views). Local device/emulator notes, if present: `~/.config/hoardersbrain/` — never copy their contents into the repo.
+3. Maestro E2E (`.maestro/`) — merge gates only, run by the coordinator against the Release build (`~/.maestro/bin/maestro test <flow> --platform ios|android`).
 
 Keep unit tests strictly scoped to pure, high-risk domain invariants in `src/utils/` (currency math, rescaling/deletion planning, encumbrance, filtering/sorting, ledger grouping, template matching) — never add unit tests for screens, components, hooks, trivial helpers/aliases, or mocked SQLite (Maestro E2E covers UI and persistence flows). Keep visible labels and `testID`s stable across UI changes, or update affected `.maestro/` flows in the same commit. In new flows (`appId: com.heighmish.HoardersBrain`, tag `e2e`), harden the first assertion after `launchApp` with `extendedWaitUntil` (timeout `60000`) and assert on text/`testID`s only. Visual changes run `.maestro/design-screens.yaml` at the gate for before/after screenshots.
 

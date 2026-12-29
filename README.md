@@ -10,7 +10,7 @@ The product roadmap lives in [ROADMAP.md](ROADMAP.md).
 
 - Expo SDK 58 / React Native 0.88 with Expo Router
 - expo-sqlite + Drizzle ORM for storage
-- oxlint + tsc + knip for checks, Maestro for E2E
+- oxlint + tsc + knip + `node --test` domain unit tests for checks, Maestro for E2E
 - expo-dev-client — this project uses a development build, not Expo Go
 
 ## Running the app
@@ -32,7 +32,8 @@ pnpm run ios      # or: pnpm run android
 
 ```bash
 pnpm exec expo start   # Metro dev server
-pnpm run check         # oxlint + tsc + design-token guardrail + knip, run before committing
+pnpm run check         # oxlint + tsc + design-token guardrail + knip + domain unit tests
+pnpm test              # pure domain unit tests (src/utils/__tests__/)
 ```
 
 ## Database
@@ -63,9 +64,9 @@ During development, the database can be inspected with Drizzle Studio via the `e
 
 ## Verification
 
-- Static checks (`pnpm run check`): oxlint, TypeScript (`tsc --noEmit`), the design-token guardrail (`scripts/lint-design-tokens.sh`), and `knip` (unused files, exports, types, duplicates).
-- On-device verification: run against the development build via `pnpm exec expo start`.
-- E2E flows with Maestro (merge gates only; requires macOS + Xcode and a booted simulator; install Maestro per https://docs.maestro.dev — the CLI lands in `~/.maestro/bin` and is not on PATH):
+- Static checks (`pnpm run check`): `oxlint` (including `no-restricted-imports` for raw `Switch`/`TextInput`/`Dimensions`), TypeScript (`tsc --noEmit`), the design-token literal guardrail (`scripts/lint-design-tokens.sh`), `knip` (unused files, exports, types, duplicates), and pure domain unit tests (`pnpm test`).
+- On-device verification: run against the iOS or Android development build via `pnpm exec expo start` (Dark mode first, plus Light mode).
+- E2E flows with Maestro (merge gates only; install Maestro per https://docs.maestro.dev — the CLI lands in `~/.maestro/bin` and is not on PATH):
 
 ```bash
 ~/.maestro/bin/maestro test .maestro/inventory-journey-e2e.yaml --platform ios

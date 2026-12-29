@@ -37,7 +37,8 @@ const ScreenState: React.FC<ScreenStateProps> = ({
         message !== undefined && (
           <ThemedText
             variant="body"
-            style={[styles.message, { color: theme.colors.textMuted }]}
+            tone="muted"
+            style={styles.message}
             testID="screen-state-message"
           >
             {message}

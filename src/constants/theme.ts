@@ -33,6 +33,11 @@ export const layout = {
   controlSm: 36,
   controlMd: 50,
   hairline: 1,
+  rarityBar: 3,
+  gutter: {
+    tab: spacing.sm,
+    page: spacing.md,
+  },
   icon: {
     xs: 12,
     md: 20,
@@ -90,12 +95,48 @@ export const buildThemeColors = (palette: PaletteSemantics): ThemeColors => ({
 
 export const buildTypography = (colors: ThemeColors) =>
   ({
-    largeTitle: { fontSize: 34, fontWeight: "700", color: colors.text },
-    title: { fontSize: 22, fontWeight: "600", color: colors.text },
-    headline: { fontSize: 17, fontWeight: "600", color: colors.text },
-    body: { fontSize: 17, fontWeight: "400", color: colors.text },
-    subhead: { fontSize: 15, fontWeight: "400", color: colors.textMuted },
-    caption: { fontSize: 12, fontWeight: "400", color: colors.textMuted },
+    largeTitle: {
+      fontSize: 34,
+      lineHeight: 41,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    title: {
+      fontSize: 22,
+      lineHeight: 28,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    headline: {
+      fontSize: 17,
+      lineHeight: 22,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    body: {
+      fontSize: 17,
+      lineHeight: 22,
+      fontWeight: "400",
+      color: colors.text,
+    },
+    subhead: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "400",
+      color: colors.textMuted,
+    },
+    footnote: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "400",
+      color: colors.textMuted,
+    },
+    caption: {
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: "400",
+      color: colors.textMuted,
+    },
   }) satisfies Record<string, TextStyle>;
 
 export type ThemeTypography = ReturnType<typeof buildTypography>;

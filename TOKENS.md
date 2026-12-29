@@ -30,11 +30,13 @@ import { useTheme } from "@/stores/ThemeContext";
 const theme = useTheme();
 
 theme.colors       // semantic colors (below)
-theme.type         // type scale (TextStyle objects, colors baked in)
+theme.type         // type scale (TextStyle objects, colors + lineHeight baked in)
 theme.spacing      // { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 }
 theme.radius       // { sm: 8, md: 12, lg: 16, full: 9999 }
-theme.shadows      // { card: "0 1px 2px rgba(0,0,0,0.05)", raised: "0 4px 12px rgba(0,0,0,0.10)" }
+theme.shadows      // { card: "0 1px 2px rgba(0,0,0,0.05)", raised: "0 4px 12px rgba(0,0,0,0.10)" } — floating chrome only
 theme.motion       // { fast: 150, base: 250, slow: 400 } — feedback, elements, surfaces
+theme.layout       // { touchMin: 44, rowMin: 48, controlSm: 36, controlMd: 50, hairline: 1, rarityBar: 3, gutter, icon }
+theme.opacity      // { pressed: 0.7, disabled: 0.4 }
 theme.mode         // "system" | "light" | "dark"  — the user's preference
 theme.resolvedMode // "light" | "dark" — what is actually rendered
 theme.presetId     // "amethyst" | "tokyo-night" | "catppuccin" | "nord" | "gruvbox" | "custom:<id>"
@@ -77,28 +79,27 @@ Never write a raw `fontSize`. Screens consume the ramp through
 `ThemedText`; `theme.type.*` directly is for primitives composing their own
 labels (Button, NumericInput):
 
-| Token        | Size | Weight | Color     |
-| ------------ | ---- | ------ | --------- |
-| `largeTitle` | 34   | 700    | text      |
-| `title`      | 22   | 600    | text      |
-| `headline`   | 17   | 600    | text      |
-| `body`       | 17   | 400    | text      |
-| `subhead`    | 15   | 400    | textMuted |
-| `caption`    | 12   | 400    | textMuted  |
+| Token        | Size | Line height | Weight | Color     | Use |
+| ------------ | ---- | ----------- | ------ | --------- | --- |
+| `largeTitle` | 34   | 41          | 700    | text      | Reserved for hero titles |
+| `title`      | 22   | 28          | 600    | text      | Item names, screen headlines |
+| `headline`   | 17   | 22          | 600    | text      | Headers, card titles, primary metrics |
+| `body`       | 17   | 22          | 400    | text      | List rows, inputs, paragraphs |
+| `subhead`    | 15   | 20          | 400    | textMuted | Dense rows (`tone="default"` for primary text) |
+| `footnote`   | 13   | 18          | 400    | textMuted | Errors, row subtitles, descriptions, timestamps |
+| `caption`    | 12   | 16          | 400    | textMuted | Overlines, badges, compact counters |
 
 ```tsx
 import ThemedText from "@/components/Basic/ThemedText";
 
 <ThemedText variant="title">Extra-dimensional Satchel</ThemedText>
-<ThemedText variant="body" style={{ color: theme.colors.accentSecondary }}>
-  Every great hoard begins with a mind.
+<ThemedText variant="subhead" tone="default" emphasis="semibold">
+  Breastplate
 </ThemedText>
 <ThemedText variant="body" tabularNums>1.5</ThemedText>
 ```
 
-`variant` defaults to `body`; `tabularNums` enables `fontVariant: ["tabular-nums"]`
-for counters, weights, and currency; `style` merges last for color and other
-tweaks, and every other `TextProps` (including `testID`) passes through.
+`variant` defaults to `body`; `tone` (`"default" | "muted" | "accent" | "accentText" | "accentSecondary" | "success" | "warning" | "error"`) and `emphasis` (`"regular" | "semibold"`) replace inline color/weight overrides; `tabularNums` enables `fontVariant: ["tabular-nums"]` for counters, weights, and currency. Never set raw `fontWeight`, `lineHeight`, or `letterSpacing` outside `src/components/Basic/` (enforced by `pnpm run lint:design`). Note: single-line `TextInput`s (`Input`, `NumericInput`) strip `lineHeight` internally to prevent vertical text shift on iOS/Android.
 
 ## Motion
 
@@ -137,16 +138,17 @@ import { Page, PageScroll } from "@/components/Basic/Page";
 </Page>
 ```
 
-Card:
+Card — unified hairline surface (`surface` fill + 1px `border` + `radius.lg` continuous). Reserve `theme.shadows.*` strictly for floating chrome (`FloatingSearchDock`, floating filter chips) so cards read crisply in both Dark and Light mode:
 
 ```tsx
 <View
   style={{
     backgroundColor: theme.colors.surface,
-    boxShadow: theme.shadows.card,
-    borderRadius: theme.radius.lg,
+    borderColor: theme.colors.border,
+    borderWidth: layout.hairline,
+    borderRadius: radius.lg,
     borderCurve: "continuous",
-    padding: theme.spacing.md,
+    padding: spacing.md,
   }}
 >
 ```
@@ -187,10 +189,11 @@ Variants: `primary` (accent fill) / `secondary` (surface + `borderControl`) /
 `destructive` (error fill + `accentText`) / `destructiveOutline`
 (surface + error border and label).
 Sizes: `md` (50) / `sm` (36 with `hitSlop={6}`, clearing 48dp touch height).
-Press and disabled states are built in, and `loading` swaps the title for a
-spinner while the accessibility label keeps it (`accessibilityState.busy`).
-`style` merges last for layout tweaks (`alignSelf`, `minHeight` — never fixed
-`height`).
+Press and disabled states are built in, and `loading` keeps the label laid out
+(invisible) under a centered spinner so non-fullWidth buttons hold width while
+the accessibility label stays readable (`accessibilityState.busy`). Use
+`fullWidth` for full-width buttons; `style` merges last for layout tweaks
+(`minHeight` — never fixed `height` or `alignSelf: "stretch"`).
 
 Badges & chips — use `ChipRadioGroup` for single-select choices (it sets
 `accessibilityRole="radiogroup"` / `"radio"` automatically), and `BadgeChip` /
@@ -230,47 +233,57 @@ Rows, disclosures, icon buttons, errors & sheets — prefer the shared primitive
 over hand-rolling:
 
 - `Page` / `PageScroll` (`src/components/Basic/Page.tsx`): pushed-page shell
-  (`AppHeader` + `KeyboardAwareScrollView` with optional sticky `FormFooter`).
+  (`AppHeader` + `KeyboardAwareScrollView` with automatic Android bottom
+  safe-area padding when no sticky `FormFooter` is present).
+- `Field` (`src/components/Basic/Field.tsx`): persistent visible `OverlineLabel`
+  + control + optional `InlineError` so field meaning stays visible once filled.
+- `SegmentedControl` (`src/components/Basic/SegmentedControl.tsx`): accessible
+  `radiogroup`/`radio` control for 2–6 mutually exclusive modes or units (use
+  `variant="inset"` on `surface`-colored sheets/cards).
+- `SearchField` (`src/components/Basic/SearchField.tsx`): inline pill search
+  bar with search icon and clear button for pushed list screens.
+- `StaticBadge` (`src/components/Basic/Badge.tsx`): non-interactive status or
+  row-tag badge pill (`accent` or `subtle`).
 - `IconButton` (`src/components/Basic/IconButton.tsx`): 44×44 accessible
   icon-only button with standard pressed/disabled opacity.
 - `ListRow` (`src/components/Basic/ListRow.tsx`): 48dp-minimum (`layout.rowMin`)
   navigation/selection rows with optional `leading`, `subtitle`, `trailing`,
   `selected` (renders a trailing checkmark automatically), `destructive`, and
-  `showChevron`.
+  `showChevron`. Inside a `SheetContainer`, wrap rows in
+  `DisclosureCard background="background" divided` so rows never double-inset.
 - `Section`, `DisclosureCard`, `Disclosure`, `SwitchRow`
   (`src/components/Basic/DisclosureSection.tsx`): labeled section groups
-  (`label` required), rounded surface cards (`divided` inserts hairline dividers
-  between unconditional children), collapsible disclosure rows + bodies, and
+  (`label` required, uniform `spacing.sm` gap), unified hairline `radius.lg`
+  surface cards (`background="background"` when placed inside a `surface`
+  sheet; `divided` inserts hairline dividers between unconditional children),
+  collapsible disclosure rows (`minHeight: layout.rowMin`, centered), and
   accessible switch rows (`flush` when nested inside a `Disclosure`).
 - `NumericInput` / `BoundedIntStepper` (`src/components/Basic/NumericInput.tsx`):
-  accessible `-` / input / `+` stepper controls.
+  accessible `−` / input / `+` stepper controls (pass `variant="inset"` when
+  placed inside a card or sheet, and `decrementDisabled` at the field's min).
 - `EmptyState` (`src/components/Basic/EmptyState.tsx`): centered empty-list or
   no-search-results state (`message` required).
-- `InlineError` (`src/components/Basic/ThemedText.tsx`): `caption` error text
+- `InlineError` (`src/components/Basic/ThemedText.tsx`): `footnote` error text
   with `accessibilityRole="alert"` and `accessibilityLiveRegion="polite"`.
 - `SheetContainer` (`src/components/Basic/SheetContainer.tsx`): `formSheet`
-  scroll root with `surface` fill, safe-area inset padding, accessible `header`
-  + 44×44 `Close` button, and automatic Android `KeyboardAvoidingView`.
+  scroll root with `surface` fill, safe-area inset padding, vertically centered
+  accessible `header` + 44×44 `Close` button, and automatic Android
+  `KeyboardAvoidingView`.
 - `ContainerPicker` (`src/components/ContainerPicker.tsx`): shared container
   chip selector.
 
-Toggles — prefer `SwitchRow`; when using native `Switch` directly, use
-`borderControl` for the off track:
+Toggles — always use `SwitchRow` (enforced via `no-restricted-imports` in
+`.oxlintrc.json` / `pnpm run lint`). `SwitchRow` sets `trackColor`,
+`ios_backgroundColor={theme.colors.borderControl}`, and an explicit Android
+`thumbColor` so neither platform leaks default grey/teal chrome.
 
-```tsx
-<Switch
-  value={enabled}
-  onValueChange={setEnabled}
-  trackColor={{ false: theme.colors.borderControl, true: theme.colors.accent }}
-  testID="thing-toggle"
-/>
-```
+Chevrons — keep direction semantics consistent across the app: `right` (`>`)
+navigates or opens a sheet, `down` (`v`) means collapsed/closed, and `up` (`^`)
+means expanded/open.
 
-Icon in a header/row:
-
-```tsx
-<AntDesign name="right" color={theme.colors.textMuted} />
-```
+Icons — custom tabletop iconography is planned for a dedicated asset pass
+(`ROADMAP.md`), so keep existing icon imports minimal and avoid introducing
+new icon packs until that pass lands.
 
 ## Rules
 
@@ -279,12 +292,10 @@ Icon in a header/row:
    and `src/constants/rarity.ts`. New preset values must come from published open
    palette sources, verified for WCAG AA contrast (≥ 4.5:1 text on both
    `background` and `surface`), not invented. Enforced by `pnpm run lint:design`.
-2. **No raw `fontSize`** — the type ramp owns typography. Enforced by
-   `pnpm run lint:design`.
-3. **Spacing steps are tokens** — a padding, margin, or gap that is already a
-   step (4, 8, 16, 24, 32, 48) must be `spacing.*` / `theme.spacing.*`; only
-   genuinely off-grid values may stay inline, with a comment. Enforced by
-   `pnpm run lint:design`.
+2. **No raw `fontSize` or inline typography overrides** — the type ramp and
+   `ThemedText` (`variant`, `tone`, `emphasis`) / `OverlineLabel` own
+   typography. Enforced by `pnpm run lint:design`.
+3. **Spacing and border widths are tokens; pair rounded corners with `borderCurve: "continuous"`** — a padding, margin, or gap (`gap`/`rowGap`/`columnGap`) that is already a step (4, 8, 16, 24, 32, 48) must be `spacing.*` / `theme.spacing.*`, and non-zero border widths use `layout.hairline` (enforced by `pnpm run lint:design`). Pair `radius.sm|md|lg` with `borderCurve: "continuous"`. Only genuinely off-grid values may stay inline, with a comment.
 4. **Every `Pressable` uses `onPress` and `theme.opacity.pressed`** (or uses
    `Button` / `ListRow`). Never bind actions to `onPressIn` — VoiceOver and
    TalkBack double-tap activation dispatches `onPress` (skipping `onPressIn`),
@@ -309,13 +320,16 @@ Icon in a header/row:
    controller is ignored whenever a screen controller is topmost, which is
    exactly the black-icons-in-dark-mode bug. A new top-level navigator must
    repeat the same `statusBarStyle` and header options block (see Footguns).
-9. **Verification is `pnpm run check` plus on-device checks** — there is no unit
-   suite (removed by owner decision, Nov 2026); see ROADMAP.md "Testing architecture".
-   Both resolved modes must be eyeballed on the device or via automation
-   screenshots when a screen's colors change.
-10. **Sheets are terminal; pages navigate.** A formSheet's rows end in
-    actions (switch, save). Menus whose rows lead to pages are themselves
-    pages, pushed like any other screen — the Instagram pattern.
+9. **Verification is `pnpm run check` (including pure domain unit tests in
+   `src/utils/__tests__/`) plus on-device checks** — see `AGENTS.md`. Visual
+   checks and mocks default to **Dark mode first**, verifying both resolved
+   modes (and Android edge-to-edge bottom insets) whenever colors or layout
+   change.
+10. **Sheets handle quick actions; pushed pages handle full navigation menus.**
+    Settings and multi-level menus are pushed pages (never stacked sheets).
+    A `formSheet` closes before pushing a single leaf form (e.g.
+    `ContainerMenuSheet` → Edit container) and uses `contentStyle: { backgroundColor: theme.colors.surface }`
+    so iOS never reveals a canvas strip beneath the sheet.
 11. **Pushed screens render `AppHeader`, never the native header.** The root
     Stack sets `headerShown: false`. react-native-screens styles native header
     items against a navigation bar that is not yet window-attached on iOS 26
@@ -384,9 +398,12 @@ presets, and primitives in their own idiom.
 ## Verify
 
 Follow the AGENTS.md verification ladder: `pnpm run check` (lint, typecheck,
-design-token guardrail, and knip unused-code checks), then on-device checks in
-both modes when colors or layout change. Never validate work-in-progress with
+design-token guardrail, knip unused-code checks, and pure domain unit tests),
+then on-device checks (**Dark mode first**, plus Light mode) when colors or
+layout change. Check Android edge-to-edge bottom gesture-bar clearance on
+scrollable screens without a footer. Never validate work-in-progress with
 device flows; Maestro runs at merge gates only, against a stable Release build.
 At the gate, a change a person can see gets before/after screenshots from the
-platforms actually run (`.maestro/design-screens.yaml` captures them); if
-nothing visible changes, report `No UI change.`
+platforms actually run (`.maestro/design-screens.yaml` captures Dark mode as
+the primary reference set plus Light-mode checks); if nothing visible changes,
+report `No UI change.`

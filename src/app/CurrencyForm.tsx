@@ -1,9 +1,11 @@
 import { ChipRadioGroup } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
-import { SectionLabel } from "@/components/Basic/DisclosureSection";
+import { Section } from "@/components/Basic/DisclosureSection";
+import Field from "@/components/Basic/Field";
 import IconButton from "@/components/Basic/IconButton";
 import Input, { InputRef } from "@/components/Basic/Input";
 import { Page, PageScroll } from "@/components/Basic/Page";
+import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
@@ -48,9 +50,7 @@ type DeletionCopyRow = Pick<
 >;
 
 /** Form copy for a write-plan validation error. */
-const currencyValidationMessage = (
-  error: CurrencyValidationError,
-): string => {
+const currencyValidationMessage = (error: CurrencyValidationError): string => {
   switch (error.code) {
     case "name_required":
       return "Name is required";
@@ -141,37 +141,60 @@ const CurrencyFormPage = () => {
   const title = currencyId === undefined ? "New currency" : "Edit currency";
 
   if (currencyId !== undefined && parsedId === null) {
-    return <Page title={title}>{null}</Page>;
+    return (
+      <Page title={title}>
+        <ScreenState
+          kind="message"
+          message="Currency not found"
+          actionLabel="Back"
+          onAction={() => router.back()}
+        />
+      </Page>
+    );
   }
 
   if (currencies.error !== undefined) {
     return (
       <Page title={title}>
-        <PageScroll>
-          <ThemedText variant="body">{CURRENCY_LOAD_ERROR}</ThemedText>
-        </PageScroll>
+        <ScreenState
+          kind="message"
+          message={CURRENCY_LOAD_ERROR}
+          actionLabel="Back"
+          onAction={() => router.back()}
+        />
+      </Page>
+    );
+  }
+
+  if (!currencies.isReady) {
+    return (
+      <Page title={title}>
+        <ScreenState kind="loading" />
       </Page>
     );
   }
 
   const editing =
-    currencies.isReady && parsedId !== null
+    parsedId !== null
       ? (currencies.definitions.find(
           (definition) => definition.currency_id === parsedId,
         ) ?? null)
       : null;
 
+  // Keep blank if the edited coin disappears (e.g. during post-delete exit).
+  if (parsedId !== null && editing === null) {
+    return <Page title={title}>{null}</Page>;
+  }
+
   return (
     <Page title={title}>
-      {currencies.isReady && (parsedId === null || editing !== null) ? (
-        <CurrencyForm
-          key={`${character.id}-${parsedId ?? "new"}`}
-          characterId={character.id}
-          definitions={currencies.definitions}
-          purse={currencies.purse}
-          editing={editing}
-        />
-      ) : null}
+      <CurrencyForm
+        key={`${character.id}-${parsedId ?? "new"}`}
+        characterId={character.id}
+        definitions={currencies.definitions}
+        purse={currencies.purse}
+        editing={editing}
+      />
     </Page>
   );
 };
@@ -354,6 +377,7 @@ const CurrencyForm = ({
   const abbrLabel = (
     <ThemedText
       variant="body"
+      emphasis="semibold"
       numberOfLines={1}
       style={styles.rateAbbreviation}
     >
@@ -374,32 +398,35 @@ const CurrencyForm = ({
         />
       }
     >
-      <Input
-        placeholder="Name"
-        value={state.name}
-        onChangeText={(value) => update({ type: "SET_NAME", value })}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => abbreviationRef.current?.focus()}
-        testID="currency-name-input"
-      />
-      <Input
-        ref={abbreviationRef}
-        placeholder="Abbreviation"
-        value={state.abbreviation}
-        onChangeText={(value) => update({ type: "SET_ABBREVIATION", value })}
-        maxLength={MAX_ABBREVIATION_LENGTH}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType={others.length > 0 ? "next" : "done"}
-        submitBehavior={others.length > 0 ? "submit" : "blurAndSubmit"}
-        onSubmitEditing={() => countRef.current?.focus()}
-        testID="currency-abbreviation-input"
-      />
+      <Field label="Name">
+        <Input
+          placeholder="Name"
+          value={state.name}
+          onChangeText={(value) => update({ type: "SET_NAME", value })}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => abbreviationRef.current?.focus()}
+          testID="currency-name-input"
+        />
+      </Field>
+      <Field label="Abbreviation">
+        <Input
+          ref={abbreviationRef}
+          placeholder="Abbreviation"
+          value={state.abbreviation}
+          onChangeText={(value) => update({ type: "SET_ABBREVIATION", value })}
+          maxLength={MAX_ABBREVIATION_LENGTH}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType={others.length > 0 ? "next" : "done"}
+          submitBehavior={others.length > 0 ? "submit" : "blurAndSubmit"}
+          onSubmitEditing={() => countRef.current?.focus()}
+          testID="currency-abbreviation-input"
+        />
+      </Field>
 
       {others.length > 0 ? (
-        <View style={styles.section}>
-          <SectionLabel label="Value" />
+        <Section label="Value">
           <View style={styles.rateRow}>
             {state.direction === "each" ? (
               <>
@@ -438,11 +465,11 @@ const CurrencyForm = ({
             value={state.referenceCurrencyId}
             onChange={(value) => update({ type: "SET_REFERENCE", value })}
           />
-        </View>
+        </Section>
       ) : null}
 
       {ratePreview !== null ? (
-        <ThemedText variant="caption">{ratePreview}</ThemedText>
+        <ThemedText variant="footnote">{ratePreview}</ThemedText>
       ) : null}
 
       <InlineError message={action.error ?? validationMessage} />
@@ -465,9 +492,6 @@ const CurrencyForm = ({
 };
 
 const styles = StyleSheet.create({
-  section: {
-    gap: spacing.sm,
-  },
   rateRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -486,7 +510,6 @@ const styles = StyleSheet.create({
   },
   rateAbbreviation: {
     flexShrink: 1,
-    fontWeight: "600",
   },
   countInput: {
     flexGrow: 1,

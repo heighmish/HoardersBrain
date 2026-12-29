@@ -1,10 +1,10 @@
 import Button from "@/components/Basic/Button";
 import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import EmptyState from "@/components/Basic/EmptyState";
-import Input from "@/components/Basic/Input";
 import NumericInput from "@/components/Basic/NumericInput";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import ScreenState from "@/components/Basic/ScreenState";
+import SearchField from "@/components/Basic/SearchField";
 import { InlineError } from "@/components/Basic/ThemedText";
 import ContainerPicker from "@/components/ContainerPicker";
 import LibraryTemplateRow from "@/components/LibraryTemplateRow";
@@ -185,7 +185,7 @@ const AddFromLibraryBody = ({
           )
         }
       >
-        <Input
+        <SearchField
           placeholder="Search library or type name"
           testID="add-library-search-input"
           value={query}

@@ -19,8 +19,9 @@ Options:
   --quality <0-100>        WebP encoder quality (default: 80)
   -h, --help               Show this help
 
-Requires: maestro (or MAESTRO_BIN), cwebp, and sips (macOS) or magick for
-resizing. When neither resizer exists, cwebp scales the image itself.
+Requires: maestro (or MAESTRO_BIN), and either cwebp (with optional sips on
+macOS or magick for resizing; cwebp resizes itself when neither is installed)
+or ffmpeg with libwebp support as a fallback.
 EOF
 }
 
@@ -98,19 +99,25 @@ else
   exit 1
 fi
 
-if ! command -v cwebp >/dev/null 2>&1; then
-  echo "cwebp not found. Install libwebp (for example: brew install webp)." >&2
-  exit 1
-fi
-
 OS_NAME="$(uname -s)"
-RESIZER="cwebp"
-if [ "$OS_NAME" = "Darwin" ] && command -v sips >/dev/null 2>&1; then
-  RESIZER="sips"
-elif command -v magick >/dev/null 2>&1; then
-  RESIZER="magick"
+ENCODER=""
+RESIZER=""
+if command -v cwebp >/dev/null 2>&1; then
+  ENCODER="cwebp"
+  if [ "$OS_NAME" = "Darwin" ] && command -v sips >/dev/null 2>&1; then
+    RESIZER="sips"
+  elif command -v magick >/dev/null 2>&1; then
+    RESIZER="magick"
+  else
+    RESIZER="cwebp"
+    echo "No sips or magick found; cwebp will resize while encoding." >&2
+  fi
+elif command -v ffmpeg >/dev/null 2>&1; then
+  ENCODER="ffmpeg"
+  echo "cwebp not found; using ffmpeg (libwebp) to resize and encode." >&2
 else
-  echo "No sips or magick found; cwebp will resize while encoding." >&2
+  echo "Neither cwebp nor ffmpeg found. Install libwebp (for example: brew install webp) or ffmpeg." >&2
+  exit 1
 fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hoardersbrain-ui-screens.XXXXXX")"
@@ -154,19 +161,23 @@ for shot in "${SCREENSHOTS[@]}"; do
   target="$OUT_DIR/$base.webp"
   resized="$RESIZED_DIR/$base.png"
 
-  case "$RESIZER" in
-    sips)
-      sips --resampleWidth "$WIDTH" "$shot" --out "$resized" >/dev/null
-      cwebp -quiet -q "$QUALITY" "$resized" -o "$target"
-      ;;
-    magick)
-      magick "$shot" -resize "${WIDTH}x" "$resized"
-      cwebp -quiet -q "$QUALITY" "$resized" -o "$target"
-      ;;
-    *)
-      cwebp -quiet -q "$QUALITY" -resize "$WIDTH" 0 "$shot" -o "$target"
-      ;;
-  esac
+  if [ "$ENCODER" = "ffmpeg" ]; then
+    ffmpeg -nostdin -y -v error -i "$shot" -frames:v 1 -c:v libwebp -vf "scale=${WIDTH}:-1" -quality "$QUALITY" "$target"
+  else
+    case "$RESIZER" in
+      sips)
+        sips --resampleWidth "$WIDTH" "$shot" --out "$resized" >/dev/null
+        cwebp -quiet -q "$QUALITY" "$resized" -o "$target"
+        ;;
+      magick)
+        magick "$shot" -resize "${WIDTH}x" "$resized"
+        cwebp -quiet -q "$QUALITY" "$resized" -o "$target"
+        ;;
+      *)
+        cwebp -quiet -q "$QUALITY" -resize "$WIDTH" 0 "$shot" -o "$target"
+        ;;
+    esac
+  fi
 
   printf '%s\n' "$base.webp" >> "$GENERATED_LIST"
 done

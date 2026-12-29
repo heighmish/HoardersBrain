@@ -1,6 +1,7 @@
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import type { ComponentRef, Ref } from "react";
+import { useState } from "react";
 import { StyleSheet, TextInput, TextInputProps } from "react-native";
 
 export type InputRef = ComponentRef<typeof TextInput>;
@@ -8,15 +9,29 @@ export type InputRef = ComponentRef<typeof TextInput>;
 interface InputProps extends TextInputProps {
   ref?: Ref<InputRef>;
   variant?: "default" | "inset" | "bare";
+  textVariant?: "body" | "title";
 }
 
 const Input: React.FC<InputProps> = ({
   style,
   variant = "default",
+  textVariant = "body",
   accessibilityLabel,
+  onFocus,
+  onBlur,
   ...props
 }) => {
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+
+  // Strip lineHeight on single-line inputs so vertical centering stays exact on iOS/Android.
+  const baseType = theme.type[textVariant];
+  const { lineHeight: _singleLineHeight, ...singleLineType } = baseType;
+  const textStyle = props.multiline ? baseType : singleLineType;
+
+  const borderColor = focused
+    ? theme.colors.accent
+    : theme.colors.borderControl;
 
   const variantStyle =
     variant === "bare"
@@ -26,7 +41,7 @@ const Input: React.FC<InputProps> = ({
           {
             backgroundColor:
               theme.colors[variant === "inset" ? "background" : "surface"],
-            borderColor: theme.colors.borderControl,
+            borderColor,
           },
         ];
 
@@ -34,12 +49,20 @@ const Input: React.FC<InputProps> = ({
     <TextInput
       placeholderTextColor={theme.colors.textMuted}
       {...props}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
       accessibilityLabel={accessibilityLabel ?? props.placeholder}
       style={[
         styles.input,
         { color: theme.colors.text },
         variantStyle,
-        theme.type.body,
+        textStyle,
         style,
       ]}
     />

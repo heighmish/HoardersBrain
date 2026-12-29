@@ -10,18 +10,15 @@ import type { Character } from "@/db/schema";
 import { useActiveCharacters } from "@/hooks/useActiveCharacters";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCharacterContext } from "@/stores/CharacterContext";
-import { spacing } from "@/constants/theme";
 import { returnToInventory } from "@/utils/navigation";
 import { router } from "expo-router";
 import { ReactNode, useState } from "react";
-import { Keyboard, Platform } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Keyboard } from "react-native";
 
 type ExpandedSelection =
   { kind: "default" } | { kind: "explicit"; characterId: number | null };
 
 const ManageCharacters = () => {
-  const insets = useSafeAreaInsets();
   const db = useDatabase();
   const characters = useActiveCharacters();
   const { state, selectCharacter, clearCharacter } = useCharacterContext();
@@ -117,13 +114,8 @@ const ManageCharacters = () => {
     );
   } else {
     content = (
-      <PageScroll
-        contentStyle={{
-          paddingBottom:
-            spacing.lg + (Platform.OS === "android" ? insets.bottom : 0),
-        }}
-      >
-        <Section label="Characters" gap="xs">
+      <PageScroll>
+        <Section label="Characters">
           <DisclosureCard divided>
             {characters.data.map((item) => {
               const isSelected = item.character_id === selectedCharacterId;

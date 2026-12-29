@@ -15,7 +15,7 @@ import Button from "@/components/Basic/Button";
 import ThemedText from "@/components/Basic/ThemedText";
 import { radius } from "@/constants/theme";
 
-const formSheet = {
+const formSheetBase = {
   presentation: "formSheet",
   headerShown: false,
   sheetAllowedDetents: "fitToContents",
@@ -47,6 +47,11 @@ const RootNavigator = () => {
     };
   }, [theme.resolvedMode, theme.colors]);
 
+  const formSheet = {
+    ...formSheetBase,
+    contentStyle: { backgroundColor: theme.colors.surface },
+  };
+
   return (
     <ThemeProvider value={navTheme}>
       <Stack
@@ -66,11 +71,7 @@ const RootNavigator = () => {
         />
         <Stack.Screen
           name="UpdateCurrencySheet"
-          options={{
-            ...formSheet,
-            sheetExpandsWhenScrolledToEdge: true,
-            sheetGrabberVisible: false,
-          }}
+          options={{ ...formSheet, sheetExpandsWhenScrolledToEdge: true }}
         />
         <Stack.Screen
           name="InventoryDisplaySheet"

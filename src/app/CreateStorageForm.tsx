@@ -4,6 +4,7 @@ import {
   Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
+import Field from "@/components/Basic/Field";
 import NumericInput from "@/components/Basic/NumericInput";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import { QueryScreenState } from "@/components/Basic/ScreenState";
@@ -182,16 +183,17 @@ const StorageForm = ({ initialStorage }: StorageFormProps) => {
         onChangeDescription={(description) => patch({ description })}
       />
 
-      <Section label="Weight">
+      <Field label="Weight">
         <NumericInput
           label="Weight"
           value={weightText}
           testID="storage-weight-input"
+          decrementDisabled={parsedWeight <= 0}
           onChangeText={setWeightText}
           buttonDecrement={() => adjustWeight(-0.5)}
           buttonIncrement={() => adjustWeight(0.5)}
         />
-      </Section>
+      </Field>
 
       <Section label="Encumbrance">
         <DisclosureCard divided>

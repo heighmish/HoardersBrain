@@ -5,12 +5,12 @@ import {
   Section,
   SwitchRow,
 } from "@/components/Basic/DisclosureSection";
+import Field from "@/components/Basic/Field";
 import IconButton from "@/components/Basic/IconButton";
 import Input from "@/components/Basic/Input";
 import ListRow from "@/components/Basic/ListRow";
 import { Page, PageScroll } from "@/components/Basic/Page";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
-import { spacing } from "@/constants/theme";
 import { useDatabase } from "@/db/DatabaseProvider";
 import { createTag, softDeleteTag } from "@/db/repositories/tags";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -19,7 +19,6 @@ import { useSelectedCharacter } from "@/stores/CharacterContext";
 import { useTheme } from "@/stores/ThemeContext";
 import { AntDesign } from "@expo/vector-icons";
 import { useState } from "react";
-import { View } from "react-native";
 
 const TagSettings = () => {
   const theme = useTheme();
@@ -109,7 +108,7 @@ const TagSettings = () => {
   return (
     <Page title="Tags">
       <PageScroll gap="lg">
-        <Section label="New tag" gap="sm">
+        <Section label="New tag">
           <Input
             placeholder="Tag name"
             value={name}
@@ -137,10 +136,7 @@ const TagSettings = () => {
           </DisclosureCard>
 
           {parentCandidates.length > 0 ? (
-            <View style={{ gap: spacing.xs }}>
-              <ThemedText variant="caption">
-                Parent category (optional)
-              </ThemedText>
+            <Field label="Parent category (optional)">
               <ChipGroup>
                 {parentCandidates.map((candidate) => {
                   const selected = effectiveParentId === candidate.tag_id;
@@ -156,7 +152,7 @@ const TagSettings = () => {
                   );
                 })}
               </ChipGroup>
-            </View>
+            </Field>
           ) : null}
 
           <InlineError message={createAction.error} />
@@ -172,12 +168,10 @@ const TagSettings = () => {
         </Section>
 
         {globalTags.length > 0 ? (
-          <Section label="Global tags" gap="xs">
-            {renderTagList(globalTags)}
-          </Section>
+          <Section label="Global tags">{renderTagList(globalTags)}</Section>
         ) : null}
 
-        <Section label="Active character tags" gap="xs">
+        <Section label="Active character tags">
           {characterTags.length === 0 ? (
             <ThemedText variant="subhead">No character tags</ThemedText>
           ) : (

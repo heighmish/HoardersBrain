@@ -1,40 +1,19 @@
+import { StaticBadge } from "@/components/Basic/Badge";
 import Button from "@/components/Basic/Button";
 import { DisclosureCard, Section } from "@/components/Basic/DisclosureSection";
 import ListRow from "@/components/Basic/ListRow";
 import { Page, PageScroll } from "@/components/Basic/Page";
+import ScreenState from "@/components/Basic/ScreenState";
 import ThemedText from "@/components/Basic/ThemedText";
-import { layout, radius, spacing } from "@/constants/theme";
 import type { CurrencyDefinition } from "@/db/schema";
 import { useCharacterCurrencies } from "@/hooks/useCharacterCurrencies";
 import { useSelectedCharacter } from "@/stores/CharacterContext";
-import { useTheme } from "@/stores/ThemeContext";
 import {
   CURRENCY_LOAD_ERROR,
   describeCoinRate,
   MAX_CURRENCIES,
 } from "@/utils/currencyDefinitions";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
-
-const PrimaryBadge = () => {
-  const theme = useTheme();
-
-  return (
-    <View
-      style={[
-        styles.badge,
-        {
-          backgroundColor: theme.colors.accent,
-          borderColor: theme.colors.accent,
-        },
-      ]}
-    >
-      <ThemedText variant="caption" style={{ color: theme.colors.accentText }}>
-        Primary
-      </ThemedText>
-    </View>
-  );
-};
 
 const coinSubtitle = (
   definitions: readonly CurrencyDefinition[],
@@ -61,15 +40,22 @@ const CurrencySettings = () => {
   if (currencies.error !== undefined) {
     return (
       <Page title="Currencies">
-        <PageScroll gap="lg">
-          <ThemedText variant="body">{CURRENCY_LOAD_ERROR}</ThemedText>
-        </PageScroll>
+        <ScreenState
+          kind="message"
+          message={CURRENCY_LOAD_ERROR}
+          actionLabel="Back"
+          onAction={() => router.back()}
+        />
       </Page>
     );
   }
 
   if (!currencies.isReady) {
-    return null;
+    return (
+      <Page title="Currencies">
+        <ScreenState kind="loading" />
+      </Page>
+    );
   }
 
   const definitions = currencies.definitions;
@@ -97,10 +83,7 @@ const CurrencySettings = () => {
           />
         </DisclosureCard>
 
-        <Section
-          label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}
-          gap="sm"
-        >
+        <Section label={`Coins · ${definitions.length} of ${MAX_CURRENCIES}`}>
           <DisclosureCard divided>
             {definitions.map((definition, index) => {
               const subtitle = coinSubtitle(definitions, definition, index);
@@ -115,7 +98,9 @@ const CurrencySettings = () => {
                   }
                   subtitle={subtitle}
                   trailing={
-                    definition.is_primary ? <PrimaryBadge /> : undefined
+                    definition.is_primary ? (
+                      <StaticBadge label="Primary" variant="accent" />
+                    ) : undefined
                   }
                   showChevron
                   accessibilityLabel={[
@@ -151,14 +136,5 @@ const CurrencySettings = () => {
     </Page>
   );
 };
-
-const styles = StyleSheet.create({
-  badge: {
-    borderRadius: radius.full,
-    borderWidth: layout.hairline,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-});
 
 export default CurrencySettings;

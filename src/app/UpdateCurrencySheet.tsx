@@ -1,5 +1,5 @@
+import SegmentedControl from "@/components/Basic/SegmentedControl";
 import SheetContainer from "@/components/Basic/SheetContainer";
-import { ChipRadioGroup } from "@/components/Basic/Badge";
 import ThemedText, { InlineError } from "@/components/Basic/ThemedText";
 import CurrencyTransactionPanel from "@/components/currency/CurrencyTransactionPanel";
 import EditPurseGrid from "@/components/currency/EditPurseGrid";
@@ -132,7 +132,7 @@ const UpdateCurrencyBody: React.FC<UpdateCurrencyBodyProps> = ({
         system={system}
       />
 
-      <ChipRadioGroup
+      <SegmentedControl
         options={MODE_CHIP_OPTIONS}
         value={mode}
         onChange={(next) => {
@@ -141,6 +141,7 @@ const UpdateCurrencyBody: React.FC<UpdateCurrencyBodyProps> = ({
           dispatch({ type: "SET_MODE", value: next });
         }}
         accessibilityLabel="Currency mode"
+        variant="inset"
       />
 
       {mode === "edit" ? (

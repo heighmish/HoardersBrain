@@ -43,7 +43,7 @@ const Settings = () => {
   return (
     <Page title="Settings">
       <PageScroll gap="lg">
-        <Section label="Character customization" gap="xs">
+        <Section label="Character customization">
           <DisclosureCard divided>
             {linkRow(
               "dashboard",
@@ -60,7 +60,7 @@ const Settings = () => {
           </DisclosureCard>
         </Section>
 
-        <Section label="App customization" gap="xs">
+        <Section label="App customization">
           <DisclosureCard divided>
             {linkRow("skin", "Theme", "settings-theme-row", () =>
               router.push("/ThemeSettings"),
@@ -71,7 +71,7 @@ const Settings = () => {
           </DisclosureCard>
         </Section>
 
-        <Section label="Character management" gap="xs">
+        <Section label="Character management">
           <DisclosureCard divided>
             {linkRow("team", "Rename or delete", "manage-characters-row", () =>
               router.push("/ManageCharacters"),

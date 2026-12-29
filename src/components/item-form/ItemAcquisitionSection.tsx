@@ -51,6 +51,7 @@ const BoughtAcquisitionFields = ({
         system={system}
         placeholder="Amount paid"
         testIdPrefix="item-paid"
+        inputVariant="inset"
       />
       <ThemedText variant="caption" tabularNums>
         Purse: {formatPurseSummary(system, purse)}
@@ -145,6 +146,7 @@ const ItemAcquisitionSection = ({
 
       {state.kind !== "none" ? (
         <Input
+          variant="inset"
           placeholder={
             state.kind === "bought" ? "Note (optional)" : "Source (optional)"
           }

@@ -8,9 +8,6 @@ import { AntDesign } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-// Off-grid 3px accent bar matching ItemComponent's rarity indicator.
-const RARITY_BAR_WIDTH = 3;
-
 interface LibraryTemplateRowProps {
   template: ItemTemplate;
   onPress: () => void;
@@ -81,7 +78,7 @@ const LibraryTemplateRow: React.FC<LibraryTemplateRowProps> = ({
             {template.name}
           </ThemedText>
           {subtitle.length > 0 ? (
-            <ThemedText variant="caption" tabularNums>
+            <ThemedText variant="footnote" tabularNums>
               {subtitle}
             </ThemedText>
           ) : null}
@@ -114,14 +111,19 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    minHeight: layout.touchMin,
+    position: "relative",
+    minHeight: layout.rowMin,
     paddingLeft: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   rarityBar: {
-    width: RARITY_BAR_WIDTH,
-    alignSelf: "stretch",
+    position: "absolute",
+    // Sits inside the 16px left padding so template names stay flush-left.
+    left: 6,
+    top: spacing.sm,
+    bottom: spacing.sm,
+    width: layout.rarityBar,
     borderRadius: radius.full,
   },
   textBlock: {

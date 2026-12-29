@@ -65,9 +65,9 @@ const PursePreview: React.FC<PursePreviewProps> = ({
     <View style={{ gap: theme.spacing.xs }}>
       <ThemedText
         variant="caption"
+        tone="warning"
         tabularNums
         accessibilityLiveRegion="polite"
-        style={{ color: theme.colors.warning }}
       >
         Exceeds purse (
         {preview.exchangeable

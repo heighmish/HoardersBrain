@@ -56,18 +56,15 @@ const ListRow = ({
           <ThemedText
             variant="body"
             numberOfLines={1}
-            style={[
-              styles.titleText,
-              { color: titleColor },
-              (selected || destructive) && styles.emphasized,
-            ]}
+            emphasis={selected || destructive ? "semibold" : undefined}
+            style={[styles.titleText, { color: titleColor }]}
           >
             {title}
           </ThemedText>
           {titleAccessory}
         </View>
         {subtitle !== undefined ? (
-          <ThemedText variant="caption" numberOfLines={2}>
+          <ThemedText variant="footnote" numberOfLines={2}>
             {subtitle}
           </ThemedText>
         ) : null}
@@ -145,9 +142,6 @@ const styles = StyleSheet.create({
   },
   titleText: {
     flexShrink: 1,
-  },
-  emphasized: {
-    fontWeight: "600",
   },
 });
 

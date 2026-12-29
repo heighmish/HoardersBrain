@@ -1,10 +1,11 @@
 import AppHeader from "@/components/Basic/AppHeader";
 import FormFooter, { FORM_FOOTER_OFFSET } from "@/components/Basic/FormFooter";
-import { spacing } from "@/constants/theme";
+import { layout, spacing } from "@/constants/theme";
 import type { ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface PageProps {
   title: string;
@@ -39,12 +40,21 @@ export const PageScroll = ({
   testID,
   children,
 }: PageScrollProps) => {
+  const insets = useSafeAreaInsets();
+  // `contentInsetAdjustmentBehavior="automatic"` only pads bottom safe area
+  // on iOS; Android edge-to-edge pages without a footer add `insets.bottom`.
+  const bottomInset =
+    footer === undefined && Platform.OS === "android"
+      ? spacing.lg + insets.bottom
+      : undefined;
+
   const scrollView = (
     <KeyboardAwareScrollView
       style={styles.root}
       contentContainerStyle={[
         styles.content,
         gap === "lg" ? styles.gapLg : styles.gapMd,
+        bottomInset !== undefined && { paddingBottom: bottomInset },
         contentStyle,
       ]}
       contentInsetAdjustmentBehavior="automatic"
@@ -73,7 +83,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: spacing.md,
+    padding: layout.gutter.page,
   },
   gapMd: {
     gap: spacing.md,

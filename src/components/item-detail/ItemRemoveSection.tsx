@@ -67,6 +67,7 @@ const StackQuantityPicker = ({
         label={label}
         value={value}
         max={maxQuantity}
+        variant="inset"
         onChange={onChange}
         testID={`${testIdPrefix}-quantity-input`}
       />
@@ -113,7 +114,8 @@ const SellPanel = ({
   isLoading,
   onRemove,
 }: SellPanelProps) => {
-  const prefillValue = draftValue !== null && draftValue > 0 ? draftValue : null;
+  const prefillValue =
+    draftValue !== null && draftValue > 0 ? draftValue : null;
   const [qtyText, setQtyText] = useState("1");
   const [amountText, setAmountText] = useState(() =>
     prefillValue !== null ? formatDecimal(prefillValue) : "",
@@ -207,6 +209,7 @@ const SellPanel = ({
         system={system}
         placeholder="Sale price"
         testIdPrefix="sell"
+        inputVariant="inset"
       />
       {quickAmounts.length > 0 ? (
         <ChipGroup>
@@ -250,6 +253,7 @@ const SellPanel = ({
         />
       ) : null}
       <Input
+        variant="inset"
         placeholder="Buyer / note (optional)"
         value={note}
         onChangeText={setNote}
@@ -306,6 +310,7 @@ const DropPanel = ({ item, busy, isLoading, onRemove }: DropPanelProps) => {
         />
       ) : null}
       <Input
+        variant="inset"
         placeholder="Note (optional)"
         value={note}
         onChangeText={setNote}
