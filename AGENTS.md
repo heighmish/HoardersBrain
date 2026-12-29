@@ -74,4 +74,5 @@ Keep unit tests strictly scoped to pure, high-risk domain invariants in `src/uti
 - Source-of-truth docs (`AGENTS.md`, `TOKENS.md`, `ROADMAP.md`, `README.md`) are updated only by the coordinator/owner.
 - Only one agent owns schema changes and `drizzle-kit generate` at a time.
 - Parallel agents work in separate worktrees; device and Maestro gate runs happen serially on the coordinator branch after merge.
+- Never delegate or invoke subagents with reasoning effort above `high` (never use `xhigh` or `max`).
 - Reports state what was run and its result (or `No UI change.` when nothing visible changed), and refactor branches report net LOC per layer (`git diff --numstat`).

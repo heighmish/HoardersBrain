@@ -32,10 +32,11 @@ export const CharacterSwitcherButton: React.FC<
     >
       <ThemedText
         variant="headline"
+        tone="accent"
         numberOfLines={1}
         // Cap Dynamic Type inside the fixed-height native nav bar to prevent vertical clipping.
         maxFontSizeMultiplier={1.35}
-        style={{ color: theme.colors.accent, flexShrink: 1 }}
+        style={styles.switcherLabel}
       >
         {characterName}
       </ThemedText>
@@ -114,6 +115,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
+  },
+  switcherLabel: {
+    flexShrink: 1,
   },
   iconButton: {
     padding: spacing.sm,

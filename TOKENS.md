@@ -272,9 +272,10 @@ over hand-rolling:
 - `ContainerPicker` (`src/components/ContainerPicker.tsx`): shared container
   chip selector.
 
-Toggles — always use `SwitchRow` (enforced by `pnpm run lint:design`). `SwitchRow`
-sets `trackColor`, `ios_backgroundColor={theme.colors.borderControl}`, and an
-explicit Android `thumbColor` so neither platform leaks default grey/teal chrome.
+Toggles — always use `SwitchRow` (enforced via `no-restricted-imports` in
+`.oxlintrc.json` / `pnpm run lint`). `SwitchRow` sets `trackColor`,
+`ios_backgroundColor={theme.colors.borderControl}`, and an explicit Android
+`thumbColor` so neither platform leaks default grey/teal chrome.
 
 Chevrons — keep direction semantics consistent across the app: `right` (`>`)
 navigates or opens a sheet, `down` (`v`) means collapsed/closed, and `up` (`^`)
@@ -294,12 +295,7 @@ new icon packs until that pass lands.
 2. **No raw `fontSize` or inline typography overrides** — the type ramp and
    `ThemedText` (`variant`, `tone`, `emphasis`) / `OverlineLabel` own
    typography. Enforced by `pnpm run lint:design`.
-3. **Spacing, border width, and corner curves are tokens** — a padding, margin,
-   or gap (`gap`/`rowGap`/`columnGap`) that is already a step (4, 8, 16, 24,
-   32, 48) must be `spacing.*` / `theme.spacing.*`; non-zero border widths use
-   `layout.hairline`; `radius.sm|md|lg` pair with `borderCurve: "continuous"`.
-   Only genuinely off-grid values may stay inline, with a comment. Enforced by
-   `pnpm run lint:design`.
+3. **Spacing and border widths are tokens; pair rounded corners with `borderCurve: "continuous"`** — a padding, margin, or gap (`gap`/`rowGap`/`columnGap`) that is already a step (4, 8, 16, 24, 32, 48) must be `spacing.*` / `theme.spacing.*`, and non-zero border widths use `layout.hairline` (enforced by `pnpm run lint:design`). Pair `radius.sm|md|lg` with `borderCurve: "continuous"`. Only genuinely off-grid values may stay inline, with a comment.
 4. **Every `Pressable` uses `onPress` and `theme.opacity.pressed`** (or uses
    `Button` / `ListRow`). Never bind actions to `onPressIn` — VoiceOver and
    TalkBack double-tap activation dispatches `onPress` (skipping `onPressIn`),

@@ -302,7 +302,7 @@ const FooterLink: React.FC<{
       ]}
       testID={testID}
     >
-      <ThemedText variant="subhead" style={{ color: theme.colors.accent }}>
+      <ThemedText variant="subhead" tone="accent">
         {label}
       </ThemedText>
     </Pressable>

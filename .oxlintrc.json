@@ -19,6 +19,55 @@
       "rules": {
         "typescript/consistent-type-imports": "error"
       }
+    },
+    {
+      "files": ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native",
+                "importNames": ["Switch"],
+                "message": "Use SwitchRow from Basic/DisclosureSection so Android thumbColor and iOS ios_backgroundColor stay themed. See TOKENS.md."
+              },
+              {
+                "name": "react-native",
+                "importNames": ["TextInput"],
+                "message": "Use Input or NumericInput from Basic/ instead of hand-rolling a TextInput. See TOKENS.md."
+              },
+              {
+                "name": "react-native",
+                "importNames": ["Dimensions", "useWindowDimensions", "PixelRatio"],
+                "message": "Use src/hooks/useLayout.ts (shouldStack) for structural row-to-column switches; prefer flexbox wrapping otherwise. See TOKENS.md."
+              },
+              {
+                "name": "react-native-gesture-handler",
+                "importNames": ["Switch", "TextInput"],
+                "message": "Use the Basic primitives instead of raw gesture-handler inputs. See TOKENS.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/components/Basic/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native",
+                "importNames": ["Dimensions", "useWindowDimensions", "PixelRatio"],
+                "message": "Use src/hooks/useLayout.ts (shouldStack) for structural row-to-column switches; prefer flexbox wrapping otherwise. See TOKENS.md."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": ["android/", "ios/", "**/drizzle/", ".expo/"]

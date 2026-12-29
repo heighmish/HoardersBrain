@@ -9,13 +9,13 @@ export type InputRef = ComponentRef<typeof TextInput>;
 interface InputProps extends TextInputProps {
   ref?: Ref<InputRef>;
   variant?: "default" | "inset" | "bare";
-  error?: boolean;
+  textVariant?: "body" | "title";
 }
 
 const Input: React.FC<InputProps> = ({
   style,
   variant = "default",
-  error = false,
+  textVariant = "body",
   accessibilityLabel,
   onFocus,
   onBlur,
@@ -25,14 +25,13 @@ const Input: React.FC<InputProps> = ({
   const [focused, setFocused] = useState(false);
 
   // Strip lineHeight on single-line inputs so vertical centering stays exact on iOS/Android.
-  const { lineHeight: _singleLineHeight, ...singleLineBody } = theme.type.body;
-  const textStyle = props.multiline ? theme.type.body : singleLineBody;
+  const baseType = theme.type[textVariant];
+  const { lineHeight: _singleLineHeight, ...singleLineType } = baseType;
+  const textStyle = props.multiline ? baseType : singleLineType;
 
-  const borderColor = error
-    ? theme.colors.error
-    : focused
-      ? theme.colors.accent
-      : theme.colors.borderControl;
+  const borderColor = focused
+    ? theme.colors.accent
+    : theme.colors.borderControl;
 
   const variantStyle =
     variant === "bare"

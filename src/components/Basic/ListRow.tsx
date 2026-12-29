@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: layout.rowMin,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   accessory: {

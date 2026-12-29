@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Style-literal guardrail for token rules that oxlint cannot express without a
+# custom JS plugin. Primitive import restrictions (Switch, TextInput, Dimensions,
+# useWindowDimensions, PixelRatio) live in .oxlintrc.json via no-restricted-imports.
+
 status=0
 
 hex_violations=$(grep -rnE "#[0-9a-fA-F]{3,8}\b" src/app src/components || true)
@@ -27,6 +31,8 @@ if [ -n "$fontsize_violations" ]; then
   status=1
 fi
 
+# Primitives in src/components/Basic/ own the type ramp (ThemedText, OverlineLabel,
+# Button, NumericInput); screens and feature components use their props instead.
 typography_override_violations=$(grep -rnE "\b(fontWeight|lineHeight|letterSpacing):" src/app src/components \
   | grep -vE '^src/components/Basic/' || true)
 if [ -n "$typography_override_violations" ]; then
@@ -36,7 +42,7 @@ if [ -n "$typography_override_violations" ]; then
   status=1
 fi
 
-spacing_violations=$(grep -rnE "(padding|margin|[gG]ap)[A-Za-z]*: *-?(4|8|16|24|32|48)\b" src/app src/components || true)
+spacing_violations=$(grep -rnE "\b(padding|margin|rowGap|columnGap|gap)[A-Za-z]*: *-?(4|8|16|24|32|48)\b" src/app src/components || true)
 if [ -n "$spacing_violations" ]; then
   echo "Spacing-scale literals in src/app or src/components:"
   echo "$spacing_violations"
@@ -52,53 +58,11 @@ if [ -n "$borderwidth_violations" ]; then
   status=1
 fi
 
-textinput_violations=$(grep -rnE "\bTextInput\b" src/app src/components \
-  | grep -vE '^src/components/Basic/(Input|NumericInput)\.tsx:' || true)
-if [ -n "$textinput_violations" ]; then
-  echo "Raw TextInput imports or usage in src/app or src/components:"
-  echo "$textinput_violations"
-  echo "Use the Input or NumericInput primitive instead of hand-rolling a TextInput. See TOKENS.md."
-  status=1
-fi
-
-switch_violations=$(grep -rnE "\bSwitch\b" src/app src/components \
-  | grep -vE '^src/components/Basic/DisclosureSection\.tsx:' || true)
-if [ -n "$switch_violations" ]; then
-  echo "Raw Switch imports or usage outside SwitchRow:"
-  echo "$switch_violations"
-  echo "Use SwitchRow from DisclosureSection so Android thumbColor and iOS ios_backgroundColor stay themed. See TOKENS.md."
-  status=1
-fi
-
 radius_violations=$(grep -rnE "border[A-Za-z]*Radius: *[1-9][0-9]*\b" src/app src/components || true)
 if [ -n "$radius_violations" ]; then
   echo "Raw borderRadius literals in src/app or src/components:"
   echo "$radius_violations"
   echo "Use theme.radius.* via useTheme(). See TOKENS.md."
-  status=1
-fi
-
-rounded_files=$(grep -rlE "border[A-Za-z]*Radius: *(theme\.)?radius\.(sm|md|lg)\b" src/app src/components || true)
-if [ -n "$rounded_files" ]; then
-  curve_violations=""
-  while IFS= read -r file; do
-    if ! grep -qE 'borderCurve:\s*"continuous"' "$file"; then
-      curve_violations="${curve_violations}${file}"$'\n'
-    fi
-  done <<< "$rounded_files"
-  if [ -n "$curve_violations" ]; then
-    echo "Rounded surface/control files missing borderCurve: \"continuous\":"
-    printf '%s' "$curve_violations"
-    echo "Pair radius.sm/md/lg with borderCurve: \"continuous\". See TOKENS.md."
-    status=1
-  fi
-fi
-
-dimensions_violations=$(grep -rnE "\b(useWindowDimensions|Dimensions\.get|PixelRatio\.getFontScale)\b" src/app src/components || true)
-if [ -n "$dimensions_violations" ]; then
-  echo "Direct window dimension or fontScale reads in src/app or src/components:"
-  echo "$dimensions_violations"
-  echo "Use src/hooks/useLayout.ts (shouldStack) strictly for structural row-to-column switches; prefer flexbox wrapping otherwise. See TOKENS.md."
   status=1
 fi
 

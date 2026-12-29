@@ -71,7 +71,6 @@ function SegmentedControl<T extends string | number>({
               variant="subhead"
               tone={selected ? "accentText" : "default"}
               emphasis="semibold"
-              numberOfLines={1}
               style={styles.label}
             >
               {option.label}
@@ -96,7 +95,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: layout.touchMin - spacing.xs,
+    minHeight: layout.touchMin,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.sm,

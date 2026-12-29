@@ -58,7 +58,7 @@
   },
   "lint-staged": {
     "*.{ts,tsx}": "oxlint",
-    "src/{app,components}/**/*.{ts,tsx}": "pnpm run lint:design"
+    "src/{app,components}/**/*.{ts,tsx}": "bash -c 'pnpm run lint:design'"
   },
   "private": true
 }

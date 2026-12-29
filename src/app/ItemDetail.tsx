@@ -443,7 +443,8 @@ const ItemDetailFields = ({
             accessibilityLabel="Item name"
             testID="item-name-input"
             variant="bare"
-            style={[theme.type.title, styles.heroName]}
+            textVariant="title"
+            style={styles.heroName}
           />
           <Input
             value={draft.description}
@@ -454,7 +455,7 @@ const ItemDetailFields = ({
             textAlignVertical="top"
             testID="item-description-input"
             variant="bare"
-            style={[theme.type.body, styles.heroDescription]}
+            style={styles.heroDescription}
           />
           {draft.rarity !== "Common" || selectedTags.length > 0 || inLibrary ? (
             <ChipGroup>

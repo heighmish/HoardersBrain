@@ -181,17 +181,9 @@ const CurrencyFormPage = () => {
         ) ?? null)
       : null;
 
+  // Keep blank if the edited coin disappears (e.g. during post-delete exit).
   if (parsedId !== null && editing === null) {
-    return (
-      <Page title={title}>
-        <ScreenState
-          kind="message"
-          message="Currency not found"
-          actionLabel="Back"
-          onAction={() => router.back()}
-        />
-      </Page>
-    );
+    return <Page title={title}>{null}</Page>;
   }
 
   return (

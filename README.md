@@ -64,7 +64,7 @@ During development, the database can be inspected with Drizzle Studio via the `e
 
 ## Verification
 
-- Static checks (`pnpm run check`): oxlint, TypeScript (`tsc --noEmit`), the design-token guardrail (`scripts/lint-design-tokens.sh`), `knip` (unused files, exports, types, duplicates), and pure domain unit tests (`pnpm test`).
+- Static checks (`pnpm run check`): `oxlint` (including `no-restricted-imports` for raw `Switch`/`TextInput`/`Dimensions`), TypeScript (`tsc --noEmit`), the design-token literal guardrail (`scripts/lint-design-tokens.sh`), `knip` (unused files, exports, types, duplicates), and pure domain unit tests (`pnpm test`).
 - On-device verification: run against the iOS or Android development build via `pnpm exec expo start` (Dark mode first, plus Light mode).
 - E2E flows with Maestro (merge gates only; install Maestro per https://docs.maestro.dev — the CLI lands in `~/.maestro/bin` and is not on PATH):
 

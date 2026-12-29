@@ -2,6 +2,7 @@ import Input from "@/components/Basic/Input";
 import { layout, radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/stores/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 interface SearchFieldProps {
@@ -9,7 +10,6 @@ interface SearchFieldProps {
   onChangeText: (value: string) => void;
   placeholder: string;
   testID?: string;
-  clearTestID?: string;
 }
 
 /** Inline pill search field with search icon and clear button. */
@@ -18,9 +18,9 @@ const SearchField: React.FC<SearchFieldProps> = ({
   onChangeText,
   placeholder,
   testID,
-  clearTestID,
 }) => {
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
 
   return (
     <View
@@ -28,7 +28,9 @@ const SearchField: React.FC<SearchFieldProps> = ({
         styles.shell,
         {
           backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.borderControl,
+          borderColor: focused
+            ? theme.colors.accent
+            : theme.colors.borderControl,
         },
       ]}
     >
@@ -46,6 +48,8 @@ const SearchField: React.FC<SearchFieldProps> = ({
         placeholder={placeholder}
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         returnKeyType="search"
         testID={testID}
         style={styles.input}
@@ -55,8 +59,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           onPress={() => onChangeText("")}
-          hitSlop={13}
-          testID={clearTestID}
+          hitSlop={15}
           style={({ pressed }) => ({
             opacity: pressed ? theme.opacity.pressed : 1,
           })}
